@@ -165,7 +165,7 @@ export function OrderForm() {
             className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-[#fffdfa] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#d8b06a]"
           />
           <span className="block mt-0.5 text-[11px] font-normal text-[#4b5563]">
-            Wpisz imię osoby, której składasz życzenia
+            Sprawdź pisownię — piosenka powstaje automatycznie i nie wprowadzamy poprawek.
           </span>
         </label>
 

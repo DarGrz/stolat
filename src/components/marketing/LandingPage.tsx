@@ -121,6 +121,15 @@ export function LandingPage() {
                   <p className="text-xs sm:text-sm text-[#e8c98b]/90 font-medium">
                     Wyjątkowy prezent za jedyne 29 zł · Bez rejestracji · Teledysk + MP3
                   </p>
+                  <figure className="relative z-10 mt-3 max-w-md rounded-xl border border-[#d8b06a]/40 bg-[#081725]/85 px-4 py-3 text-center backdrop-blur-sm lg:rounded-none lg:border-0 lg:border-l-2 lg:border-[#d8b06a]/70 lg:bg-transparent lg:px-0 lg:py-0 lg:pl-3.5 lg:text-left lg:backdrop-blur-none">
+                    <div className="text-[#f3ca78] text-sm tracking-[0.15em]" aria-label="Ocena 5 na 5">
+                      ★★★★★
+                    </div>
+                    <blockquote className="mt-1 text-sm italic leading-snug text-white/90">
+                      „Świetny pomysł na prezent! Piosenka była piękna, a tata naprawdę się wzruszył. Polecam każdemu, kto szuka czegoś wyjątkowego.”
+                    </blockquote>
+                    <figcaption className="mt-1 text-xs font-semibold text-[#e8c98b]">— Ania</figcaption>
+                  </figure>
                 </div>
               </div>
 

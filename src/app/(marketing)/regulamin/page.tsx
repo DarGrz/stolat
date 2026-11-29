@@ -74,7 +74,7 @@ export default function TermsPage() {
             <li>W celu złożenia Zamówienia Klient wypełnia formularz, akceptuje Regulamin i Politykę prywatności oraz dokonuje płatności.</li>
             <li>Płatności obsługuje operator Stripe Payments Europe Ltd. Dostępne metody płatności są wyświetlane w formularzu płatności.</li>
             <li>Umowa zostaje zawarta z chwilą otrzymania przez Usługodawcę potwierdzenia płatności. Potwierdzenie zawarcia umowy wraz z linkiem do strony Zamówienia Klient otrzymuje na podany adres e-mail.</li>
-            <li>Klient odpowiada za poprawność danych podanych w Zamówieniu, w szczególności pisowni imienia Solenizanta i adresu e-mail.</li>
+            <li>Klient odpowiada za poprawność danych podanych w Zamówieniu, w szczególności pisowni imienia Solenizanta i adresu e-mail. Utwór jest generowany automatycznie na podstawie tych danych, dlatego Usługodawca nie wprowadza zmian ani poprawek na życzenie Klienta (np. zmiany tekstu, melodii, stylu lub błędów w danych podanych przez Klienta). Każda zmiana wymaga złożenia nowego Zamówienia.</li>
             <li>Dokument sprzedaży (paragon lub faktura) przesyłany jest w formie elektronicznej, na co Klient wyraża zgodę.</li>
           </LegalList>
         </LegalSection>
@@ -117,7 +117,8 @@ export default function TermsPage() {
             <li>Usługodawca odpowiada za zgodność Utworu z umową na zasadach określonych w rozdziale 5b ustawy o prawach konsumenta (wobec Konsumentów i Przedsiębiorców na prawach konsumenta).</li>
             <li>Reklamację można złożyć na adres {mail}, podając adres e-mail użyty przy Zamówieniu, opis problemu oraz oczekiwany sposób rozwiązania.</li>
             <li>Usługodawca odpowiada na reklamację w terminie 14 dni od jej otrzymania.</li>
-            <li>W razie uznania reklamacji Usługodawca nieodpłatnie poprawi lub ponownie wygeneruje Utwór, a jeżeli nie będzie to możliwe — zwróci cenę. Za niezgodność z umową uważa się w szczególności błędne imię Solenizanta, niewłaściwą okazję, brak dostarczenia lub wady techniczne plików. Subiektywna ocena walorów artystycznych Utworu nie stanowi niezgodności z umową.</li>
+            <li>Niezgodnością z umową jest w szczególności: użycie w Utworze innego imienia lub okazji niż podane w Zamówieniu, brak dostarczenia Utworu lub wady techniczne plików uniemożliwiające ich odtworzenie. Niezgodnością z umową nie są: błędy w danych podanych przez Klienta ani subiektywna ocena walorów artystycznych Utworu (melodii, wokalu, doboru słów).</li>
+            <li>W razie uznania reklamacji Usługodawca dostarczy Utwór zgodny z umową albo — jeżeli ponowne wygenerowanie byłoby niemożliwe lub wymagałoby nadmiernych kosztów — zwróci Klientowi cenę. Nie ogranicza to uprawnień Konsumenta wynikających z rozdziału 5b ustawy o prawach konsumenta.</li>
           </LegalList>
         </LegalSection>
 
