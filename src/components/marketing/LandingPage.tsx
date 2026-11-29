@@ -56,17 +56,18 @@ export function LandingPage() {
       <main className="flex-1">
         {/* HERO SECTION */}
         <section className="relative w-full bg-[#081725] overflow-hidden pt-5 sm:pt-8">
-          <div className="hidden lg:block pointer-events-none select-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[1280px] z-0">
+          <div className="hidden lg:block pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 max-w-7xl w-[92%] z-0">
             <Image
               src="/images/hero-bg.webp"
               alt=""
-              fill
+              width={1920}
+              height={1080}
               priority
               aria-hidden="true"
-              className="object-contain object-bottom"
-              sizes="1280px"
+              className="w-full h-auto block"
+              sizes="75vw"
             />
-            <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#081725] to-transparent" />
+            <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#081725] to-transparent" />
             <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#081725] to-transparent" />
             <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#081725] to-transparent" />
           </div>
@@ -81,23 +82,23 @@ export function LandingPage() {
               className="pt-1 lg:pt-4 pb-0 lg:pb-64 text-center lg:text-left"
             >
               <div className="relative z-20">
-                <h1 className="text-4xl sm:text-5xl xl:text-[60px] font-extrabold leading-[1.06] tracking-tight text-white mb-4 sm:mb-5">
-                  Nie składaj życzeń.
+                <h1 className="text-4xl sm:text-5xl xl:text-[56px] font-extrabold leading-[1.06] tracking-tight text-white mb-4 sm:mb-5">
+                  Zwykłe życzenia przemijają.
                   <br />
                   <em className="not-italic bg-gradient-to-b from-[#ffe5a8] to-[#e6b86a] bg-clip-text text-transparent font-extrabold">
-                    Zaśpiewaj je!
+                    Ta piosenka zostaje.
                   </em>
                 </h1>
 
                 <p className="text-base sm:text-xl text-white/90 max-w-xl mx-auto lg:mx-0 mb-4 sm:mb-5 leading-relaxed">
-                  Stwórz wyjątkową piosenkę z personalizowanym teledyskiem na urodziny, imieniny lub dowolną inną okazję. Podaj kilka informacji, a my zajmiemy się resztą.
+                  Zamiast kolejnego bukietu podaruj piosenkę. Wyjątkowy prezent za jedyne 29 zł spersonalizowany utwór z teledyskiem na urodziny, imieniny lub każdą ważną okazję.
                 </p>
 
                 <ul className="inline-flex flex-col items-start gap-2 text-sm sm:text-base text-white/95 mb-5 sm:mb-6">
                   {[
-                    "Twoje słowa, nasza muzyka",
-                    "Spersonalizowany tekst i klimatyczny teledysk",
-                    "Wyjątkowy prezent, który wzrusza i bawi",
+                    "Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji.",
+                    "29 zł za wspomnienie, które pozostanie na lata.",
+                    "Spersonalizowany tekst, wokal i klimatyczny teledysk",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-3">
                       <span className="grid place-items-center h-6 w-6 rounded-full border border-[#f3ca78] text-[#f3ca78] shrink-0">
@@ -118,13 +119,13 @@ export function LandingPage() {
                     <ChevronRightIcon className="h-5 w-5" />
                   </Link>
                   <p className="text-xs sm:text-sm text-[#e8c98b]/90 font-medium">
-                    Bez rejestracji · Unikalna piosenka · Animowany teledysk
+                    Wyjątkowy prezent za jedyne 29 zł · Bez rejestracji · Teledysk + MP3
                   </p>
                 </div>
               </div>
 
               {/* Full-width mobile celebration graphic tucked behind CTA */}
-              <div className="lg:hidden relative z-0 -mt-36 sm:-mt-44 w-full aspect-[16/9] overflow-hidden">
+              <div className="lg:hidden relative z-0 -mt-36 sm:-mt-44 left-1/2 -translate-x-1/2 w-[100vw] aspect-[16/9] overflow-hidden">
                 <Image
                   src="/images/hero-celebration.jpg"
                   alt="Tort urodzinowy ze świeczkami, prezent i kieliszki szampana"
@@ -304,7 +305,7 @@ export function LandingPage() {
               Przykładowe piosenki i teledyski
             </h2>
             <p className="text-center text-base text-[#2b3545] mt-2 mb-8">
-              Zobacz, jak mogą wyglądać nasze spersonalizowane utwory.
+              Zamiast kolejnego bukietu podaruj piosenkę — posłuchaj i zobacz przykładowe realizacje.
             </p>
 
             <div className="relative flex items-center gap-3">
@@ -377,9 +378,9 @@ export function LandingPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
               <article className="px-3 lg:border-r lg:border-[#b9a17a]/35">
                 <UserMinusIcon className="h-9 w-9 mx-auto text-[#edc77f] mb-2" />
-                <h3 className="text-lg font-bold text-white">Bez rejestracji</h3>
+                <h3 className="text-lg font-bold text-white">29 zł na lata</h3>
                 <p className="text-sm text-white/80 mt-1">
-                  Zamawiasz szybko, bez zakładania konta.
+                  Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji — bez rejestracji.
                 </p>
               </article>
 
