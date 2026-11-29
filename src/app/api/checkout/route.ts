@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { createOrderSchema } from "@/lib/validation/order";
 import { APP_CONFIG } from "@/lib/config";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
+import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
       invoiceStatus: "pending",
       allowPublicDistribution: input.allowPublicDistribution,
       termsVersion: APP_CONFIG.termsVersion,
+      accessTokenEnc: encryptSecret(rawToken),
       createdAt: now,
       updatedAt: now,
     });

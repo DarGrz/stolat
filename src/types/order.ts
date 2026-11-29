@@ -119,6 +119,17 @@ export interface OrderRecord {
     | "email_failed";
   emailSentAt?: string;
   lastError?: string;
+  /** Raw order access token, AES-GCM encrypted — needed to put the order link in e-mails. */
+  accessTokenEnc?: string;
+  /** Storage paths ("bucket/object") of generated production assets. */
+  assets?: {
+    scenes?: string[];
+    card16x9?: string;
+    sourceAudio?: string;
+    video16x9?: string;
+    mp3?: string;
+  };
+  pipelineAttempts?: number;
   youtubeResult?: {
     status: "not_configured" | "uploaded" | "failed";
     videoId?: string;

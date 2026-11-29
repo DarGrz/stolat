@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
+import { kickProduction } from "@/workflows/production/pipeline";
 
 export async function GET(
   _request: Request,
@@ -16,8 +17,21 @@ export async function GET(
     return NextResponse.json({ error: "Nie znaleziono zamówienia." }, { status: 404 });
   }
 
+  // Watchdog: while the customer watches the page, nudge a production that has not
+  // moved for a while (e.g. music finished but the Kie callback never arrived).
+  const finalStates = ["completed", "failed", "cancelled", "consent_required"];
+  const idleMs = Date.now() - new Date(order.updatedAt).getTime();
+  if (
+    order.paymentStatus === "paid" &&
+    !finalStates.includes(order.productionState ?? "") &&
+    idleMs > 45_000
+  ) {
+    await kickProduction(order.id);
+  }
+
   // Never return email, tokenHash, or internal billing secrets
   return NextResponse.json({
+    productionState: order.productionState,
     id: order.id,
     occasionType: order.occasionType,
     customOccasion: order.customOccasion,

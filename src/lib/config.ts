@@ -1,4 +1,4 @@
-const PRODUCTION_SITE_URL = "https://stolatci.pl";
+const PRODUCTION_SITE_URL = "https://www.stolatci.pl";
 
 /**
  * Base URL used in e-mails, Stripe redirects and metadata.

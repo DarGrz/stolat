@@ -7,6 +7,8 @@ import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { formatPricePln } from "@/lib/config";
 import { confirmCheckoutSession } from "@/lib/payments";
+import { signedStorageUrl } from "@/lib/storage";
+import type { OrderMedia } from "@/components/order/OrderStatusClient";
 
 export const metadata: Metadata = {
   title: "Status zamówienia",
@@ -27,6 +29,24 @@ export default async function OrderStatusPage({
     order = await confirmCheckoutSession(order, sessionId, token);
   }
 
+  let media: OrderMedia | null = null;
+  if (order?.productionState === "completed" || order?.assets?.video16x9) {
+    const day = 60 * 60 * 24;
+    const fileBase = `Sto-lat-${order.recipientName}`.replace(/[^\p{L}\p{N}-]+/gu, "-");
+    const [videoUrl, mp3Url, thumbnailUrl] = await Promise.all([
+      order.assets?.video16x9 ? signedStorageUrl(order.assets.video16x9, day, `${fileBase}.mp4`) : null,
+      order.assets?.mp3 ? signedStorageUrl(order.assets.mp3, day, `${fileBase}.mp3`) : null,
+      order.assets?.card16x9 ? signedStorageUrl(order.assets.card16x9, day) : null,
+    ]);
+    const ytId = order.youtubeResult?.videoId;
+    media = {
+      videoUrl,
+      mp3Url,
+      thumbnailUrl: thumbnailUrl ?? (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : null),
+      youtubeUrl: order.youtubeResult?.url ?? null,
+    };
+  }
+
   const safeOrder = order
     ? {
         id: order.id,
@@ -42,6 +62,7 @@ export default async function OrderStatusPage({
         currency: order.currency,
         paymentStatus: order.paymentStatus,
         fulfillmentStatus: order.fulfillmentStatus,
+        productionState: order.productionState,
         invoiceStatus: order.invoiceStatus,
         allowPublicDistribution: order.allowPublicDistribution,
         termsVersion: order.termsVersion,
@@ -103,7 +124,7 @@ export default async function OrderStatusPage({
                 </span>
               </div>
 
-              <OrderStatusClient token={token} initialOrder={safeOrder} />
+              <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />
             </div>
           )}
         </div>

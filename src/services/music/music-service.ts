@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "@/lib/config";
 export interface MusicSubmitInput {
   orderId: string;
   title: string;
@@ -266,7 +267,7 @@ export class KieMusicProvider implements MusicProviderAdapter {
         prompt: input.lyrics,
         style: input.musicPrompt,
         negativeTags: input.excludeStyles,
-        callBackUrl: `${(process.env.NEXT_PUBLIC_SITE_URL || "https://stolatci.pl").replace(/\/$/, "")}/api/webhooks/kie`,
+        callBackUrl: `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/api/webhooks/kie`,
       }),
     });
 
@@ -353,7 +354,8 @@ export class KieMusicProvider implements MusicProviderAdapter {
 }
 
 export function getMusicProvider(): MusicProviderAdapter {
-  const mode = (process.env.MUSIC_PROVIDER || "mock").toLowerCase();
+  // Default to Kie when its key is configured — "mock" must be chosen explicitly.
+  const mode = (process.env.MUSIC_PROVIDER || (process.env.KIE_API_KEY ? "kie" : "mock")).toLowerCase();
 
   if (mode === "suno" && process.env.SUNO_API_BASE_URL && process.env.SUNO_API_KEY) {
     return new SunoProvider(process.env.SUNO_API_BASE_URL, process.env.SUNO_API_KEY);

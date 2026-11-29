@@ -1,0 +1,434 @@
+import os from "os";
+import Stripe from "stripe";
+import path from "path";
+import { readFile, rm } from "fs/promises";
+import { createHash } from "crypto";
+import { orderStore } from "@/lib/orders-store";
+import { APP_CONFIG } from "@/lib/config";
+import { decryptSecret } from "@/lib/security/crypto";
+import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
+import { buildUnifiedFolkPopStyle, generateSongLyrics } from "@/services/lyrics/lyrics-service";
+import { getMusicProvider } from "@/services/music/music-service";
+import { submitAnimationJob } from "@/services/animation/animation-service";
+import { generateCelebrationCard } from "@/services/cards/card-service";
+import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
+import { sendSongReadyEmail } from "@/services/email/email-service";
+import type { OrderRecord } from "@/types/order";
+
+/**
+ * Fully automatic production pipeline. Each call to `advanceProduction` runs at most ONE
+ * step, guarded by an atomic state claim, so it is safe to trigger it from several places
+ * (payment, Kie callback, status page polling, watchdog) at the same time.
+ *
+ *   paid ─▶ lyrics_generating ─▶ lyrics_ready            (lyrics + music job submitted)
+ *   lyrics_ready ─▶ audio_generating ─▶ audio_review      (scenes + card ready, waiting for audio)
+ *   audio_review ─▶ video_rendering ─▶ video_review       (audio ready → FFmpeg worker render)
+ *   video_review ─▶ youtube_uploading ─▶ published        (YouTube upload)
+ *   published ─▶ email_sending ─▶ completed               (customer e-mail)
+ */
+
+const MAX_ATTEMPTS = 3;
+/** In-progress steps older than this are considered crashed and retried. */
+const STALE_MS = 10 * 60 * 1000;
+
+type State = NonNullable<OrderRecord["productionState"]>;
+
+const IN_PROGRESS_TO_RETRY: Partial<Record<State, State>> = {
+  lyrics_generating: "paid",
+  audio_generating: "lyrics_ready",
+  video_rendering: "audio_review",
+  youtube_uploading: "video_review",
+  email_sending: "published",
+};
+
+export function internalSecret(): string {
+  const base = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.TOKEN_ENCRYPTION_KEY || "";
+  return createHash("sha256").update(`slc-internal:${base}`).digest("hex");
+}
+
+function internalBaseUrl(): string {
+  if (process.env.VERCEL_URL && process.env.VERCEL_ENV !== "production") {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+  return APP_CONFIG.siteUrl.replace(/\/$/, "");
+}
+
+/** Triggers the next pipeline step in a fresh serverless invocation (returns quickly). */
+export async function kickProduction(orderId: string): Promise<void> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    await fetch(`${internalBaseUrl()}/api/production/advance`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${internalSecret()}`,
+      },
+      body: JSON.stringify({ orderId }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+  } catch (err) {
+    console.error("[pipeline] kick failed:", orderId, err);
+  }
+}
+
+function occasionLabel(order: OrderRecord): string {
+  if (order.occasionType === "custom") return order.customOccasion || "Wyjątkowa okazja";
+  return order.occasionType === "imieniny" ? "Imieniny" : "Urodziny";
+}
+
+function setFulfillment(order: OrderRecord, state: State) {
+  const map: Partial<Record<State, OrderRecord["fulfillmentStatus"]>> = {
+    lyrics_generating: "generating_lyrics",
+    lyrics_ready: "generating_assets",
+    audio_generating: "generating_assets",
+    audio_review: "generating_assets",
+    video_rendering: "rendering",
+    video_review: "rendering",
+    youtube_uploading: "rendering",
+    published: "rendering",
+    email_sending: "rendering",
+    completed: "completed",
+    failed: "failed",
+  };
+  order.fulfillmentStatus = map[state] ?? order.fulfillmentStatus;
+}
+
+async function save(order: OrderRecord, state: State, patch?: Partial<OrderRecord>) {
+  Object.assign(order, patch);
+  order.productionState = state;
+  setFulfillment(order, state);
+  order.updatedAt = new Date().toISOString();
+  await orderStore.saveAsync(order);
+}
+
+async function fail(order: OrderRecord, retryState: State, err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  const attempts = (order.pipelineAttempts ?? 0) + 1;
+  console.error(`[pipeline] ${order.id} step failed (attempt ${attempts}):`, message);
+  const giveUp = attempts >= MAX_ATTEMPTS;
+  await save(order, giveUp ? "failed" : retryState, {
+    pipelineAttempts: attempts,
+    lastError: message.slice(0, 500),
+  });
+  return !giveUp;
+}
+
+// ─── Steps ──────────────────────────────────────────────────────────────────
+
+async function stepLyricsAndMusic(order: OrderRecord) {
+  const lyrics = await generateSongLyrics({
+    occasionType: order.occasionType,
+    customOccasion: order.customOccasion,
+    recipientName: order.recipientName,
+    senderName: order.senderName,
+    age: order.age,
+    hobbies: order.hobbies,
+    musicStyle: "biesiadna",
+    mood: order.mood,
+  });
+  const folk = buildUnifiedFolkPopStyle({ seedHex: lyrics.seed });
+  const provider = getMusicProvider();
+  if (provider.name === "mock" && process.env.NODE_ENV === "production") {
+    throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
+  }
+  const job = await provider.submit({
+    orderId: order.id,
+    title: lyrics.title,
+    lyrics: lyrics.lyrics,
+    musicPrompt: folk.style,
+    excludeStyles: folk.excludeStyles,
+  });
+  if (job.status === "failed") throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
+
+  await save(order, "lyrics_ready", {
+    lyricsResult: lyrics,
+    musicJob: {
+      provider: job.provider,
+      providerJobId: job.providerJobId,
+      status: job.status,
+      audioUrl: job.audioUrl,
+      licenseVersion: job.licenseVersion,
+      tracks: job.tracks,
+      selectedTrackIndex: job.recommendedTrackIndex ?? 0,
+    },
+    lastError: undefined,
+  });
+}
+
+async function stepScenesAndCard(order: OrderRecord) {
+  const prompts = (order.lyricsResult?.scenePrompts?.length
+    ? order.lyricsResult.scenePrompts
+    : [order.lyricsResult?.animationPrompt || "Festive Polish birthday celebration, Pixar 3D style"]
+  ).slice(0, Number(process.env.OMNI_SCENES_COUNT || 3));
+
+  const tmpDir = path.join(os.tmpdir(), `slc-${order.id}`);
+  try {
+    const [scenes, card] = await Promise.all([
+      Promise.all(
+        prompts.map((prompt, idx) =>
+          submitAnimationJob({
+            orderId: `${order.id}-s${idx + 1}`,
+            prompt,
+            aspectRatio: "16:9",
+            outputPath: path.join(tmpDir, `scene-${idx + 1}.mp4`),
+          })
+        )
+      ),
+      generateCelebrationCard({
+        recipientName: order.recipientName,
+        occasionLabel: occasionLabel(order),
+        ageLabel: order.age ? `${order.age}` : undefined,
+        senderLabel: order.senderName,
+        hobbies: order.hobbies,
+        seed: order.lyricsResult?.seed,
+        aspectRatio: "16:9",
+      }),
+    ]);
+
+    const okScenes = scenes.filter((s) => s.status === "completed" && s.outputPath);
+    if (okScenes.length === 0) {
+      throw new Error(`Nie udało się wygenerować scen wideo: ${scenes.map((s) => s.error).filter(Boolean).join("; ")}`);
+    }
+
+    const scenePaths: string[] = [];
+    for (const [idx, scene] of okScenes.entries()) {
+      const bytes = await readFile(scene.outputPath as string);
+      scenePaths.push(await uploadToStorage(`video/${order.id}/scene-${idx + 1}.mp4`, bytes, "video/mp4"));
+    }
+    const cardPath = await uploadToStorage(`video/${order.id}/card-16x9.png`, card.buffer, card.mimeType);
+
+    await save(order, "audio_review", {
+      assets: { ...order.assets, scenes: scenePaths, card16x9: cardPath },
+      lastError: undefined,
+    });
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+}
+
+/** Returns false when the music is not ready yet (nothing to do, wait for the next trigger). */
+async function musicReady(order: OrderRecord): Promise<boolean> {
+  const job = order.musicJob;
+  if (!job) throw new Error("Brak zlecenia muzyki.");
+  if (job.audioUrl && job.status === "completed") return true;
+
+  const provider = getMusicProvider();
+  const status = await provider.getStatus(job.providerJobId);
+  if (status.status === "failed") throw new Error(status.error || "Generowanie muzyki nie powiodło się.");
+  if (status.status !== "completed" || !status.audioUrl) return false;
+
+  order.musicJob = {
+    ...job,
+    status: "completed",
+    audioUrl: status.audioUrl,
+    tracks: status.tracks,
+    selectedTrackIndex: status.recommendedTrackIndex ?? 0,
+  };
+  await orderStore.saveAsync(order);
+  return true;
+}
+
+async function stepRender(order: OrderRecord) {
+  const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
+  const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
+  if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
+  const scenes = order.assets?.scenes ?? [];
+  if (scenes.length === 0) throw new Error("Brak scen wideo do montażu.");
+
+  // Copy the audio into our storage so the worker only downloads from Supabase.
+  const idx = order.musicJob?.selectedTrackIndex ?? 0;
+  const audioUrl = order.musicJob?.tracks?.[idx]?.audioUrl || order.musicJob?.audioUrl;
+  if (!audioUrl) throw new Error("Brak pliku audio.");
+  const audioRes = await fetch(audioUrl);
+  if (!audioRes.ok) throw new Error(`Pobieranie audio nie powiodło się (${audioRes.status}).`);
+  const sourceAudio = await uploadToStorage(
+    `audio/${order.id}/source.mp3`,
+    Buffer.from(await audioRes.arrayBuffer()),
+    "audio/mpeg"
+  );
+
+  const sign = (p: string) => signedStorageUrl(p, 60 * 60);
+  const [audioSigned, cardSigned, ...sceneSigned] = await Promise.all([
+    sign(sourceAudio),
+    order.assets?.card16x9 ? sign(order.assets.card16x9) : Promise.resolve(null),
+    ...scenes.map(sign),
+  ]);
+  if (!audioSigned || sceneSigned.some((u) => !u)) throw new Error("Nie udało się podpisać adresów plików.");
+
+  const res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
+    body: JSON.stringify({
+      orderId: order.id,
+      sceneUrls: sceneSigned,
+      audioUrl: audioSigned,
+      card16x9Url: cardSigned ?? undefined,
+      recipientName: order.recipientName,
+      occasionLabel: occasionLabel(order),
+      ageLabel: order.age ? `${order.age}.` : undefined,
+      senderLabel: order.senderName,
+      allowShorts: false,
+    }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
+  const data = JSON.parse(text) as { uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string } };
+  if (!data.uploaded?.full16x9StoragePath) throw new Error("Worker nie zwrócił ścieżki do filmu.");
+
+  await save(order, "video_review", {
+    assets: {
+      ...order.assets,
+      sourceAudio,
+      video16x9: data.uploaded.full16x9StoragePath,
+      mp3: data.uploaded.mp3StoragePath ?? sourceAudio,
+    },
+    lastError: undefined,
+  });
+}
+
+async function stepYouTube(order: OrderRecord) {
+  if (order.youtubeResult?.videoId) {
+    await save(order, "published");
+    return;
+  }
+  if (!order.assets?.video16x9) throw new Error("Brak gotowego filmu.");
+  const [video, thumb] = await Promise.all([
+    downloadFromStorage(order.assets.video16x9),
+    order.assets.card16x9 ? downloadFromStorage(order.assets.card16x9).catch(() => undefined) : undefined,
+  ]);
+  const site = APP_CONFIG.siteUrl.replace(/\/$/, "").replace(/^https?:\/\//, "");
+  const result = await uploadYouTubeVideo({
+    title: `${order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`} | Piosenka z życzeniami`,
+    description: `Spersonalizowana piosenka z życzeniami — ${occasionLabel(order).toLowerCase()} dla: ${order.recipientName}.\n\nStwórz własną muzyczną niespodziankę na ${site}`,
+    privacyStatus: order.allowPublicDistribution ? "public" : "unlisted",
+    videoBuffer: video,
+    thumbnailBuffer: thumb,
+    thumbnailMimeType: "image/png",
+  });
+  if (result.status !== "uploaded" || !result.videoId) {
+    // YouTube must not block delivery (e.g. daily upload limit): the customer still gets
+    // the MP4/MP3 and the e-mail; the upload can be retried later from the admin panel.
+    console.error(`[pipeline] ${order.id} YouTube upload failed:`, result.error);
+    await save(order, "published", {
+      youtubeResult: { status: "failed", error: (result.error || "YouTube upload failed").slice(0, 300) },
+      lastError: `YouTube: ${result.error || "upload failed"}`.slice(0, 500),
+    });
+    return;
+  }
+  await save(order, "published", {
+    youtubeResult: {
+      status: "uploaded",
+      videoId: result.videoId,
+      url: result.url,
+      privacyStatus: result.privacyStatus,
+    },
+    lastError: undefined,
+  });
+}
+
+/** Orders paid before tokens were stored encrypted: recover the raw token from Stripe metadata. */
+async function recoverRawToken(order: OrderRecord): Promise<string | null> {
+  if (order.accessTokenEnc) return decryptSecret(order.accessTokenEnc);
+  const secret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
+  if (!secret) return null;
+  const sessions = await new Stripe(secret).checkout.sessions.list({ limit: 100 });
+  const match = sessions.data.find(
+    (s) => s.client_reference_id === order.id && s.metadata?.tokenHash === order.tokenHash
+  );
+  return match?.metadata?.rawToken ?? null;
+}
+
+async function stepEmail(order: OrderRecord) {
+  if (order.emailSentAt) {
+    await save(order, "completed");
+    return;
+  }
+  const token = await recoverRawToken(order);
+  if (!token) throw new Error("Brak tokenu zamówienia — nie można zbudować linku w e-mailu.");
+  const orderUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/zamowienie/${token}`;
+  const thumb = order.assets?.card16x9
+    ? await downloadFromStorage(order.assets.card16x9).catch(() => undefined)
+    : undefined;
+  const sent = await sendSongReadyEmail({
+    to: order.email,
+    recipientName: order.recipientName,
+    songTitle: order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`,
+    orderUrl,
+    youtubeUrl: order.youtubeResult?.url,
+    thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
+    occasionLabel: occasionLabel(order),
+  });
+  if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");
+  await save(order, "completed", { emailSentAt: new Date().toISOString(), lastError: undefined });
+}
+
+// ─── Driver ─────────────────────────────────────────────────────────────────
+
+type Step = { from: State; working: State; retry: State; run: (o: OrderRecord) => Promise<void> };
+
+const STEPS: Step[] = [
+  { from: "paid", working: "lyrics_generating", retry: "paid", run: stepLyricsAndMusic },
+  { from: "queued", working: "lyrics_generating", retry: "paid", run: stepLyricsAndMusic },
+  { from: "lyrics_ready", working: "audio_generating", retry: "lyrics_ready", run: stepScenesAndCard },
+  { from: "audio_review", working: "video_rendering", retry: "audio_review", run: stepRender },
+  { from: "video_review", working: "youtube_uploading", retry: "video_review", run: stepYouTube },
+  { from: "published", working: "email_sending", retry: "published", run: stepEmail },
+];
+
+/**
+ * Runs one pipeline step for the order if one is due.
+ * Returns true when a step completed and another step may follow immediately.
+ */
+export async function advanceProduction(orderId: string): Promise<boolean> {
+  const order = await orderStore.findByIdAsync(orderId);
+  if (!order || order.paymentStatus !== "paid") return false;
+
+  const state = (order.productionState ?? "paid") as State;
+
+  // Recover steps that crashed mid-way (function timeout etc.).
+  const retryState = IN_PROGRESS_TO_RETRY[state];
+  if (retryState) {
+    const age = Date.now() - new Date(order.updatedAt).getTime();
+    if (age > STALE_MS) {
+      await fail(order, retryState, new Error(`Krok "${state}" przekroczył limit czasu.`));
+      return true;
+    }
+    return false;
+  }
+
+  const step = STEPS.find((s) => s.from === state);
+  if (!step) return false;
+
+  if (!order.allowPublicDistribution && step.run === stepYouTube) {
+    // Every order accepts publication in the form; keep the guard anyway.
+    await save(order, "consent_required", { lastError: "Brak zgody na publikację." });
+    return false;
+  }
+
+  if (step.run === stepRender && !(await musicReady(order).catch(async (err) => {
+    await fail(order, "audio_review", err);
+    return false;
+  }))) {
+    return false; // music still processing — the Kie callback or the next poll will retry
+  }
+
+  if (!(await orderStore.claimProductionState(order, step.from, step.working))) return false;
+  setFulfillment(order, step.working);
+  await orderStore.saveAsync(order);
+
+  try {
+    await step.run(order);
+    return true;
+  } catch (err) {
+    return fail(order, step.retry, err);
+  }
+}
+
+/** Triggers production for every unfinished order (watchdog / cron). */
+export async function kickAllActiveProductions(): Promise<number> {
+  const active = await orderStore.listActiveProductionIds();
+  await Promise.all(active.map((a) => kickProduction(a.orderId)));
+  return active.length;
+}

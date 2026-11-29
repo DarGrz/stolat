@@ -50,6 +50,9 @@ type DbProductionRow = {
     musicJob?: OrderRecord["musicJob"];
     youtubeResult?: OrderRecord["youtubeResult"];
     emailSentAt?: string;
+    accessTokenEnc?: string;
+    assets?: OrderRecord["assets"];
+    pipelineAttempts?: number;
   } | null;
 };
 
@@ -80,6 +83,9 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     youtubeResult: extra.youtubeResult,
     productionState: prod?.state ?? undefined,
     emailSentAt: extra.emailSentAt,
+    accessTokenEnc: extra.accessTokenEnc,
+    assets: extra.assets,
+    pipelineAttempts: extra.pipelineAttempts,
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -137,7 +143,8 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
       order.youtubeResult ||
       order.productionState ||
       order.emailSentAt ||
-      order.lastError
+      order.lastError ||
+      order.accessTokenEnc
     ) {
       const { error: prodErr } = await supabase.from("productions").upsert(
         {
@@ -150,7 +157,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
           rhyme_scheme: null,
           syllables: null,
           validation_json: order.lyricsResult?.validation ?? null,
-          state: order.productionState || "paid",
+          state: order.productionState || (order.paymentStatus === "paid" ? "paid" : "queued"),
           youtube_video_id: order.youtubeResult?.videoId ?? null,
           youtube_url: order.youtubeResult?.url ?? null,
           last_error: order.lastError ?? null,
@@ -159,6 +166,9 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             musicJob: order.musicJob,
             youtubeResult: order.youtubeResult,
             emailSentAt: order.emailSentAt,
+            accessTokenEnc: order.accessTokenEnc,
+            assets: order.assets,
+            pipelineAttempts: order.pipelineAttempts,
           },
           updated_at: order.updatedAt,
         },
@@ -265,6 +275,93 @@ export const orderStore = {
     return Array.from(ordersMap.values()).sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
+  },
+
+  async findByIdAsync(orderId: string): Promise<OrderRecord | null> {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: row, error } = await supabase
+        .from("orders")
+        .select("token_hash")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (error) console.error("[orderStore] findById error:", error.message);
+      if (row) return this.findByTokenHashAsync((row as { token_hash: string }).token_hash);
+    }
+    for (const o of ordersMap.values()) if (o.id === orderId) return o;
+    return null;
+  },
+
+  /** Finds the order whose music job has the given provider task id (Kie callback). */
+  async findOrderIdByMusicTaskId(taskId: string): Promise<string | null> {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("productions")
+        .select("order_id")
+        .eq("parameters_json->musicJob->>providerJobId", taskId)
+        .maybeSingle();
+      if (error) console.error("[orderStore] findByMusicTaskId error:", error.message);
+      if (data) return (data as { order_id: string }).order_id;
+    }
+    for (const o of ordersMap.values()) if (o.musicJob?.providerJobId === taskId) return o.id;
+    return null;
+  },
+
+  /**
+   * Atomically moves a production from one state to another. Returns false when
+   * another worker already moved it (prevents running the same step twice).
+   */
+  async claimProductionState(
+    order: OrderRecord,
+    from: NonNullable<OrderRecord["productionState"]>,
+    to: NonNullable<OrderRecord["productionState"]>
+  ): Promise<boolean> {
+    const supabase = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("productions")
+        .update({ state: to, updated_at: now })
+        .eq("order_id", order.id)
+        .eq("state", from)
+        .select("order_id");
+      if (error) {
+        console.error("[orderStore] claim error:", error.message);
+        return false;
+      }
+      if (!data || data.length === 0) return false;
+    } else if (order.productionState !== from) {
+      return false;
+    }
+    order.productionState = to;
+    order.updatedAt = now;
+    ordersMap.set(order.tokenHash, order);
+    return true;
+  },
+
+  /** Order ids of productions that are not finished yet (for the watchdog). */
+  async listActiveProductionIds(): Promise<Array<{ orderId: string; state: string; updatedAt: string }>> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values())
+        .filter((o) => o.paymentStatus === "paid" && o.productionState && !["completed", "failed", "cancelled"].includes(o.productionState))
+        .map((o) => ({ orderId: o.id, state: o.productionState as string, updatedAt: o.updatedAt }));
+    }
+    const { data, error } = await supabase
+      .from("productions")
+      .select("order_id,state,updated_at")
+      .not("state", "in", "(completed,failed,cancelled)")
+      .limit(50);
+    if (error) {
+      console.error("[orderStore] listActive error:", error.message);
+      return [];
+    }
+    return (data as Array<{ order_id: string; state: string; updated_at: string }>).map((r) => ({
+      orderId: r.order_id,
+      state: r.state,
+      updatedAt: r.updated_at,
+    }));
   },
 
   hasProcessedWebhook(eventId: string): boolean {
