@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
+
+export const musicStyleSchema = z.enum([
+  "auto",
+  "pop",
+  "disco_polo",
+  "rock",
+  "rap",
+  "dance",
+  "ballada",
+  "dziecieca",
+]);
+
+export const songMoodSchema = z.enum([
+  "wesola",
+  "zabawna",
+  "wzruszajaca",
+  "uroczysta",
+]);
+
+export const createOrderSchema = z
+  .object({
+    occasionType: occasionSchema.default("urodziny"),
+    customOccasion: z.string().trim().max(100).optional(),
+    recipientName: z
+      .string()
+      .trim()
+      .min(2, "Podaj imię lub pseudonim solenizanta (min. 2 znaki).")
+      .max(60, "Imię lub pseudonim może mieć maksymalnie 60 znaków."),
+    age: z
+      .union([z.number().int().min(1).max(120), z.null(), z.undefined()])
+      .optional(),
+    hobbies: z.string().trim().max(200).optional(),
+    musicStyle: musicStyleSchema.default("auto"),
+    mood: songMoodSchema.default("wesola"),
+    email: z
+      .string()
+      .trim()
+      .email("Podaj poprawny adres e-mail, na który wyślemy piosenkę.")
+      .max(160),
+    wantsInvoice: z.boolean().default(false),
+    invoiceType: z.enum(["b2c", "b2b"]).default("b2c"),
+    companyName: z.string().trim().max(160).optional(),
+    nip: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, "NIP musi składać się z dokładnie 10 cyfr.")
+      .optional()
+      .or(z.literal("")),
+    acceptTerms: z.literal(true, {
+      error: "Zaakceptuj regulamin i oświadczenie o treściach cyfrowych.",
+    }),
+    allowPublicDistribution: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.occasionType === "custom" &&
+      (!data.customOccasion || data.customOccasion.trim().length < 2)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["customOccasion"],
+        message: "Wpisz nazwę własnej okazji (np. rocznica ślubu).",
+      });
+    }
+    if (data.wantsInvoice && data.invoiceType === "b2b") {
+      if (!data.nip || !/^\d{10}$/.test(data.nip)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["nip"],
+          message: "Dla faktury firmowej B2B podaj 10-cyfrowy NIP.",
+        });
+      }
+      if (!data.companyName || data.companyName.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["companyName"],
+          message: "Podaj nazwę firmy do faktury.",
+        });
+      }
+    }
+  });
+
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;

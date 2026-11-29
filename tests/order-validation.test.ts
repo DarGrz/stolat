@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { createOrderSchema } from "@/lib/validation/order";
+import { generateOrderToken, hashToken } from "@/lib/security/tokens";
+import { encryptSecret, decryptSecret } from "@/lib/security/crypto";
+import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
+import { getMusicProvider } from "@/services/music/music-service";
+
+describe("createOrderSchema", () => {
+  it("accepts valid birthday order", () => {
+    const result = createOrderSchema.safeParse({
+      occasionType: "urodziny",
+      recipientName: "Andrzej",
+      age: 50,
+      hobbies: "góry, wędkarstwo",
+      email: "klient@example.com",
+      acceptTerms: true,
+      allowPublicDistribution: false,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("requires customOccasion when occasionType is custom", () => {
+    const result = createOrderSchema.safeParse({
+      occasionType: "custom",
+      recipientName: "Anna",
+      email: "klient@example.com",
+      acceptTerms: true,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("requires valid 10-digit NIP for B2B invoice", () => {
+    const result = createOrderSchema.safeParse({
+      occasionType: "urodziny",
+      recipientName: "Marek",
+      email: "klient@example.com",
+      wantsInvoice: true,
+      invoiceType: "b2b",
+      companyName: "Firma Sp. z o.o.",
+      nip: "123",
+      acceptTerms: true,
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("tokens & lyrics", () => {
+  it("hashes generated tokens deterministically", () => {
+    const token = generateOrderToken();
+    expect(token.length).toBeGreaterThanOrEqual(32);
+    expect(hashToken(token)).toBe(hashToken(token));
+    expect(hashToken(token)).not.toBe(token);
+  });
+
+  it("generates Polish lyrics containing recipient name", async () => {
+    const lyrics = await generateSongLyrics({
+      occasionType: "urodziny",
+      recipientName: "Andrzej",
+      age: 50,
+      hobbies: "góry",
+      musicStyle: "auto",
+      mood: "wesola",
+    });
+    expect(lyrics.title).toContain("Andrzej");
+    expect(lyrics.lyrics).toContain("Andrzej");
+    expect(lyrics.provider).toBe("mock");
+  });
+
+  it("encrypts and decrypts OAuth secrets symmetrically", () => {
+    const encrypted = encryptSecret("yt-refresh-token-demo");
+    expect(encrypted).not.toContain("yt-refresh-token-demo");
+    expect(decryptSecret(encrypted)).toBe("yt-refresh-token-demo");
+  });
+
+  it("uses MockMusicProvider when no music credentials are configured", async () => {
+    const provider = getMusicProvider();
+    expect(provider.name).toBe("mock");
+    const job = await provider.submit({
+      orderId: "ord-1",
+      title: "Sto Lat, Andrzej!",
+      lyrics: "Test lyrics",
+      musicPrompt: "Warm pop",
+    });
+    expect(job.status).toBe("completed");
+  });
+});

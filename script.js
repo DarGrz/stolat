@@ -1,0 +1,4 @@
+const form=document.querySelector('#zamow'), custom=document.querySelector('#custom-wrap');
+form.addEventListener('change',()=>{const enabled=form.elements.occasion.value==='custom';custom.hidden=!enabled;form.elements.custom.required=enabled;});
+form.addEventListener('submit',e=>{e.preventDefault();const msg=document.querySelector('#form-message');msg.hidden=false;msg.textContent='Formularz działa w trybie demonstracyjnym. W produkcji następny krok to adres e-mail, zgody i płatność Stripe. Nie pobrano żadnych środków.';});
+const dialog=document.querySelector('#preview');document.querySelectorAll('[data-demo]').forEach(el=>el.addEventListener('click',()=>{dialog.querySelector('h2').textContent='Przykładowy teledysk – '+el.dataset.demo;dialog.showModal();}));dialog.querySelector('.close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});

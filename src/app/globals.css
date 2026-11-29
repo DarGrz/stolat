@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --navy: #0f2238;
+  --navy-2: #122a45;
+  --navy-deep: #091829;
+  --gold: #d8b06a;
+  --gold-light: #e8c98b;
+  --gold-bright: #ffe0a2;
+  --cream: #f8f6f2;
+  --beige: #f1e4d0;
+  --ink: #101a2b;
+  --muted: #6b7280;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background-color: var(--navy);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  line-height: 1.45;
+}
+
+.bg-navy-bokeh {
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 2% 12%, rgba(194, 140, 75, 0.45) 0, transparent 3.5%),
+    radial-gradient(circle at 98% 18%, rgba(169, 114, 61, 0.4) 0, transparent 4.5%),
+    radial-gradient(circle at 94% 92%, rgba(158, 115, 63, 0.35) 0, transparent 6%),
+    radial-gradient(circle at 12% 85%, rgba(216, 176, 106, 0.16) 0, transparent 8%),
+    linear-gradient(115deg, #081725 0%, #10283c 52%, #091927 100%);
+}
+
+.bg-cream-section {
+  color: var(--ink);
+  background: linear-gradient(120deg, #fbf6ed 0%, #f2e6d5 100%);
+}
+
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border: 1px solid #f6d18b;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffe0a2 0%, #e8b465 55%, #bc792d 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(255, 255, 255, 0.65);
+  color: #111b25;
+  font-weight: 800;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.btn-gold:hover {
+  filter: brightness(1.07);
+}
+
+.btn-gold:active {
+  transform: translateY(1px);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+.section-heading::before,
+.section-heading::after {
+  content: "";
+  height: 1px;
+  width: clamp(18px, 12vw, 190px);
+  background: linear-gradient(90deg, transparent, #c08a3a);
+}
+
+.section-heading::after {
+  transform: rotate(180deg);
+}
+
+.medal-badge {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 25%, #fff2c8 0%, #d9a34c 100%);
+  color: #8e5419;
+  box-shadow: 0 4px 12px rgba(142, 84, 25, 0.22);
+}
+
+.celebration-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
+}
