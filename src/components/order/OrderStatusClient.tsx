@@ -6,12 +6,19 @@ import type { OrderRecord } from "@/types/order";
 
 const STAGES = [
   { key: "awaiting_payment", label: "Oczekiwanie na potwierdzenie płatności" },
-  { key: "queued", label: "Zamówienie w kolejce" },
-  { key: "generating_lyrics", label: "Tworzenie spersonalizowanego tekstu (Gemini)" },
-  { key: "generating_assets", label: "Generowanie muzyki (Suno / Mock) i animacji" },
-  { key: "rendering", label: "Montaż teledysku MP4 i pliku MP3" },
-  { key: "completed", label: "Gotowe do pobrania" },
+  { key: "queued", label: "Zamówienie w kolejce do realizacji" },
+  { key: "generating_lyrics", label: "Tworzenie spersonalizowanego tekstu piosenki" },
+  { key: "generating_assets", label: "Nagrywanie muzyki i przygotowanie scen wideo" },
+  { key: "rendering", label: "Montaż teledysku Full HD i pliku MP3" },
+  { key: "completed", label: "Gotowe do obejrzenia i pobrania" },
 ] as const;
+
+const PAYMENT_LABELS: Record<OrderRecord["paymentStatus"], string> = {
+  pending: "Oczekuje na płatność",
+  paid: "Opłacone",
+  failed: "Płatność nieudana",
+  refunded: "Zwrócone",
+};
 
 interface OrderStatusClientProps {
   token: string;
@@ -32,7 +39,7 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Błąd uruchamiania generowania.");
+        setError(data.error || "Nie udało się uruchomić realizacji zamówienia.");
         setRunning(false);
         return;
       }
@@ -40,8 +47,25 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
         ...prev,
         paymentStatus: data.paymentStatus,
         fulfillmentStatus: data.fulfillmentStatus,
-        lyricsResult: data.lyricsResult,
-        musicJob: data.musicJob,
+        lyricsResult: data.lyricsResult
+          ? {
+              provider: data.lyricsResult.provider,
+              title: data.lyricsResult.title,
+              lyrics: "",
+              musicPrompt: "",
+              animationPrompt: "",
+              mood: data.lyricsResult.mood,
+            }
+          : prev.lyricsResult,
+        musicJob: data.musicJob
+          ? {
+              provider: data.musicJob.provider,
+              providerJobId: "",
+              status: data.musicJob.status,
+              audioUrl: data.musicJob.audioUrl,
+              licenseVersion: "",
+            }
+          : prev.musicJob,
         youtubeResult: data.youtubeResult,
       }));
     } catch {
@@ -57,33 +81,29 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
         <div className="space-y-1">
           <p>
             <span className="text-white/60">Status płatności:</span>{" "}
-            <strong className="text-[#ffe0a2]">{order.paymentStatus}</strong>
+            <strong className="text-[#ffe0a2]">{PAYMENT_LABELS[order.paymentStatus]}</strong>
           </p>
           <p>
-            <span className="text-white/60">Dystrybucja:</span>{" "}
+            <span className="text-white/60">Publikacja:</span>{" "}
             <strong>
               {order.allowPublicDistribution
-                ? "Publiczna publikacja fragmentów dozwolona"
-                : "Wyłącznie prywatne pliki i niepubliczny link YouTube"}
+                ? "Publiczny teledysk na kanale StoLatCi.pl"
+                : "Prywatna realizacja zamówienia"}
             </strong>
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRunPipeline}
-          disabled={running}
-          className="btn-gold px-5 py-2.5 text-sm disabled:opacity-60"
-        >
-          <SparklesIcon className="h-4 w-4" />
-          <span>
-            {running
-              ? "Generowanie…"
-              : order.lyricsResult
-                ? "Wygeneruj ponownie (Test)"
-                : "Uruchom generowanie (Test)"}
-          </span>
-        </button>
+        {order.paymentStatus === "paid" && order.fulfillmentStatus === "queued" && (
+          <button
+            type="button"
+            onClick={handleRunPipeline}
+            disabled={running}
+            className="btn-gold px-5 py-2.5 text-sm disabled:opacity-60"
+          >
+            <SparklesIcon className="h-4 w-4" />
+            <span>{running ? "Uruchamianie…" : "Rozpocznij realizację"}</span>
+          </button>
+        )}
       </div>
 
       {error && (
@@ -122,50 +142,46 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
         </ol>
       </div>
 
-      {order.lyricsResult && (
+      {(order.lyricsResult?.title || order.youtubeResult?.url || order.musicJob?.audioUrl) && (
         <div className="rounded-2xl border border-[#d8b06a]/40 bg-[#0b1b2b] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-            <h2 className="text-lg font-extrabold text-[#ffe0a2] flex items-center gap-2">
-              <MusicalNoteIcon className="h-5 w-5" />
-              <span>{order.lyricsResult.title}</span>
-            </h2>
-            <span className="rounded-full bg-[#122a45] px-3 py-0.5 text-xs font-bold text-[#e8c98b] uppercase">
-              Tekst: {order.lyricsResult.provider} · Muzyka: {order.musicJob?.provider || "mock"}
-            </span>
-          </div>
-
-          <pre className="whitespace-pre-wrap font-sans text-sm text-white/90 leading-relaxed bg-[#081725] rounded-xl p-4 border border-white/5">
-            {order.lyricsResult.lyrics}
-          </pre>
-
-          <div className="grid gap-3 sm:grid-cols-2 text-xs text-white/75">
-            <div className="rounded-lg bg-[#081725] p-3 border border-white/5">
-              <p className="font-bold text-[#d8b06a] mb-1">Prompt muzyczny</p>
-              <p>{order.lyricsResult.musicPrompt}</p>
-            </div>
-            <div className="rounded-lg bg-[#081725] p-3 border border-white/5">
-              <p className="font-bold text-[#d8b06a] mb-1">Prompt animacji</p>
-              <p>{order.lyricsResult.animationPrompt}</p>
-            </div>
-          </div>
-
-          {order.musicJob && (
-            <div className="text-xs text-white/75 flex flex-wrap gap-x-6 gap-y-1">
-              <span>Job ID: {order.musicJob.providerJobId}</span>
-              <span>Status muzyki: {order.musicJob.status}</span>
-              <span>Licencja: {order.musicJob.licenseVersion}</span>
-              <span>
-                YouTube:{" "}
-                {order.youtubeResult?.url ? (
-                  <a href={order.youtubeResult.url} className="underline text-[#ffe0a2]">
-                    {order.youtubeResult.url}
-                  </a>
-                ) : (
-                  "oczekuje na konfigurację OAuth / render MP4"
-                )}
-              </span>
+          {order.lyricsResult?.title && (
+            <div className="border-b border-white/10 pb-3">
+              <p className="text-xs uppercase tracking-wider text-[#d8b06a] font-bold">
+                Tytuł Twojej piosenki
+              </p>
+              <h2 className="text-lg font-extrabold text-[#ffe0a2] flex items-center gap-2 mt-1">
+                <MusicalNoteIcon className="h-5 w-5" />
+                <span>{order.lyricsResult.title}</span>
+              </h2>
             </div>
           )}
+
+          <div className="space-y-2 text-sm text-white/85">
+            {order.youtubeResult?.url ? (
+              <p>
+                <span className="text-white/60">Teledysk wideo:</span>{" "}
+                <a
+                  href={order.youtubeResult.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline font-bold text-[#ffe0a2]"
+                >
+                  Obejrzyj na YouTube
+                </a>
+              </p>
+            ) : (
+              <p className="text-xs text-white/70">
+                Gdy tylko teledysk zostanie zmontowany i opublikowany, otrzymasz gotowy link na swój adres e-mail.
+              </p>
+            )}
+
+            {order.musicJob?.audioUrl && (
+              <div className="pt-2">
+                <p className="text-xs text-white/60 mb-1.5">Podgląd audio (MP3):</p>
+                <audio src={order.musicJob.audioUrl} controls className="w-full h-10" />
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

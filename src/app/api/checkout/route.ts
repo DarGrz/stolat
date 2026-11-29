@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
+import Stripe from "stripe";
 import { createOrderSchema } from "@/lib/validation/order";
 import { APP_CONFIG } from "@/lib/config";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
@@ -50,12 +51,56 @@ export async function POST(request: Request) {
       updatedAt: now,
     });
 
-    // In production with STRIPE_SECRET_KEY configured, create a Stripe Checkout Session here.
-    // Never start paid generation before verified Stripe webhook confirmation.
+    const stripeSecret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
+    const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";
+
+    if (stripeSecret && paymentsEnabled) {
+      const stripe = new Stripe(stripeSecret);
+      const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+      const productId = process.env.NEXT_STRIPE_PRODUCT_PIOSENKA;
+      const taxRateId = process.env.NEXT_STRIPE_TAX_RATE;
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: order.email,
+        client_reference_id: order.id,
+        line_items: [
+          {
+            price_data: {
+              currency: "pln",
+              unit_amount: order.amountGrosze,
+              ...(productId
+                ? { product: productId }
+                : {
+                    product_data: {
+                      name: `${APP_CONFIG.productName} — ${order.recipientName}`,
+                    },
+                  }),
+            },
+            quantity: 1,
+            ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
+          },
+        ],
+        metadata: {
+          orderId: order.id,
+          tokenHash,
+          rawToken,
+        },
+        success_url: `${siteUrl}/zamowienie/${rawToken}?paid=1`,
+        cancel_url: `${siteUrl}/#zamow?cancelled=1`,
+      });
+
+      return NextResponse.json({
+        orderId: order.id,
+        checkoutUrl: session.url || `/zamowienie/${rawToken}`,
+        mode: "stripe_live_checkout",
+      });
+    }
+
     return NextResponse.json({
       orderId: order.id,
       checkoutUrl: `/zamowienie/${rawToken}`,
-      mode: process.env.STRIPE_SECRET_KEY ? "stripe_configured" : "sandbox_preview",
+      mode: stripeSecret ? "stripe_configured_awaiting_enable" : "sandbox_preview",
     });
   } catch {
     return NextResponse.json(

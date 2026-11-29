@@ -38,8 +38,25 @@ export default async function OrderStatusPage({
         invoiceStatus: order.invoiceStatus,
         allowPublicDistribution: order.allowPublicDistribution,
         termsVersion: order.termsVersion,
-        lyricsResult: order.lyricsResult,
-        musicJob: order.musicJob,
+        lyricsResult: order.lyricsResult
+          ? {
+              provider: order.lyricsResult.provider,
+              title: order.lyricsResult.title,
+              lyrics: "",
+              musicPrompt: "",
+              animationPrompt: "",
+              mood: order.lyricsResult.mood,
+            }
+          : undefined,
+        musicJob: order.musicJob
+          ? {
+              provider: order.musicJob.provider,
+              providerJobId: "",
+              status: order.musicJob.status,
+              audioUrl: order.musicJob.audioUrl,
+              licenseVersion: "",
+            }
+          : undefined,
         youtubeResult: order.youtubeResult,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
@@ -57,7 +74,7 @@ export default async function OrderStatusPage({
                 Nie znaleziono zamówienia
               </h1>
               <p className="text-sm text-white/80">
-                Link może być nieprawidłowy lub sesja testowa została zrestartowana.
+                Link może być nieprawidłowy lub zamówienie wygasło.
               </p>
               <Link href="/" className="btn-gold px-6 py-2.5 text-sm">
                 Wróć na stronę główną
