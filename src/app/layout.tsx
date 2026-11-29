@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { APP_CONFIG } from "@/lib/config";
+import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
+import { CookieConsent } from "@/components/consent/CookieConsent";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
@@ -35,8 +37,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pl" className={plusJakartaSans.variable}>
+      <head>
+        <script
+          id="consent-default"
+          dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SCRIPT }}
+        />
+      </head>
       <body className="antialiased selection:bg-[#d8b06a]/30 selection:text-white">
         {children}
+        <CookieConsent />
       </body>
     </html>
   );

@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { MusicalNoteIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
 import { Logo } from "@/components/ui/Logo";
-import { APP_CONFIG, formatPricePln } from "@/lib/config";
+import { APP_CONFIG, LEGAL_ADDRESS, LEGAL_ENTITY, formatPricePln } from "@/lib/config";
+import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 
 export function Footer() {
   return (
@@ -29,7 +30,11 @@ export function Footer() {
             <Link href="/polityka-prywatnosci" className="hover:text-[#e8c98b] transition-colors">
               Polityka prywatności
             </Link>
+            <CookieSettingsLink className="hover:text-[#e8c98b] transition-colors" />
           </div>
+          <p className="mt-3 text-[11px] text-white/50 text-center md:text-left">
+            {LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}
+          </p>
         </div>
 
         <div className="text-center flex flex-col items-center gap-3.5">

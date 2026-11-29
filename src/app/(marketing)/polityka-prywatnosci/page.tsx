@@ -1,36 +1,156 @@
 import type { Metadata } from "next";
 import { MarketingSubpage } from "@/components/marketing/MarketingSubpage";
-import { APP_CONFIG } from "@/lib/config";
+import { LegalBullets, LegalDocument, LegalList, LegalSection } from "@/components/legal/LegalDocument";
+import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
+import { APP_CONFIG, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Polityka prywatności",
-  description: "Zasady przetwarzania danych osobowych i prywatności w serwisie StoLatCi.pl.",
+  description: "Zasady przetwarzania danych osobowych i plików cookies w serwisie StoLatCi.pl.",
+  alternates: { canonical: "/polityka-prywatnosci" },
 };
+
+const mail = (
+  <a href={`mailto:${LEGAL_ENTITY.email}`} className="underline font-semibold">
+    {LEGAL_ENTITY.email}
+  </a>
+);
 
 export default function PrivacyPage() {
   return (
     <MarketingSubpage
       title="Polityka prywatności"
-      lead="Szanujemy prywatność Twoją i osób obdarowywanych. Zbieramy wyłącznie dane niezbędne do realizacji zamówienia."
+      lead="Zbieramy tylko te dane, które są potrzebne, żeby stworzyć i dostarczyć piosenkę. Poniżej wyjaśniamy, co się z nimi dzieje."
       showCta={false}
     >
-      <div className="rounded-2xl bg-[#fffaf2] border border-[#e6d6bd] p-6 space-y-4 text-sm text-[#2b3545]">
-        <h2 className="text-base font-extrabold text-[#101a2b]">1. Minimalizacja danych</h2>
-        <p>
-          W formularzu zamówienia nie wymagamy nazwiska, adresu zamieszkania ani zdjęć solenizanta. Adres e-mail służy wyłącznie do dostarczenia zamówienia i dokumentu sprzedaży.
-        </p>
-        <h2 className="text-base font-extrabold text-[#101a2b]">2. Prywatność materiałów</h2>
-        <p>
-          Domyślnie materiały pozostają prywatne. Publiczne udostępnienie fragmentów w mediach społecznościowych następuje wyłącznie po udzieleniu odrębnej zgody i pozytywnej weryfikacji prywatności.
-        </p>
-        <h2 className="text-base font-extrabold text-[#101a2b]">3. Kontakt i żądanie usunięcia</h2>
-        <p>
-          W sprawie danych osobowych lub usunięcia opublikowanego materiału skontaktuj się pod adresem{" "}
-          <a href={`mailto:${APP_CONFIG.supportEmail}`} className="underline font-bold">
-            {APP_CONFIG.supportEmail}
-          </a>.
-        </p>
-      </div>
+      <LegalDocument>
+        <LegalSection title="1. Administrator danych">
+          <p>
+            Administratorem danych osobowych jest <strong>{LEGAL_ENTITY.name}</strong>, {LEGAL_ADDRESS}, NIP{" "}
+            {LEGAL_ENTITY.nip} (dalej: „Administrator”). We wszystkich sprawach dotyczących danych osobowych możesz
+            pisać na adres {mail}.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="2. Jakie dane przetwarzamy">
+          <LegalBullets>
+            <li><strong>Dane Zamawiającego:</strong> adres e-mail, opcjonalnie imię nadawcy życzeń.</li>
+            <li><strong>Dane Solenizanta:</strong> imię, okazja, opcjonalnie wiek i zainteresowania — wyłącznie w zakresie podanym w formularzu. Nie zbieramy nazwisk, adresów ani zdjęć.</li>
+            <li><strong>Dane transakcyjne:</strong> kwota, status i identyfikator płatności. Danych karty nie otrzymujemy — przetwarza je wyłącznie operator płatności.</li>
+            <li><strong>Dane techniczne:</strong> adres IP, typ przeglądarki, logi serwera, a po wyrażeniu zgody — dane analityczne o korzystaniu z Serwisu.</li>
+          </LegalBullets>
+          <p>
+            Podając dane Solenizanta, oświadczasz, że masz prawo je przekazać w celu przygotowania i publikacji
+            piosenki. Prosimy, nie wpisuj w polu zainteresowań danych wrażliwych (np. o zdrowiu).
+          </p>
+        </LegalSection>
+
+        <LegalSection title="3. Cele i podstawy prawne przetwarzania">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-[#e6d6bd]">
+                  <th className="py-2 pr-4 font-bold text-[#101a2b]">Cel</th>
+                  <th className="py-2 font-bold text-[#101a2b]">Podstawa (RODO)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#efe3cf]">
+                <tr><td className="py-2 pr-4">Przygotowanie i dostarczenie piosenki, obsługa płatności, kontakt w sprawie Zamówienia</td><td className="py-2">art. 6 ust. 1 lit. b — wykonanie umowy</td></tr>
+                <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. b — element usługi akceptowany w Regulaminie</td></tr>
+                <tr><td className="py-2 pr-4">Wystawienie i przechowywanie dokumentów sprzedaży</td><td className="py-2">art. 6 ust. 1 lit. c — obowiązek prawny (przepisy podatkowe)</td></tr>
+                <tr><td className="py-2 pr-4">Rozpatrywanie reklamacji, ustalenie i dochodzenie roszczeń, bezpieczeństwo Serwisu</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
+                <tr><td className="py-2 pr-4">Statystyki i marketing (pliki cookies analityczne i marketingowe)</td><td className="py-2">art. 6 ust. 1 lit. a — zgoda</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Podanie danych jest dobrowolne, ale niezbędne do złożenia Zamówienia. Nie podejmujemy decyzji opartych wyłącznie na zautomatyzowanym przetwarzaniu, które wywoływałyby wobec Ciebie skutki prawne.</p>
+        </LegalSection>
+
+        <LegalSection title="4. Komu przekazujemy dane">
+          <p>Dane powierzamy wyłącznie zaufanym dostawcom, którzy pomagają nam świadczyć usługę:</p>
+          <LegalBullets>
+            <li><strong>Vercel Inc.</strong> — hosting Serwisu,</li>
+            <li><strong>Supabase Inc.</strong> — baza danych i przechowywanie plików,</li>
+            <li><strong>Stripe Payments Europe Ltd.</strong> — obsługa płatności (jako odrębny administrator w zakresie danych płatniczych),</li>
+            <li><strong>Google LLC / Google Ireland Ltd.</strong> — generowanie tekstu i animacji (Gemini, Vertex AI) oraz publikacja na YouTube,</li>
+            <li><strong>Kie.ai</strong> — generowanie muzyki,</li>
+            <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
+            <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>
+            <li>dostawcy systemu do wystawiania dokumentów sprzedaży oraz podmioty świadczące usługi księgowe,</li>
+            <li>po wyrażeniu zgody — dostawcy narzędzi analitycznych i marketingowych (np. Google Analytics).</li>
+          </LegalBullets>
+          <p>
+            Do narzędzi AI przekazujemy wyłącznie dane potrzebne do stworzenia piosenki (imię, okazja, wiek,
+            zainteresowania) — bez Twojego adresu e-mail. Część dostawców ma siedzibę w USA. Przekazanie danych poza
+            Europejski Obszar Gospodarczy odbywa się na podstawie decyzji Komisji Europejskiej (EU-U.S. Data Privacy
+            Framework) lub standardowych klauzul umownych. Kopię zabezpieczeń możesz otrzymać, pisząc na {mail}.
+          </p>
+          <p>Dane mogą być też udostępnione organom publicznym, jeśli wymagają tego przepisy prawa.</p>
+        </LegalSection>
+
+        <LegalSection title="5. Jak długo przechowujemy dane">
+          <LegalBullets>
+            <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki.</li>
+            <li>Dane Zamówienia — przez czas realizacji umowy, a następnie do upływu terminu przedawnienia roszczeń.</li>
+            <li>Dokumenty sprzedaży — 5 lat od końca roku podatkowego, w którym je wystawiono.</li>
+            <li>Teledysk opublikowany na YouTube — do czasu zgłoszenia prośby o jego usunięcie.</li>
+            <li>Dane przetwarzane na podstawie zgody — do jej wycofania.</li>
+          </LegalBullets>
+        </LegalSection>
+
+        <LegalSection title="6. Twoje prawa">
+          <p>Masz prawo do:</p>
+          <LegalBullets>
+            <li>dostępu do swoich danych i otrzymania ich kopii,</li>
+            <li>sprostowania, usunięcia lub ograniczenia przetwarzania danych,</li>
+            <li>przenoszenia danych,</li>
+            <li>wniesienia sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie,</li>
+            <li>wycofania zgody w dowolnym momencie — bez wpływu na zgodność z prawem przetwarzania przed jej wycofaniem,</li>
+            <li>
+              wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa,{" "}
+              <a href="https://uodo.gov.pl" target="_blank" rel="noopener noreferrer" className="underline">uodo.gov.pl</a>).
+            </li>
+          </LegalBullets>
+          <p>Aby skorzystać z praw, napisz na {mail}. Odpowiemy w ciągu miesiąca. Solenizant może w każdej chwili zażądać usunięcia opublikowanego teledysku.</p>
+        </LegalSection>
+
+        <LegalSection id="cookies" title="7. Pliki cookies">
+          <LegalList>
+            <li>
+              <strong>Niezbędne</strong> — zapewniają działanie Serwisu: zapamiętanie Twoich wyborów dotyczących
+              cookies, obsługa płatności i bezpieczeństwo. Nie wymagają zgody.
+            </li>
+            <li>
+              <strong>Analityczne</strong> — pomagają nam zrozumieć, jak korzystasz z Serwisu (np. Google Analytics).
+              Używamy ich wyłącznie po wyrażeniu zgody.
+            </li>
+            <li>
+              <strong>Marketingowe</strong> — służą do mierzenia skuteczności reklam i ich personalizacji. Używamy ich
+              wyłącznie po wyrażeniu zgody.
+            </li>
+          </LegalList>
+          <p>
+            Stosujemy Google Consent Mode v2: do czasu wyrażenia zgody narzędzia Google działają w trybie
+            ograniczonym i nie zapisują cookies analitycznych ani reklamowych. Swoją decyzję możesz zmienić w każdej
+            chwili: <CookieSettingsLink className="underline font-semibold" />. Cookies możesz też usunąć w
+            ustawieniach przeglądarki.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="8. Bezpieczeństwo">
+          <p>
+            Połączenie z Serwisem jest szyfrowane (HTTPS). Linki do zamówień zawierają losowe, trudne do odgadnięcia
+            tokeny, a w bazie przechowujemy wyłącznie ich skróty. Dostęp do danych mają tylko upoważnione osoby.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="9. Zmiany polityki">
+          <p>
+            O istotnych zmianach poinformujemy na tej stronie. Aktualna wersja obowiązuje od{" "}
+            {APP_CONFIG.termsVersion.split("-").reverse().join(".")} r.
+          </p>
+        </LegalSection>
+      </LegalDocument>
     </MarketingSubpage>
   );
 }
