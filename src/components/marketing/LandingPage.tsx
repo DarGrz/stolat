@@ -17,7 +17,7 @@ import {
   UsersIcon,
   StarIcon,
   BoltIcon,
-  UserMinusIcon,
+  ShareIcon,
   SpeakerWaveIcon,
   ArrowsPointingOutIcon,
 } from "@heroicons/react/24/solid";
@@ -91,13 +91,16 @@ export function LandingPage() {
                 </h1>
 
                 <p className="text-base sm:text-xl text-white/90 max-w-xl mx-auto lg:mx-0 mb-4 sm:mb-5 leading-relaxed">
-                  Zamiast kolejnego bukietu podaruj piosenkę. Wyjątkowy prezent za jedyne 29 zł spersonalizowany utwór z teledyskiem na urodziny, imieniny lub każdą ważną okazję.
+                  Zamiast kolejnego bukietu podaruj piosenkę — spersonalizowany utwór z teledyskiem na urodziny, imieniny lub każdą ważną okazję.
+                </p>
+                <p className="text-base sm:text-lg font-bold text-[#ffe0a2] max-w-xl mx-auto lg:mx-0 mb-4 sm:mb-5">
+                  Gotowe w kilka minut — nawet jeśli urodziny są dziś.
                 </p>
 
                 <ul className="inline-flex flex-col items-start gap-2 text-sm sm:text-base text-white/95 mb-5 sm:mb-6">
                   {[
                     "Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji.",
-                    "29 zł za wspomnienie, które pozostanie na lata.",
+                    "Imię, wiek i pasje solenizanta w tekście piosenki.",
                     "Spersonalizowany tekst, wokal i klimatyczny teledysk",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-3">
@@ -119,9 +122,9 @@ export function LandingPage() {
                     <ChevronRightIcon className="h-5 w-5" />
                   </Link>
                   <p className="text-xs sm:text-sm text-[#e8c98b]/90 font-medium">
-                    Wyjątkowy prezent za jedyne 29 zł · Bez rejestracji · Teledysk + MP3
+                    Bez rejestracji · Teledysk Full HD + MP3
                   </p>
-                  <figure className="relative z-10 mt-3 max-w-md rounded-xl border border-[#d8b06a]/40 bg-[#081725]/85 px-4 py-3 text-center backdrop-blur-sm lg:rounded-none lg:border-0 lg:border-l-2 lg:border-[#d8b06a]/70 lg:bg-transparent lg:px-0 lg:py-0 lg:pl-3.5 lg:text-left lg:backdrop-blur-none">
+                  <figure className="relative z-10 mt-3 max-w-md rounded-xl border border-[#d8b06a]/40 bg-[#081725]/85 px-4 py-3 text-center backdrop-blur-sm lg:text-left">
                     <div className="text-[#f3ca78] text-sm tracking-[0.15em]" aria-label="Ocena 5 na 5">
                       ★★★★★
                     </div>
@@ -229,7 +232,7 @@ export function LandingPage() {
                 </span>
                 <div>
                   <h3 className="text-lg font-extrabold text-[#101a2b]">1. Podaj szczegóły</h3>
-                  <p className="text-sm text-[#2b3545] mt-0.5">
+                  <p className="text-sm sm:text-base text-[#2b3545] mt-0.5">
                     Wybierz okazję i wpisz najważniejsze informacje o solenizancie.
                   </p>
                 </div>
@@ -243,8 +246,8 @@ export function LandingPage() {
                 </span>
                 <div>
                   <h3 className="text-lg font-extrabold text-[#101a2b]">2. Tworzymy piosenkę</h3>
-                  <p className="text-sm text-[#2b3545] mt-0.5">
-                    Przygotowujemy spersonalizowany utwór i animowany teledysk.
+                  <p className="text-sm sm:text-base text-[#2b3545] mt-0.5">
+                    Sztuczna inteligencja tworzy tekst, muzykę i teledysk — specjalnie dla Twojego solenizanta.
                   </p>
                 </div>
               </article>
@@ -257,8 +260,8 @@ export function LandingPage() {
                 </span>
                 <div>
                   <h3 className="text-lg font-extrabold text-[#101a2b]">3. Odbierz i podaruj</h3>
-                  <p className="text-sm text-[#2b3545] mt-0.5">
-                    Otrzymujesz gotowy plik MP3 i MP4 do pobrania i udostępnienia.
+                  <p className="text-sm sm:text-base text-[#2b3545] mt-0.5">
+                    Po kilku minutach dostajesz e-mail z gotowymi plikami MP3 i MP4.
                   </p>
                 </div>
               </article>
@@ -299,7 +302,7 @@ export function LandingPage() {
                       {card.icon === "star" && <StarIcon className="h-4 w-4 text-[#bc792d]" />}
                       <span>{card.title}</span>
                     </h3>
-                    <p className="text-xs text-[#2b3545] mt-1 leading-snug">{card.description}</p>
+                    <p className="text-sm text-[#2b3545] mt-1 leading-snug">{card.description}</p>
                   </div>
                 </article>
               ))}
@@ -386,7 +389,7 @@ export function LandingPage() {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
               <article className="px-3 lg:border-r lg:border-[#b9a17a]/35">
-                <UserMinusIcon className="h-9 w-9 mx-auto text-[#edc77f] mb-2" />
+                <GiftIcon className="h-9 w-9 mx-auto text-[#edc77f] mb-2" />
                 <h3 className="text-lg font-bold text-white">29 zł na lata</h3>
                 <p className="text-sm text-white/80 mt-1">
                   Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji — bez rejestracji.
@@ -395,9 +398,9 @@ export function LandingPage() {
 
               <article className="px-3 lg:border-r lg:border-[#b9a17a]/35">
                 <BoltIcon className="h-9 w-9 mx-auto text-[#edc77f] mb-2" />
-                <h3 className="text-lg font-bold text-white">Automatyczna realizacja</h3>
+                <h3 className="text-lg font-bold text-white">Gotowe w kilka minut</h3>
                 <p className="text-sm text-white/80 mt-1">
-                  Tworzymy piosenkę automatycznie po potwierdzeniu płatności.
+                  Piosenka powstaje automatycznie zaraz po płatności — idealna na ostatnią chwilę.
                 </p>
               </article>
 
@@ -410,20 +413,10 @@ export function LandingPage() {
               </article>
 
               <article className="px-3">
-                <div className="flex items-center justify-center gap-2.5 text-[#edc77f] mb-2 h-9">
-                  <span className="rounded-md border border-[#edc77f]/60 px-1.5 py-0.5 text-[11px] font-extrabold">
-                    YT
-                  </span>
-                  <span className="rounded-full border border-[#edc77f]/60 px-2 py-0.5 text-[11px] font-extrabold">
-                    f
-                  </span>
-                  <span className="rounded-md border border-[#edc77f]/60 px-1.5 py-0.5 text-[11px] font-extrabold">
-                    IG
-                  </span>
-                </div>
-                <h3 className="text-lg font-bold text-white">Udostępnij w sieci</h3>
+                <ShareIcon className="h-9 w-9 mx-auto text-[#edc77f] mb-2" />
+                <h3 className="text-lg font-bold text-white">Gotowe do udostępnienia</h3>
                 <p className="text-sm text-white/80 mt-1">
-                  YouTube, Facebook i Instagram zgodnie z warunkami publikacji.
+                  Wyślij na WhatsAppie, Messengerze lub puść na imprezie — teledysk jest też na YouTube.
                 </p>
               </article>
             </div>

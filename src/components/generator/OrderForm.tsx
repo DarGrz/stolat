@@ -27,6 +27,7 @@ export function OrderForm() {
   const [mood, setMood] = useState<SongMood>("wesola");
   const [email, setEmail] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptImmediate, setAcceptImmediate] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +54,7 @@ export function OrderForm() {
           email,
           wantsInvoice: false,
           acceptTerms,
+          acceptImmediateDelivery: acceptImmediate,
           allowPublicDistribution: acceptTerms,
         }),
       });
@@ -274,14 +276,26 @@ export function OrderForm() {
             <Link href="/regulamin" className="underline font-semibold hover:text-[#8e5419]">
               regulamin
             </Link>{" "}
-            (w tym publiczną publikację teledysku na YouTube z podanym imieniem, bez nazwisk i danych kontaktowych) i{" "}
+            i{" "}
             <Link
               href="/polityka-prywatnosci"
               className="underline font-semibold hover:text-[#8e5419]"
             >
               politykę prywatności
-            </Link>{" "}
-            oraz żądam natychmiastowej realizacji zamówienia przed upływem terminu odstąpienia od umowy i przyjmuję do wiadomości, że po jej rozpoczęciu (zaraz po opłaceniu) tracę prawo odstąpienia od umowy. *
+            </Link>
+            . Teledysk trafi też na YouTube StoLatCi.pl — tylko z imieniem, bez nazwisk. *
+          </span>
+        </label>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            required
+            checked={acceptImmediate}
+            onChange={(e) => setAcceptImmediate(e.target.checked)}
+            className="mt-0.5 rounded border-[#cdbfa9]"
+          />
+          <span>
+            Chcę, żeby realizacja ruszyła od razu po płatności, i wiem, że wtedy tracę prawo odstąpienia od umowy. *
           </span>
         </label>
       </div>

@@ -14,6 +14,7 @@ describe("createOrderSchema", () => {
       hobbies: "góry, wędkarstwo",
       email: "klient@example.com",
       acceptTerms: true,
+      acceptImmediateDelivery: true,
       allowPublicDistribution: false,
     });
     expect(result.success).toBe(true);
@@ -25,6 +26,7 @@ describe("createOrderSchema", () => {
       recipientName: "Anna",
       email: "klient@example.com",
       acceptTerms: true,
+      acceptImmediateDelivery: true,
     });
     expect(result.success).toBe(false);
   });
@@ -39,6 +41,7 @@ describe("createOrderSchema", () => {
       companyName: "Firma Sp. z o.o.",
       nip: "123",
       acceptTerms: true,
+      acceptImmediateDelivery: true,
     });
     expect(result.success).toBe(false);
   });

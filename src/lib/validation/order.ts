@@ -54,6 +54,9 @@ export const createOrderSchema = z
     acceptTerms: z.literal(true, {
       error: "Zaakceptuj regulamin i oświadczenie o treściach cyfrowych.",
     }),
+    acceptImmediateDelivery: z.literal(true, {
+      error: "Potwierdź zgodę na natychmiastową realizację zamówienia.",
+    }),
     allowPublicDistribution: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {

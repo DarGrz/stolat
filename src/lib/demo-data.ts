@@ -111,21 +111,21 @@ export const AUDIENCE_CARDS = [
   },
   {
     title: "Dla taty",
-    description: "Wyjątkowe życzenia w muzycznej formie.",
+    description: "O jego pasjach, garażu i o tym, że zawsze wie lepiej.",
     image: "/images/tata.jpg",
     alt: "Elegancki granatowy prezent ze wstążką",
     icon: "gift",
   },
   {
     title: "Dla partnera",
-    description: "Romantyczna i osobista niespodzianka.",
+    description: "Osobista, wzruszająca niespodzianka — tylko dla Was dwojga.",
     image: "/images/partner.jpg",
     alt: "Świecące złote serce i czerwona wstążka",
     icon: "heart",
   },
   {
     title: "Dla przyjaciela",
-    description: "Wesoła piosenka dla świetnego kumpla.",
+    description: "Wesoła piosenka z przymrużeniem oka dla najlepszego kumpla.",
     image: "/images/przyjaciel.jpg",
     alt: "Dwa kufle wznoszone w toaście",
     icon: "users",
@@ -143,7 +143,7 @@ export const FAQ_ITEMS = [
   {
     question: "Jak szybko otrzymam gotową piosenkę?",
     answer:
-      "Realizacja rozpoczyna się automatycznie po potwierdzeniu płatności. Po przygotowaniu tekstu, muzyki, animacji i montażu otrzymasz e-mail z prywatnym linkiem do pobrania plików.",
+      "Zwykle w ciągu kilku minut. Realizacja rusza automatycznie zaraz po płatności, a gotową piosenkę z teledyskiem otrzymasz e-mailem — nawet jeśli urodziny są dziś.",
   },
   {
     question: "Czy muszę zakładać konto?",
@@ -153,17 +153,22 @@ export const FAQ_ITEMS = [
   {
     question: "W jakiej formie otrzymam zamówienie?",
     answer:
-      "Gotowy teledysk otrzymasz w formie linku do YouTube oraz plików MP3 (audio) i MP4 (wideo Full HD 16:9) na prywatnej stronie zamówienia.",
+      "Otrzymasz e-mail z linkiem do strony zamówienia, na której pobierzesz pliki MP3 (audio) i MP4 (wideo Full HD 16:9), oraz link do teledysku na YouTube.",
   },
   {
     question: "Czy mogę udostępnić piosenkę w mediach społecznościowych?",
     answer:
-      "Tak. Przy wyrażeniu zgody na publiczną dystrybucję fragmenty piosenki mogą pojawić się również jako rolki na Instagramie i Facebooku oraz YouTube Shorts. Bez zgody materiał pozostaje wyłącznie prywatny.",
+      "Oczywiście — pliki są Twoje do prywatnego użytku. Teledysk publikujemy też na kanale YouTube StoLatCi.pl, a jego krótkie fragmenty mogą pojawić się w naszych rolkach na Instagramie, Facebooku i YouTube Shorts — zawsze tylko z imieniem, bez nazwisk i danych kontaktowych.",
   },
   {
     question: "Czy mogę podać własne sugestie do tekstu?",
     answer:
-      "Tak! W formularzu możesz wpisać hobby, pasje, wiek oraz wybrać styl muzyczny i charakter utworu, a także podać dowolną własną okazję.",
+      "Tak! W formularzu wpiszesz wiek, hobby i pasje solenizanta, wybierzesz charakter piosenki (wesoła, zabawna, wzruszająca lub uroczysta) i podasz dowolną okazję. Piosenka powstaje automatycznie, dlatego nie wprowadzamy poprawek po jej wygenerowaniu.",
+  },
+  {
+    question: "Kto tworzy piosenkę?",
+    answer:
+      "Tekst, muzykę, wokal i animacje tworzy sztuczna inteligencja na podstawie Twoich wskazówek — dlatego jest szybko i w przystępnej cenie. Każda piosenka jest unikalna i powstaje specjalnie dla Twojego solenizanta.",
   },
   {
     question: "Na jakie okazje mogę zamówić piosenkę?",
