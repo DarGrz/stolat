@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SparklesIcon, MusicalNoteIcon, CheckCircleIcon } from "@heroicons/react/24/solid";
 import type { OrderRecord } from "@/types/order";
 
@@ -29,6 +29,29 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
   const [order, setOrder] = useState(initialOrder);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep payment / fulfillment status fresh while the order is in progress.
+  const isFinal = ["completed", "failed", "cancelled", "partially_completed"].includes(
+    order.fulfillmentStatus
+  );
+  useEffect(() => {
+    if (isFinal) return;
+    const id = window.setInterval(async () => {
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(token)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">;
+        setOrder((prev) =>
+          prev.paymentStatus === data.paymentStatus && prev.fulfillmentStatus === data.fulfillmentStatus
+            ? prev
+            : { ...prev, paymentStatus: data.paymentStatus, fulfillmentStatus: data.fulfillmentStatus }
+        );
+      } catch {
+        // network hiccup — try again on the next tick
+      }
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [token, isFinal]);
 
   async function handleRunPipeline() {
     setRunning(true);

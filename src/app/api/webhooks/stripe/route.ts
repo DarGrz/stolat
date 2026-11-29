@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { orderStore } from "@/lib/orders-store";
-import { APP_CONFIG } from "@/lib/config";
-import { sendOrderConfirmationEmail } from "@/services/email/email-service";
+import { markOrderPaid } from "@/lib/payments";
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
@@ -53,21 +52,8 @@ export async function POST(request: Request) {
 
     if (isPaid && tokenHash) {
       const order = await orderStore.findByTokenHashAsync(tokenHash);
-      if (order && order.paymentStatus !== "paid") {
-        order.paymentStatus = "paid";
-        order.fulfillmentStatus = "queued";
-        order.productionState = "paid";
-        order.updatedAt = new Date().toISOString();
-        await orderStore.saveAsync(order);
-
-        if (rawToken) {
-          const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
-          await sendOrderConfirmationEmail({
-            to: order.email,
-            recipientName: order.recipientName,
-            orderUrl: `${siteUrl}/zamowienie/${rawToken}`,
-          });
-        }
+      if (order) {
+        await markOrderPaid(order, rawToken);
       }
     }
   } else if (event.type === "checkout.session.async_payment_failed") {

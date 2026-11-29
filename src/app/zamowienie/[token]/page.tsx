@@ -6,6 +6,7 @@ import { OrderStatusClient } from "@/components/order/OrderStatusClient";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { formatPricePln } from "@/lib/config";
+import { confirmCheckoutSession } from "@/lib/payments";
 
 export const metadata: Metadata = {
   title: "Status zamówienia",
@@ -14,11 +15,17 @@ export const metadata: Metadata = {
 
 export default async function OrderStatusPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ session_id?: string }>;
 }) {
   const { token } = await params;
-  const order = await orderStore.findByTokenHashAsync(hashToken(token));
+  const { session_id: sessionId } = await searchParams;
+  let order = await orderStore.findByTokenHashAsync(hashToken(token));
+  if (order && sessionId && order.paymentStatus === "pending") {
+    order = await confirmCheckoutSession(order, sessionId, token);
+  }
 
   const safeOrder = order
     ? {

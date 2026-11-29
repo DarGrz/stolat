@@ -95,7 +95,7 @@ export async function POST(request: Request) {
           tokenHash,
           rawToken,
         },
-        success_url: `${siteUrl}/zamowienie/${rawToken}?paid=1`,
+        success_url: `${siteUrl}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${siteUrl}/#zamow?cancelled=1`,
       });
 

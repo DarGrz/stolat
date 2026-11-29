@@ -1,8 +1,25 @@
+const PRODUCTION_SITE_URL = "https://stolatci.pl";
+
+/**
+ * Base URL used in e-mails, Stripe redirects and metadata.
+ * On production never fall back to a localhost URL copied from .env.local.
+ */
+function resolveSiteUrl(): string {
+  const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!fromEnv) return PRODUCTION_SITE_URL;
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(fromEnv);
+  if (isLocal && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production") {
+    console.error(`[config] NEXT_PUBLIC_SITE_URL=${fromEnv} on production — using ${PRODUCTION_SITE_URL}.`);
+    return PRODUCTION_SITE_URL;
+  }
+  return fromEnv.replace(/\/$/, "");
+}
+
 export const APP_CONFIG = {
   brandName: "StoLatCi.pl",
   tagline: "Nie składaj życzeń. Zaśpiewaj je!",
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "spiewam@stolatci.pl",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://stolatci.pl",
+  siteUrl: resolveSiteUrl(),
   productName: "Personalizowana piosenka z animowanym teledyskiem",
   priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 2900),
   currency: "PLN" as const,
@@ -11,6 +28,7 @@ export const APP_CONFIG = {
 };
 
 export function formatPricePln(grosze: number = APP_CONFIG.priceGrosze): string {
+  if (grosze % 100 === 0) return `${grosze / 100} zł`;
   return `${(grosze / 100).toFixed(2).replace(".", ",")} zł`;
 }
 

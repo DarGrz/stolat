@@ -86,11 +86,20 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
   };
 }
 
+/**
+ * Persists an order. Throws when the `orders` row cannot be written, so callers
+ * never continue (e.g. redirect to payment) with an order that only lives in memory.
+ */
 async function persistToSupabase(order: OrderRecord): Promise<void> {
   const supabase = getSupabaseAdmin();
-  if (!supabase) return;
+  if (!supabase) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Supabase is not configured — cannot persist orders in production.");
+    }
+    return;
+  }
 
-  try {
+  {
     const orderPayload: Record<string, unknown> = {
       id: order.id,
       token_hash: order.tokenHash,
@@ -119,7 +128,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
 
     if (orderErr) {
       console.error("[orderStore] Supabase orders upsert error:", orderErr.message);
-      return;
+      throw new Error(`Order persist failed: ${orderErr.message}`);
     }
 
     if (
@@ -160,15 +169,15 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
         console.warn("[orderStore] Supabase productions upsert skipped:", prodErr.message);
       }
     }
-  } catch (err) {
-    console.error("[orderStore] Supabase persist exception:", err);
   }
 }
 
 export const orderStore = {
   save(order: OrderRecord): OrderRecord {
     ordersMap.set(order.tokenHash, order);
-    void persistToSupabase(order);
+    persistToSupabase(order).catch((err) =>
+      console.error("[orderStore] Background persist failed:", err)
+    );
     return order;
   },
 
@@ -186,11 +195,14 @@ export const orderStore = {
     const supabase = getSupabaseAdmin();
     if (supabase) {
       try {
-        const { data: row } = await supabase
+        const { data: row, error: findErr } = await supabase
           .from("orders")
           .select("*")
           .eq("token_hash", tokenHash)
           .maybeSingle();
+        if (findErr) {
+          console.error("[orderStore] Supabase orders select error:", findErr.message);
+        }
 
         if (row) {
           const { data: prod } = await supabase
