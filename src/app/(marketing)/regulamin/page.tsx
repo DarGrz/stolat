@@ -21,7 +21,7 @@ export default function TermsPage() {
         </p>
         <h2 className="text-base font-extrabold text-[#101a2b]">2. Dostarczenie i publikacja</h2>
         <p>
-          Gotowy teledysk dostarczany jest w formie prywatnego linku do strony zamówienia z plikami MP3 i MP4 oraz linku do YouTube. Wyłącznie za wyraźną zgodą zamawiającego krótkie fragmenty mogą być publikowane na kanałach StoLatCi.pl (YouTube Shorts, Instagram Reels, Facebook Reels).
+          Gotowy teledysk dostarczany jest w formie linku do strony zamówienia z plikami MP3 i MP4 oraz publicznego filmu na kanale YouTube StoLatCi.pl. Akceptując regulamin, zamawiający wyraża zgodę na publiczną publikację teledysku na kanale YouTube StoLatCi.pl oraz jego krótkich fragmentów w mediach społecznościowych StoLatCi.pl (YouTube Shorts, Instagram Reels, Facebook Reels) wyłącznie z podanym imieniem, okazją i ogólnymi życzeniami — bez nazwisk, danych kontaktowych ani danych prywatnych. W każdej chwili można zgłosić prośbę o wycofanie publikacji na adres {APP_CONFIG.supportEmail}.
         </p>
         <h2 className="text-base font-extrabold text-[#101a2b]">3. Prawa i treści cyfrowe</h2>
         <p>

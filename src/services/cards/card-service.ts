@@ -98,36 +98,60 @@ export async function generateCelebrationCard(
     : "";
 
   const cx = Math.round(dims.width / 2);
-  const boxW = Math.round(dims.width * 0.72);
-  const boxH = Math.round(dims.height * (dims.height > dims.width ? 0.22 : senderText ? 0.34 : 0.28));
-  const boxX = Math.round((dims.width - boxW) / 2);
-  const boxY = Math.round(dims.height * (dims.height > dims.width ? 0.16 : 0.14));
-
+  const centerY = Math.round(dims.height * (dims.height > dims.width ? 0.25 : 0.27));
   const titleFont = Math.round(Math.min(dims.width, dims.height) * (mainTitle.length > 18 ? 0.088 : 0.105));
-  const subFont = Math.round(Math.min(dims.width, dims.height) * 0.036);
-  const senderFont = Math.round(Math.min(dims.width, dims.height) * 0.032);
+  const subFont = Math.round(Math.min(dims.width, dims.height) * 0.024);
+  const senderFont = Math.round(Math.min(dims.width, dims.height) * 0.026);
 
-  const titleY = boxY + Math.round(boxH * 0.44);
-  const subY = boxY + Math.round(boxH * (senderText ? 0.68 : 0.76));
-  const senderY = boxY + Math.round(boxH * 0.88);
+  const subY = centerY - Math.round(titleFont * 0.92);
+  const titleY = centerY + Math.round(titleFont * 0.25);
+  const ornamentY = titleY + Math.round(titleFont * 0.42);
+  const senderY = ornamentY + Math.round(titleFont * 0.42);
+  const lineHalf = Math.round(dims.width * 0.14);
+  const vigRx = Math.round(dims.width * 0.36);
+  const vigRy = Math.round(dims.height * (dims.height > dims.width ? 0.15 : 0.21));
 
   const svg = `<svg width="${dims.width}" height="${dims.height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="goldFill" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#fff4ce"/>
-        <stop offset="50%" stop-color="#ffe0a2"/>
-        <stop offset="100%" stop-color="#c98e3a"/>
+      <radialGradient id="softVignette" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#06111e" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="#081725" stop-opacity="0.42"/>
+        <stop offset="100%" stop-color="#081725" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="goldMetallic" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fff8e1"/>
+        <stop offset="38%" stop-color="#ffe0a2"/>
+        <stop offset="72%" stop-color="#d8b06a"/>
+        <stop offset="100%" stop-color="#a86c20"/>
       </linearGradient>
-      <filter id="textShadow" x="-15%" y="-15%" width="130%" height="130%">
-        <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#040b14" flood-opacity="0.88"/>
+      <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#d8b06a" stop-opacity="0"/>
+        <stop offset="50%" stop-color="#ffe0a2" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#d8b06a" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="luxuryShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#030912" flood-opacity="0.95"/>
       </filter>
     </defs>
-    <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="24" fill="#081725" fill-opacity="0.45"/>
-    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-size="${titleFont}" font-weight="700" fill="url(#goldFill)" filter="url(#textShadow)">${mainTitle}</text>
-    <text x="${cx}" y="${subY}" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-style="italic" font-size="${subFont}" font-weight="600" fill="#ffe0a2" filter="url(#textShadow)">${topLabel}</text>
+
+    <!-- Soft invisible vignette behind text (no hard box) -->
+    <ellipse cx="${cx}" cy="${centerY}" rx="${vigRx}" ry="${vigRy}" fill="url(#softVignette)"/>
+
+    <!-- Occasion label with flanking thin gold lines -->
+    <line x1="${cx - lineHalf}" y1="${subY - Math.round(subFont * 0.35)}" x2="${cx + lineHalf}" y2="${subY - Math.round(subFont * 0.35)}" stroke="url(#goldLine)" stroke-width="1.2" opacity="0.45"/>
+    <text x="${cx}" y="${subY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${subFont}" font-weight="600" letter-spacing="3.5" fill="#e8c98b" filter="url(#luxuryShadow)">${escapeXml(topLabel.toUpperCase())}</text>
+
+    <!-- Main metallic gold title -->
+    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${titleFont}" font-weight="700" fill="url(#goldMetallic)" stroke="#4a2b08" stroke-width="1.2" paint-order="stroke" filter="url(#luxuryShadow)">${mainTitle}</text>
+
+    <!-- Delicate ornamental divider with diamond -->
+    <line x1="${cx - lineHalf}" y1="${ornamentY}" x2="${cx - 12}" y2="${ornamentY}" stroke="url(#goldLine)" stroke-width="1.5"/>
+    <polygon points="${cx},${ornamentY - 5} ${cx + 5},${ornamentY} ${cx},${ornamentY + 5} ${cx - 5},${ornamentY}" fill="#ffe0a2" filter="url(#luxuryShadow)"/>
+    <line x1="${cx + 12}" y1="${ornamentY}" x2="${cx + lineHalf}" y2="${ornamentY}" stroke="url(#goldLine)" stroke-width="1.5"/>
+
     ${
       senderText
-        ? `<text x="${cx}" y="${senderY}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="${senderFont}" font-weight="600" fill="#f8f6f2" filter="url(#textShadow)">${senderText}</text>`
+        ? `<text x="${cx}" y="${senderY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="${senderFont}" font-weight="500" fill="#f8f6f2" filter="url(#luxuryShadow)">${senderText}</text>`
         : ""
     }
   </svg>`;

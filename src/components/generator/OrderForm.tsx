@@ -20,7 +20,6 @@ export function OrderForm() {
   const [occasionType, setOccasionType] = useState<OccasionType>("urodziny");
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientName, setRecipientName] = useState("");
-  const [senderName, setSenderName] = useState("");
   const [age, setAge] = useState("");
   const [hobbies, setHobbies] = useState("");
   const [musicStyle] = useState<MusicStyle>("biesiadna");
@@ -31,7 +30,6 @@ export function OrderForm() {
   const [companyName, setCompanyName] = useState("");
   const [nip, setNip] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [allowPublicDistribution, setAllowPublicDistribution] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -50,7 +48,6 @@ export function OrderForm() {
           occasionType,
           customOccasion: occasionType === "custom" ? customOccasion : undefined,
           recipientName,
-          senderName: senderName || undefined,
           age: age ? Number(age) : null,
           hobbies: hobbies || undefined,
           musicStyle,
@@ -61,7 +58,7 @@ export function OrderForm() {
           companyName: wantsInvoice && invoiceType === "b2b" ? companyName : undefined,
           nip: wantsInvoice && invoiceType === "b2b" ? nip : undefined,
           acceptTerms,
-          allowPublicDistribution,
+          allowPublicDistribution: acceptTerms,
         }),
       });
 
@@ -190,18 +187,6 @@ export function OrderForm() {
           />
         </label>
       </div>
-
-      <label className="block text-sm font-bold">
-        Od kogo są życzenia? (opcjonalnie)
-        <input
-          type="text"
-          maxLength={80}
-          value={senderName}
-          onChange={(e) => setSenderName(e.target.value)}
-          placeholder="np. od Ani, od całej ekipy, od dzieci i męża"
-          className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-[#fffdfa] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#d8b06a]"
-        />
-      </label>
 
       <label className="block text-sm font-bold">
         Hobby, zainteresowania, pasje (opcjonalnie)
@@ -337,7 +322,7 @@ export function OrderForm() {
             <Link href="/regulamin" className="underline font-semibold hover:text-[#8e5419]">
               regulamin
             </Link>{" "}
-            i{" "}
+            (w tym publiczną publikację teledysku na YouTube z podanym imieniem, bez nazwisk i danych kontaktowych) i{" "}
             <Link
               href="/polityka-prywatnosci"
               className="underline font-semibold hover:text-[#8e5419]"
@@ -345,19 +330,6 @@ export function OrderForm() {
               politykę prywatności
             </Link>{" "}
             oraz wyrażam zgodę na rozpoczęcie dostarczania treści cyfrowych przed upływem terminu odstąpienia od umowy. *
-          </span>
-        </label>
-
-        <label className="flex items-start gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            required
-            checked={allowPublicDistribution}
-            onChange={(e) => setAllowPublicDistribution(e.target.checked)}
-            className="mt-0.5 rounded border-[#cdbfa9]"
-          />
-          <span>
-            Wyrażam zgodę na publiczną publikację teledysku na kanale YouTube StoLatCi.pl (z podanym imieniem i ogólnymi życzeniami — bez nazwisk i danych kontaktowych). *
           </span>
         </label>
       </div>

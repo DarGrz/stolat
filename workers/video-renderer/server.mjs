@@ -21,51 +21,55 @@ async function buildOverlayPng({
   recipientName,
   occasionLabel,
   ageLabel,
-  senderLabel,
   outPath,
 }) {
   const topLabel = escapeXml(
     [ageLabel, occasionLabel || "URODZINY"].filter(Boolean).join(" · ").toUpperCase()
   );
   const mainTitle = escapeXml(`Sto lat, ${recipientName}!`);
-  const bottomLabel = senderLabel ? escapeXml(`Życzenia od: ${senderLabel}`) : "";
 
-  const boxW = Math.round(width * 0.72);
-  const boxH = Math.round(height * (height > width ? 0.22 : bottomLabel ? 0.34 : 0.27));
-  const boxX = Math.round((width - boxW) / 2);
-  const boxY = Math.round(height * (height > width ? 0.36 : 0.22));
   const cx = Math.round(width / 2);
+  const centerY = Math.round(height * (height > width ? 0.25 : 0.27));
+  const titleFont = Math.round(Math.min(width, height) * (mainTitle.length > 20 ? 0.072 : 0.088));
+  const topFont = Math.round(Math.min(width, height) * 0.024);
 
-  const topFont = Math.round(Math.min(width, height) * 0.03);
-  const titleFont = Math.round(Math.min(width, height) * (mainTitle.length > 20 ? 0.068 : 0.082));
-  const bottomFont = Math.round(Math.min(width, height) * 0.032);
-
-  const topY = boxY + Math.round(boxH * 0.26);
-  const titleY = boxY + Math.round(boxH * (bottomLabel ? 0.57 : 0.68));
-  const lineY = boxY + Math.round(boxH * 0.68);
-  const bottomY = boxY + Math.round(boxH * 0.85);
+  const subY = centerY - Math.round(titleFont * 0.92);
+  const titleY = centerY + Math.round(titleFont * 0.25);
+  const ornamentY = titleY + Math.round(titleFont * 0.42);
+  const lineHalf = Math.round(width * 0.15);
+  const vigRx = Math.round(width * 0.36);
+  const vigRy = Math.round(height * (height > width ? 0.14 : 0.21));
 
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#091829" stop-opacity="0.78"/>
-        <stop offset="100%" stop-color="#122a45" stop-opacity="0.78"/>
+      <radialGradient id="softVignette" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#06111e" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="#081725" stop-opacity="0.4"/>
+        <stop offset="100%" stop-color="#081725" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="goldMetallic" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fff8e1"/>
+        <stop offset="38%" stop-color="#ffe0a2"/>
+        <stop offset="72%" stop-color="#d8b06a"/>
+        <stop offset="100%" stop-color="#a86c20"/>
       </linearGradient>
-      <linearGradient id="goldText" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#fff2c8"/>
-        <stop offset="55%" stop-color="#ffe0a2"/>
-        <stop offset="100%" stop-color="#d8b06a"/>
+      <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#d8b06a" stop-opacity="0"/>
+        <stop offset="50%" stop-color="#ffe0a2" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#d8b06a" stop-opacity="0"/>
       </linearGradient>
+      <filter id="luxuryShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#030912" flood-opacity="0.95"/>
+      </filter>
     </defs>
-    <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="28" fill="url(#cardBg)" stroke="#d8b06a" stroke-width="2.5"/>
-    <text x="${cx}" y="${topY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${topFont}" font-weight="700" letter-spacing="3" fill="#d8b06a">${topLabel}</text>
-    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-size="${titleFont}" font-weight="700" fill="url(#goldText)">${mainTitle}</text>
-    ${
-      bottomLabel
-        ? `<line x1="${cx - Math.round(boxW * 0.22)}" y1="${lineY}" x2="${cx + Math.round(boxW * 0.22)}" y2="${lineY}" stroke="#d8b06a" stroke-opacity="0.55" stroke-width="1.5"/>
-           <text x="${cx}" y="${bottomY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${bottomFont}" font-weight="600" fill="#f8f6f2">${bottomLabel}</text>`
-        : ""
-    }
+
+    <ellipse cx="${cx}" cy="${centerY}" rx="${vigRx}" ry="${vigRy}" fill="url(#softVignette)"/>
+    <line x1="${cx - lineHalf}" y1="${subY - Math.round(topFont * 0.35)}" x2="${cx + lineHalf}" y2="${subY - Math.round(topFont * 0.35)}" stroke="url(#goldLine)" stroke-width="1.2" opacity="0.45"/>
+    <text x="${cx}" y="${subY}" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-size="${topFont}" font-weight="600" letter-spacing="3.5" fill="#e8c98b" filter="url(#luxuryShadow)">${topLabel}</text>
+    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-size="${titleFont}" font-weight="700" fill="url(#goldMetallic)" stroke="#4a2b08" stroke-width="1.2" paint-order="stroke" filter="url(#luxuryShadow)">${mainTitle}</text>
+    <line x1="${cx - lineHalf}" y1="${ornamentY}" x2="${cx - 12}" y2="${ornamentY}" stroke="url(#goldLine)" stroke-width="1.5"/>
+    <polygon points="${cx},${ornamentY - 5} ${cx + 5},${ornamentY} ${cx},${ornamentY + 5} ${cx - 5},${ornamentY}" fill="#ffe0a2" filter="url(#luxuryShadow)"/>
+    <line x1="${cx + 12}" y1="${ornamentY}" x2="${cx + lineHalf}" y2="${ornamentY}" stroke="url(#goldLine)" stroke-width="1.5"/>
   </svg>`;
 
   await sharp(Buffer.from(svg)).png().toFile(outPath);
