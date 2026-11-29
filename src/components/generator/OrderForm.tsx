@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import {
   GiftIcon,
   CalendarDaysIcon,
@@ -162,7 +163,8 @@ export function OrderForm() {
             minLength={2}
             maxLength={60}
             value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
+            onChange={(e) => setRecipientName(capitalizeName(e.target.value))}
+            autoCapitalize="words"
             placeholder="np. Andrzej, Mama, Kasia"
             className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-[#fffdfa] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#d8b06a]"
           />
@@ -253,7 +255,8 @@ export function OrderForm() {
                 type="text"
                 maxLength={80}
                 value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
+                onChange={(e) => setSenderName(capitalizeFirst(e.target.value))}
+                autoCapitalize="sentences"
                 placeholder="np. od Ani, od całej ekipy, od dzieci"
                 className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-2 text-sm font-normal"
               />

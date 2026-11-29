@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 
 export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
 
@@ -29,8 +30,9 @@ export const createOrderSchema = z
       .string()
       .trim()
       .min(2, "Podaj imię solenizanta (min. 2 znaki).")
-      .max(60, "Imię solenizanta może mieć maksymalnie 60 znaków."),
-    senderName: z.string().trim().max(80).optional(),
+      .max(60, "Imię solenizanta może mieć maksymalnie 60 znaków.")
+      .transform(capitalizeName),
+    senderName: z.string().trim().max(80).transform(capitalizeFirst).optional(),
     age: z
       .union([z.number().int().min(1).max(120), z.null(), z.undefined()])
       .optional(),
