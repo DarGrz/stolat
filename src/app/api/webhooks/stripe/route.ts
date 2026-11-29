@@ -14,24 +14,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Empty payload" }, { status: 400 });
   }
 
-  let event: Stripe.Event;
+  // Fail closed: never accept unsigned events.
+  if (!stripeSecret || !webhookSecret) {
+    console.error("[stripe-webhook] Missing STRIPE_WEBHOOK_SECRET or Stripe secret key.");
+    return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
+  }
+  if (!signature) {
+    return NextResponse.json({ error: "Missing stripe-signature" }, { status: 400 });
+  }
 
-  if (stripeSecret && webhookSecret) {
-    if (!signature) {
-      return NextResponse.json({ error: "Missing stripe-signature" }, { status: 400 });
-    }
-    try {
-      const stripe = new Stripe(stripeSecret);
-      event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-    } catch {
-      return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 });
-    }
-  } else {
-    try {
-      event = JSON.parse(rawBody) as Stripe.Event;
-    } catch {
-      return NextResponse.json({ error: "Malformed webhook payload" }, { status: 400 });
-    }
+  let event: Stripe.Event;
+  try {
+    const stripe = new Stripe(stripeSecret);
+    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+  } catch {
+    return NextResponse.json({ error: "Invalid Stripe signature" }, { status: 400 });
   }
 
   if (!event.id) {

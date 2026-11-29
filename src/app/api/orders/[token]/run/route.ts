@@ -19,18 +19,34 @@ export async function POST(
     return NextResponse.json({ error: "Nie znaleziono zamówienia." }, { status: 404 });
   }
 
-  // Payments are disabled until PAYMENTS_ENABLED=true is explicitly set
+  // Sandbox auto-pay is allowed only outside production. In production an order
+  // must be paid (confirmed by the signed Stripe webhook) before generation runs.
   const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";
-  if (paymentsEnabled && order.paymentStatus !== "paid") {
+  const sandboxAllowed = !paymentsEnabled && process.env.NODE_ENV !== "production";
+
+  if (sandboxAllowed && order.paymentStatus === "pending") {
+    order.paymentStatus = "paid";
+    order.fulfillmentStatus = "queued";
+  }
+
+  if (order.paymentStatus !== "paid") {
     return NextResponse.json(
       { error: "Zamówienie nie zostało jeszcze opłacone." },
       { status: 402 }
     );
   }
 
-  if (!paymentsEnabled && order.paymentStatus === "pending") {
-    order.paymentStatus = "paid";
+  // Idempotency: generation may be started only once per order.
+  if (order.fulfillmentStatus !== "queued" || order.lyricsResult || order.musicJob) {
+    return NextResponse.json(
+      { error: "Realizacja tego zamówienia została już uruchomiona." },
+      { status: 409 }
+    );
   }
+
+  order.fulfillmentStatus = "generating_lyrics";
+  order.updatedAt = new Date().toISOString();
+  await orderStore.saveAsync(order);
 
   const updated = await runOrderFulfillment(order);
   const orderUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/zamowienie/${token}`;

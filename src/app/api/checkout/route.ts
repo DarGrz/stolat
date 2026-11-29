@@ -5,8 +5,17 @@ import { createOrderSchema } from "@/lib/validation/order";
 import { APP_CONFIG } from "@/lib/config";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
+import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
+  const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Zbyt wiele prób. Spróbuj ponownie za kilka minut." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const body = await request.json();
     const parsed = createOrderSchema.safeParse(body);

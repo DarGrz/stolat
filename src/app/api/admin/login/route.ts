@@ -4,8 +4,17 @@ import {
   getSupabasePublicClient,
   isAllowedAdminEmail,
 } from "@/lib/admin-auth";
+import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const limit = rateLimit(`admin-login:${getClientIp(req)}`, 5, 15 * 60 * 1000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Zbyt wiele prób logowania. Spróbuj ponownie później." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+    );
+  }
+
   let body: { email?: string; password?: string } = {};
   try {
     body = (await req.json()) as { email?: string; password?: string };

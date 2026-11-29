@@ -11,7 +11,9 @@ export function middleware(req: NextRequest): NextResponse {
   if (
     pathname === "/admin/login" ||
     pathname === "/api/admin/login" ||
-    pathname === "/api/admin/logout"
+    pathname === "/api/admin/logout" ||
+    // Cron endpoint authenticates itself with CRON_SECRET (Bearer header).
+    pathname === "/api/admin/cleanup"
   ) {
     return NextResponse.next();
   }

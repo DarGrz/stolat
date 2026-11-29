@@ -7,7 +7,9 @@ export const ADMIN_COOKIE_NAME = "slc_admin_token";
 export function isAllowedAdminEmail(email?: string | null): boolean {
   const allowList = process.env.ADMIN_EMAILS;
   if (!allowList || !allowList.trim()) {
-    return true;
+    // Fail closed: without an explicit allow-list nobody is an admin.
+    console.error("[admin-auth] ADMIN_EMAILS is not set — admin access denied.");
+    return false;
   }
   if (!email) return false;
   const allowed = allowList

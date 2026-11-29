@@ -27,14 +27,17 @@ async function triggerRemoteRender(params: {
     return { ok: false, error: "Brak audioUrl do renderu wideo (poczekaj na zakończenie Suno/Kie)." };
   }
 
+  const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
+  if (!workerSecret) {
+    return { ok: false, error: "Brak VIDEO_WORKER_SECRET — nie można autoryzować workera FFmpeg." };
+  }
+
   try {
     const res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(process.env.VIDEO_RENDERER_SECRET
-          ? { "x-worker-secret": process.env.VIDEO_RENDERER_SECRET }
-          : {}),
+        Authorization: `Bearer ${workerSecret}`,
       },
       body: JSON.stringify({
         orderId: params.orderId,

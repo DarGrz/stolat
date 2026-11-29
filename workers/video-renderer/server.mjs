@@ -447,7 +447,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url === "/render") {
-    if (WORKER_SECRET && req.headers.authorization !== `Bearer ${WORKER_SECRET}`) {
+    // Fail closed: without a configured secret the render endpoint is disabled.
+    if (!WORKER_SECRET || req.headers.authorization !== `Bearer ${WORKER_SECRET}`) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;

@@ -1,7 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 function getKey(): Buffer {
-  const secret = process.env.TOKEN_ENCRYPTION_KEY || "dev-only-insecure-key-replace-me";
+  const fromEnv = process.env.TOKEN_ENCRYPTION_KEY;
+  if (!fromEnv && process.env.NODE_ENV === "production") {
+    throw new Error("TOKEN_ENCRYPTION_KEY is not set");
+  }
+  const secret = fromEnv || "dev-only-insecure-key-replace-me";
   return createHash("sha256").update(secret).digest();
 }
 
