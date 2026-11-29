@@ -20,15 +20,12 @@ export function OrderForm() {
   const [occasionType, setOccasionType] = useState<OccasionType>("urodziny");
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientName, setRecipientName] = useState("");
+  const [senderName, setSenderName] = useState("");
   const [age, setAge] = useState("");
   const [hobbies, setHobbies] = useState("");
   const [musicStyle] = useState<MusicStyle>("biesiadna");
   const [mood, setMood] = useState<SongMood>("wesola");
   const [email, setEmail] = useState("");
-  const [wantsInvoice, setWantsInvoice] = useState(false);
-  const [invoiceType, setInvoiceType] = useState<"b2c" | "b2b">("b2c");
-  const [companyName, setCompanyName] = useState("");
-  const [nip, setNip] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -48,15 +45,13 @@ export function OrderForm() {
           occasionType,
           customOccasion: occasionType === "custom" ? customOccasion : undefined,
           recipientName,
+          senderName: senderName || undefined,
           age: age ? Number(age) : null,
           hobbies: hobbies || undefined,
           musicStyle,
           mood,
           email,
-          wantsInvoice,
-          invoiceType,
-          companyName: wantsInvoice && invoiceType === "b2b" ? companyName : undefined,
-          nip: wantsInvoice && invoiceType === "b2b" ? nip : undefined,
+          wantsInvoice: false,
           acceptTerms,
           allowPublicDistribution: acceptTerms,
         }),
@@ -219,7 +214,7 @@ export function OrderForm() {
           onClick={() => setShowAdvanced((v) => !v)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8e5419] hover:text-[#101a2b] transition-colors"
         >
-          <span>Opcje dodatkowe (charakter utworu, faktura VAT)</span>
+          <span>Opcje dodatkowe (charakter utworu, od kogo)</span>
           <ChevronDownIcon
             className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
           />
@@ -250,60 +245,17 @@ export function OrderForm() {
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+            <label className="block text-xs font-bold">
+              Od kogo są życzenia? (opcjonalnie)
               <input
-                type="checkbox"
-                checked={wantsInvoice}
-                onChange={(e) => setWantsInvoice(e.target.checked)}
-                className="rounded border-[#cdbfa9]"
+                type="text"
+                maxLength={80}
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder="np. od Ani, od całej ekipy, od dzieci"
+                className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-2 text-sm font-normal"
               />
-              <span>Chcę otrzymać fakturę</span>
             </label>
-
-            {wantsInvoice && (
-              <div className="grid gap-2 pl-5">
-                <div className="flex gap-4 text-xs font-semibold">
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="invoiceType"
-                      checked={invoiceType === "b2c"}
-                      onChange={() => setInvoiceType("b2c")}
-                    />
-                    Osoba prywatna
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="invoiceType"
-                      checked={invoiceType === "b2b"}
-                      onChange={() => setInvoiceType("b2b")}
-                    />
-                    Firma (NIP)
-                  </label>
-                </div>
-
-                {invoiceType === "b2b" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Nazwa firmy *"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      className="rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-1.5 text-xs"
-                    />
-                    <input
-                      type="text"
-                      placeholder="NIP (10 cyfr) *"
-                      maxLength={10}
-                      value={nip}
-                      onChange={(e) => setNip(e.target.value.replace(/\D/g, ""))}
-                      className="rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>
