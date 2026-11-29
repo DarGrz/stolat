@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG, formatPricePln } from "@/lib/config";
+import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 
 export const metadata: Metadata = {
   title: "Panel administracyjny",
@@ -55,38 +56,9 @@ export default function AdminDashboardPage() {
 
         <section className="rounded-2xl border border-white/10 bg-[#0b1b2b] p-6">
           <h2 className="text-lg font-bold text-[#ffe0a2] mb-4">
-            Ostatnie zamówienia
+            Ostatnie zamówienia — produkcja w 3 kliknięciach
           </h2>
-          {orders.length === 0 ? (
-            <p className="text-sm text-white/65">
-              Brak zamówień w bieżącej sesji. Złóż testowe zamówienie na stronie głównej.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-white/10 text-xs text-white/60">
-                  <tr>
-                    <th className="py-2 pr-4">Solenizant</th>
-                    <th className="py-2 pr-4">Okazja</th>
-                    <th className="py-2 pr-4">Płatność</th>
-                    <th className="py-2 pr-4">Realizacja</th>
-                    <th className="py-2">Kwota</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {orders.map((order) => (
-                    <tr key={order.id}>
-                      <td className="py-2.5 pr-4 font-semibold">{order.recipientName}</td>
-                      <td className="py-2.5 pr-4">{order.occasionType}</td>
-                      <td className="py-2.5 pr-4">{order.paymentStatus}</td>
-                      <td className="py-2.5 pr-4">{order.fulfillmentStatus}</td>
-                      <td className="py-2.5">{formatPricePln(order.amountGrosze)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <AdminWorkflowClient initialOrders={orders} />
         </section>
       </div>
     </div>

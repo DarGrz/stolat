@@ -3,6 +3,24 @@ export interface MusicSubmitInput {
   title: string;
   lyrics: string;
   musicPrompt: string;
+  excludeStyles?: string;
+}
+
+export interface AudioQcReport {
+  ok: boolean;
+  score: number;
+  durationSeconds?: number;
+  durationInRange: boolean;
+  vocalStartSeconds?: number;
+  longIntroDetected: boolean;
+  warnings: string[];
+}
+
+export interface MusicTrackVariant {
+  providerTrackId: string;
+  audioUrl: string;
+  durationSeconds?: number;
+  qc: AudioQcReport;
 }
 
 export interface MusicJobResult {
@@ -10,6 +28,8 @@ export interface MusicJobResult {
   providerJobId: string;
   status: "queued" | "processing" | "completed" | "failed";
   audioUrl?: string;
+  tracks?: MusicTrackVariant[];
+  recommendedTrackIndex?: number;
   estimatedCostUsd: number;
   licenseVersion: string;
   error?: string;
@@ -22,6 +42,64 @@ export interface MusicProviderAdapter {
   estimateCost(): number;
 }
 
+export function evaluateAudioQuality(params: {
+  durationSeconds?: number;
+  vocalStartSeconds?: number;
+  transcriptFirstLine?: string;
+  recipientName?: string;
+}): AudioQcReport {
+  const warnings: string[] = [];
+  let score = 100;
+
+  const durationInRange =
+    typeof params.durationSeconds === "number"
+      ? params.durationSeconds >= 120 && params.durationSeconds <= 165
+      : true;
+
+  if (typeof params.durationSeconds === "number" && !durationInRange) {
+    warnings.push(`Czas trwania ${params.durationSeconds}s poza zakresem 120–165s.`);
+    score -= 25;
+  }
+
+  const longIntroDetected =
+    typeof params.vocalStartSeconds === "number" && params.vocalStartSeconds > 2.5;
+
+  if (longIntroDetected) {
+    warnings.push(`Wykryto długie intro (${params.vocalStartSeconds?.toFixed(1)}s > 2.5s).`);
+    score -= 40;
+  }
+
+  if (params.transcriptFirstLine && params.recipientName) {
+    const line = params.transcriptFirstLine.toLowerCase();
+    const stem = params.recipientName.trim().toLowerCase().slice(0, 3);
+    if (!line.includes("sto lat") && !line.includes(stem)) {
+      warnings.push("Początek transkrypcji nie potwierdza frazy 'Sto lat' / imienia.");
+      score -= 20;
+    }
+  }
+
+  return {
+    ok: !longIntroDetected && durationInRange && warnings.length === 0,
+    score: Math.max(0, score),
+    durationSeconds: params.durationSeconds,
+    durationInRange,
+    vocalStartSeconds: params.vocalStartSeconds,
+    longIntroDetected,
+    warnings,
+  };
+}
+
+function selectRecommendedTrackIndex(tracks: MusicTrackVariant[]): number {
+  if (tracks.length <= 1) return 0;
+  let bestIdx = 0;
+  for (let i = 1; i < tracks.length; i++) {
+    if (tracks[i].qc.score > tracks[bestIdx].qc.score) {
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 export class MockMusicProvider implements MusicProviderAdapter {
   readonly name = "mock" as const;
 
@@ -30,6 +108,15 @@ export class MockMusicProvider implements MusicProviderAdapter {
       provider: "mock",
       providerJobId: `mock-music-${input.orderId}`,
       status: "completed",
+      tracks: [
+        {
+          providerTrackId: `mock-track-${input.orderId}-1`,
+          audioUrl: "",
+          durationSeconds: 145,
+          qc: evaluateAudioQuality({ durationSeconds: 145, vocalStartSeconds: 1.0 }),
+        },
+      ],
+      recommendedTrackIndex: 0,
       estimatedCostUsd: 0,
       licenseVersion: "mock-local-only",
     };
@@ -71,6 +158,7 @@ export class SunoProvider implements MusicProviderAdapter {
         title: input.title,
         prompt: input.lyrics,
         style: input.musicPrompt,
+        excludeStyles: input.excludeStyles,
         customMode: true,
         instrumental: false,
       }),
@@ -115,7 +203,11 @@ export class SunoProvider implements MusicProviderAdapter {
       };
     }
 
-    const data = (await response.json()) as { status?: string; audioUrl?: string };
+    const data = (await response.json()) as {
+      status?: string;
+      audioUrl?: string;
+      duration?: number;
+    };
     const normalized =
       data.status === "completed" || data.status === "SUCCESS"
         ? "completed"
@@ -123,11 +215,24 @@ export class SunoProvider implements MusicProviderAdapter {
           ? "failed"
           : "processing";
 
+    const tracks: MusicTrackVariant[] = data.audioUrl
+      ? [
+          {
+            providerTrackId: `${providerJobId}-1`,
+            audioUrl: data.audioUrl,
+            durationSeconds: data.duration,
+            qc: evaluateAudioQuality({ durationSeconds: data.duration }),
+          },
+        ]
+      : [];
+
     return {
       provider: "suno",
       providerJobId,
       status: normalized,
       audioUrl: data.audioUrl,
+      tracks,
+      recommendedTrackIndex: 0,
       estimatedCostUsd: 0.08,
       licenseVersion: "suno-commercial-pending-verification",
     };
@@ -156,10 +261,11 @@ export class KieMusicProvider implements MusicProviderAdapter {
       body: JSON.stringify({
         customMode: true,
         instrumental: false,
-        model: process.env.KIE_MUSIC_MODEL || "V4",
+        model: process.env.KIE_MUSIC_MODEL || "V4_5",
         title: input.title,
         prompt: input.lyrics,
         style: input.musicPrompt,
+        negativeTags: input.excludeStyles,
         callBackUrl: `${(process.env.NEXT_PUBLIC_SITE_URL || "https://stolatci.pl").replace(/\/$/, "")}/api/webhooks/kie`,
       }),
     });
@@ -205,16 +311,37 @@ export class KieMusicProvider implements MusicProviderAdapter {
     }
 
     const data = (await response.json()) as {
-      data?: { status?: string; response?: { sunoData?: Array<{ audioUrl?: string }> } };
+      data?: {
+        status?: string;
+        response?: {
+          sunoData?: Array<{ id?: string; audioUrl?: string; duration?: number }>;
+        };
+      };
     };
     const rawStatus = data.data?.status;
-    const audioUrl = data.data?.response?.sunoData?.[0]?.audioUrl;
+    const sunoItems = data.data?.response?.sunoData ?? [];
+
+    const tracks: MusicTrackVariant[] = sunoItems
+      .filter((item) => Boolean(item.audioUrl))
+      .map((item, idx) => ({
+        providerTrackId: item.id || `${providerJobId}-${idx + 1}`,
+        audioUrl: item.audioUrl as string,
+        durationSeconds: typeof item.duration === "number" ? Math.round(item.duration) : undefined,
+        qc: evaluateAudioQuality({
+          durationSeconds: typeof item.duration === "number" ? Math.round(item.duration) : undefined,
+        }),
+      }));
+
+    const recommendedTrackIndex = selectRecommendedTrackIndex(tracks);
+    const audioUrl = tracks[recommendedTrackIndex]?.audioUrl;
 
     return {
       provider: "kie",
       providerJobId,
       status: rawStatus === "SUCCESS" ? "completed" : rawStatus === "FAILED" ? "failed" : "processing",
       audioUrl,
+      tracks,
+      recommendedTrackIndex,
       estimatedCostUsd: 0.06,
       licenseVersion: "kie-api-v1",
     };

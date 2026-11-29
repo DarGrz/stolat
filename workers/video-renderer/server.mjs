@@ -130,7 +130,7 @@ async function handleRender(body) {
   try {
     const audioPath = await downloadFile(audioUrl, path.join(workDir, "audio.mp3"));
     const scenePaths = await Promise.all(
-      sceneUrls.slice(0, 5).map((u, idx) => downloadFile(u, path.join(workDir, `s${idx + 1}.mp4`)))
+      sceneUrls.slice(0, 3).map((u, idx) => downloadFile(u, path.join(workDir, `s${idx + 1}.mp4`)))
     );
     const card16x9Path = card16x9Url
       ? await downloadFile(card16x9Url, path.join(workDir, "card-16x9.png"))
@@ -199,6 +199,24 @@ async function handleRender(body) {
         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         reelsPath,
       ]);
+    }
+
+    const { stdout: probeOut } = await execFileAsync("ffprobe", [
+      "-v", "error",
+      "-show_entries", "stream=codec_type,codec_name,width,height",
+      "-show_entries", "format=duration",
+      "-of", "json",
+      full16x9Path,
+    ]);
+    const probeJson = JSON.parse(probeOut || "{}");
+    const streams = Array.isArray(probeJson.streams) ? probeJson.streams : [];
+    const videoStream = streams.find((s) => s.codec_type === "video");
+    const audioStream = streams.find((s) => s.codec_type === "audio");
+    if (!videoStream || !audioStream) {
+      throw new Error("ffprobe verification failed: missing video or audio stream");
+    }
+    if (videoStream.width !== 1920 || videoStream.height !== 1080) {
+      throw new Error(`ffprobe verification failed: unexpected dimensions ${videoStream.width}x${videoStream.height}`);
     }
 
     const uploaded = {};

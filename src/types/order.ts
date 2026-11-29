@@ -70,8 +70,17 @@ export interface OrderRecord {
     lyrics: string;
     musicPrompt: string;
     animationPrompt: string;
+    scenePrompts?: string[];
     mood: string;
     shortsHooks?: string[];
+    promptVersion?: string;
+    seed?: string;
+    validation?: {
+      ok: boolean;
+      errors: string[];
+      similarityScore: number;
+      attempts: number;
+    };
   };
   musicJob?: {
     provider: "mock" | "suno" | "kie" | "lyria";
@@ -79,7 +88,37 @@ export interface OrderRecord {
     status: string;
     audioUrl?: string;
     licenseVersion: string;
+    selectedTrackIndex?: number;
+    tracks?: Array<{
+      providerTrackId: string;
+      audioUrl: string;
+      durationSeconds?: number;
+      qc: {
+        ok: boolean;
+        score: number;
+        warnings: string[];
+      };
+    }>;
   };
+  productionState?:
+    | "paid"
+    | "queued"
+    | "lyrics_generating"
+    | "lyrics_ready"
+    | "audio_generating"
+    | "audio_review"
+    | "video_rendering"
+    | "video_review"
+    | "youtube_uploading"
+    | "youtube_processing"
+    | "published"
+    | "email_sending"
+    | "completed"
+    | "failed"
+    | "consent_required"
+    | "email_failed";
+  emailSentAt?: string;
+  lastError?: string;
   youtubeResult?: {
     status: "not_configured" | "uploaded" | "failed";
     videoId?: string;

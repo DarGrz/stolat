@@ -7,6 +7,8 @@ export interface YouTubeUploadInput {
   tags?: string[];
   privacyStatus: "private" | "unlisted" | "public";
   videoBuffer: Buffer;
+  thumbnailBuffer?: Buffer;
+  thumbnailMimeType?: "image/png" | "image/jpeg";
 }
 
 export interface YouTubeUploadResult {
@@ -14,6 +16,8 @@ export interface YouTubeUploadResult {
   videoId?: string;
   url?: string;
   privacyStatus?: "private" | "unlisted" | "public";
+  thumbnailSet?: boolean;
+  thumbnailError?: string;
   error?: string;
 }
 
@@ -99,16 +103,68 @@ export async function uploadYouTubeVideo(
       return { status: "failed", error: "YouTube API nie zwróciło videoId." };
     }
 
+    let thumbnailSet: boolean | undefined;
+    let thumbnailError: string | undefined;
+
+    if (input.thumbnailBuffer) {
+      try {
+        await youtube.thumbnails.set({
+          videoId,
+          media: {
+            mimeType: input.thumbnailMimeType ?? "image/png",
+            body: Readable.from(input.thumbnailBuffer),
+          },
+        });
+        thumbnailSet = true;
+      } catch (thumbErr) {
+        thumbnailSet = false;
+        thumbnailError =
+          thumbErr instanceof Error ? thumbErr.message : "Nie udało się ustawić miniatury YouTube.";
+      }
+    }
+
     return {
       status: "uploaded",
       videoId,
       url: `https://www.youtube.com/watch?v=${videoId}`,
       privacyStatus: input.privacyStatus,
+      thumbnailSet,
+      thumbnailError,
     };
   } catch (error) {
     return {
       status: "failed",
       error: error instanceof Error ? error.message : "Nieznany błąd YouTube API",
+    };
+  }
+}
+
+export async function setYouTubeThumbnail(params: {
+  videoId: string;
+  imageBuffer: Buffer;
+  mimeType?: "image/png" | "image/jpeg";
+}): Promise<{ ok: boolean; error?: string }> {
+  const client = getOAuth2Client();
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN;
+  if (!client || !refreshToken) {
+    return { ok: false, error: "Brak konfiguracji OAuth YouTube." };
+  }
+
+  try {
+    client.setCredentials({ refresh_token: refreshToken });
+    const youtube = google.youtube({ version: "v3", auth: client });
+    await youtube.thumbnails.set({
+      videoId: params.videoId,
+      media: {
+        mimeType: params.mimeType ?? "image/png",
+        body: Readable.from(params.imageBuffer),
+      },
+    });
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Nie udało się ustawić miniatury YouTube.",
     };
   }
 }

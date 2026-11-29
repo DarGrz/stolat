@@ -164,7 +164,7 @@ export async function generateBirthdayCardImages(params: {
 }
 
 /**
- * Generates up to 5 matching 5-second scenes in parallel for one music video
+ * Generates up to 3 matching 5-second scenes in parallel for one music video
  * (configurable via OMNI_SCENES_COUNT / OMNI_CLIP_SECONDS).
  */
 export async function submitMultiSceneAnimationJobs(params: {
@@ -173,7 +173,7 @@ export async function submitMultiSceneAnimationJobs(params: {
   outputDir: string;
   durationSeconds?: number;
 }): Promise<AnimationResult[]> {
-  const maxScenes = Number(process.env.OMNI_SCENES_COUNT || 5);
+  const maxScenes = Number(process.env.OMNI_SCENES_COUNT || 3);
   const prompts = params.scenePrompts.slice(0, maxScenes);
   return Promise.all(
     prompts.map((prompt, idx) =>

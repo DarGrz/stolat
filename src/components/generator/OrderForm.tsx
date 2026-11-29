@@ -23,7 +23,7 @@ export function OrderForm() {
   const [senderName, setSenderName] = useState("");
   const [age, setAge] = useState("");
   const [hobbies, setHobbies] = useState("");
-  const [musicStyle, setMusicStyle] = useState<MusicStyle>("auto");
+  const [musicStyle] = useState<MusicStyle>("biesiadna");
   const [mood, setMood] = useState<SongMood>("wesola");
   const [email, setEmail] = useState("");
   const [wantsInvoice, setWantsInvoice] = useState(false);
@@ -234,7 +234,7 @@ export function OrderForm() {
           onClick={() => setShowAdvanced((v) => !v)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8e5419] hover:text-[#101a2b] transition-colors"
         >
-          <span>Opcje dodatkowe (styl muzyczny, charakter, faktura)</span>
+          <span>Opcje dodatkowe (charakter utworu, faktura VAT)</span>
           <ChevronDownIcon
             className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
           />
@@ -243,24 +243,12 @@ export function OrderForm() {
         {showAdvanced && (
           <div className="mt-3 grid gap-3 rounded-xl bg-[#fff9ef] p-3 border border-[#e5d8c3]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block text-xs font-bold">
+              <div className="block text-xs font-bold">
                 Styl muzyczny
-                <select
-                  value={musicStyle}
-                  onChange={(e) => setMusicStyle(e.target.value as MusicStyle)}
-                  className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-2 text-sm font-normal"
-                >
-                  <option value="auto">Automatyczny (dopasowany)</option>
-                  <option value="pop">Pop</option>
-                  <option value="biesiadna">Biesiadna</option>
-                  <option value="disco_polo">Disco Polo / Taneczna</option>
-                  <option value="rock">Rock</option>
-                  <option value="rap">Rap / Hip-Hop</option>
-                  <option value="dance">Dance</option>
-                  <option value="ballada">Ballada</option>
-                  <option value="dziecieca">Piosenka dziecięca</option>
-                </select>
-              </label>
+                <div className="mt-1 rounded-lg border border-[#cdbfa9] bg-[#f8f6f2] px-2.5 py-2 text-sm font-semibold text-[#0f2238]">
+                  Polski folk-pop biesiadny (akordeon, skrzypce, gitara)
+                </div>
+              </div>
 
               <label className="block text-xs font-bold">
                 Charakter utworu
@@ -363,12 +351,13 @@ export function OrderForm() {
         <label className="flex items-start gap-2 cursor-pointer">
           <input
             type="checkbox"
+            required
             checked={allowPublicDistribution}
             onChange={(e) => setAllowPublicDistribution(e.target.checked)}
             className="mt-0.5 rounded border-[#cdbfa9]"
           />
           <span>
-            Zgadzam się na publiczną publikację fragmentów utworu na kanałach StoLatCi.pl (YouTube Shorts, Instagram Reels, Facebook Reels). Bez tej zgody teledysk pozostanie wyłącznie prywatny.
+            Wyrażam zgodę na publiczną publikację teledysku na kanale YouTube StoLatCi.pl (z podanym imieniem i ogólnymi życzeniami — bez nazwisk i danych kontaktowych). *
           </span>
         </label>
       </div>
