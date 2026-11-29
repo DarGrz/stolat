@@ -27,8 +27,6 @@ interface OrderStatusClientProps {
 
 export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProps) {
   const [order, setOrder] = useState(initialOrder);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Keep payment / fulfillment status fresh while the order is in progress.
   const isFinal = ["completed", "failed", "cancelled", "partially_completed"].includes(
@@ -53,51 +51,6 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
     return () => window.clearInterval(id);
   }, [token, isFinal]);
 
-  async function handleRunPipeline() {
-    setRunning(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(token)}/run`, {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Nie udało się uruchomić realizacji zamówienia.");
-        setRunning(false);
-        return;
-      }
-      setOrder((prev) => ({
-        ...prev,
-        paymentStatus: data.paymentStatus,
-        fulfillmentStatus: data.fulfillmentStatus,
-        lyricsResult: data.lyricsResult
-          ? {
-              provider: data.lyricsResult.provider,
-              title: data.lyricsResult.title,
-              lyrics: "",
-              musicPrompt: "",
-              animationPrompt: "",
-              mood: data.lyricsResult.mood,
-            }
-          : prev.lyricsResult,
-        musicJob: data.musicJob
-          ? {
-              provider: data.musicJob.provider,
-              providerJobId: "",
-              status: data.musicJob.status,
-              audioUrl: data.musicJob.audioUrl,
-              licenseVersion: "",
-            }
-          : prev.musicJob,
-        youtubeResult: data.youtubeResult,
-      }));
-    } catch {
-      setError("Błąd połączenia z serwerem.");
-    } finally {
-      setRunning(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-[#0b1b2b] border border-white/10 p-4 text-sm text-white/85 flex flex-wrap items-center justify-between gap-4">
@@ -116,22 +69,15 @@ export function OrderStatusClient({ token, initialOrder }: OrderStatusClientProp
           </p>
         </div>
 
-        {order.paymentStatus === "paid" && order.fulfillmentStatus === "queued" && (
-          <button
-            type="button"
-            onClick={handleRunPipeline}
-            disabled={running}
-            className="btn-gold px-5 py-2.5 text-sm disabled:opacity-60"
-          >
-            <SparklesIcon className="h-4 w-4" />
-            <span>{running ? "Uruchamianie…" : "Rozpocznij realizację"}</span>
-          </button>
-        )}
       </div>
 
-      {error && (
-        <p className="rounded-lg bg-red-950/60 border border-red-400/40 px-4 py-2.5 text-xs text-red-200">
-          {error}
+      {order.paymentStatus === "paid" && order.fulfillmentStatus !== "completed" && (
+        <p className="flex items-start gap-2.5 rounded-xl border border-[#d8b06a]/40 bg-[#122a45]/60 px-4 py-3 text-sm text-white/90">
+          <SparklesIcon className="h-5 w-5 shrink-0 text-[#ffe0a2]" />
+          <span>
+            Dziękujemy! Płatność przyjęta — tworzymy Twoją piosenkę. Nie musisz nic więcej robić: gdy
+            teledysk będzie gotowy, wyślemy link na Twój adres e-mail. Ta strona odświeża się sama.
+          </span>
         </p>
       )}
 
