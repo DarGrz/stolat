@@ -14,11 +14,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { SparklesIcon } from "@heroicons/react/24/solid";
 import { formatPricePln } from "@/lib/config";
-import type { MusicStyle, OccasionType, SongMood } from "@/types/order";
+import type { MusicStyle, OccasionType, RecipientType, SongMood } from "@/types/order";
 
 export function OrderForm() {
   const router = useRouter();
   const [occasionType, setOccasionType] = useState<OccasionType>("urodziny");
+  const [recipientType, setRecipientType] = useState<RecipientType | "">("");
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [senderName, setSenderName] = useState("");
@@ -45,6 +46,7 @@ export function OrderForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           occasionType,
+          recipientType: recipientType || undefined,
           customOccasion: occasionType === "custom" ? customOccasion : undefined,
           recipientName,
           senderName: senderName || undefined,
@@ -139,6 +141,53 @@ export function OrderForm() {
         </div>
       </fieldset>
 
+      <fieldset>
+        <legend className="text-sm font-bold text-[#101a2b] mb-1.5">
+          Dla kogo? *
+        </legend>
+        <div className="grid grid-cols-4 gap-2">
+          {(
+            [
+              { value: "partnerka", label: "Żona / partnerka" },
+              { value: "partner", label: "Mąż / partner" },
+              { value: "mama", label: "Mama" },
+              { value: "tata", label: "Tata" },
+              { value: "babcia", label: "Babcia" },
+              { value: "dziadek", label: "Dziadek" },
+              { value: "przyjaciolka", label: "Przyjaciółka" },
+              { value: "przyjaciel", label: "Przyjaciel" },
+            ] as const
+          ).map(({ value, label }, idx) => {
+            const active = recipientType === value;
+            return (
+              <label key={value} className="relative cursor-pointer">
+                <input
+                  type="radio"
+                  name="recipientType"
+                  value={value}
+                  required={idx === 0}
+                  checked={active}
+                  onChange={() => setRecipientType(value)}
+                  className="sr-only peer"
+                />
+                <span
+                  className={`flex items-center justify-center text-center rounded-lg px-1 py-2 min-h-[44px] text-[12px] sm:text-[13px] font-bold leading-tight transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-[#d8b06a] ${
+                    active
+                      ? "bg-gradient-to-b from-[#173a58] to-[#081a2b] text-white border-2 border-[#d9af69] shadow-md"
+                      : "bg-[#fff9ef] text-[#101a2b] border border-[#e5d8c3] hover:border-[#d9af69]"
+                  }`}
+                >
+                  {label}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-[11px] text-[#4b5563]">
+          Dopasujemy głos, styl muzyki i teledysk — np. dla żony śpiewa przystojny wokalista, dla męża piękna wokalistka.
+        </p>
+      </fieldset>
+
       {occasionType === "custom" && (
         <label className="block text-sm font-bold">
           Jaka to okazja? *
@@ -156,7 +205,7 @@ export function OrderForm() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label className="sm:col-span-2 block text-sm font-bold">
-          Dla kogo jest piosenka? (Imię solenizanta) *
+          Imię solenizanta *
           <input
             type="text"
             required
@@ -218,7 +267,7 @@ export function OrderForm() {
           onClick={() => setShowAdvanced((v) => !v)}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8e5419] hover:text-[#101a2b] transition-colors"
         >
-          <span>Opcje dodatkowe (charakter utworu, od kogo)</span>
+          <span>Opcje dodatkowe (charakter utworu, dedykacja)</span>
           <ChevronDownIcon
             className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
           />
@@ -230,7 +279,7 @@ export function OrderForm() {
               <div className="block text-xs font-bold">
                 Styl muzyczny
                 <div className="mt-1 rounded-lg border border-[#cdbfa9] bg-[#f8f6f2] px-2.5 py-2 text-sm font-semibold text-[#0f2238]">
-                  Polski folk-pop biesiadny (akordeon, skrzypce, gitara)
+                  Dopasowany do odbiorcy
                 </div>
               </div>
 
@@ -250,14 +299,14 @@ export function OrderForm() {
             </div>
 
             <label className="block text-xs font-bold">
-              Od kogo są życzenia? (opcjonalnie)
+              Dedykacja (opcjonalnie)
               <input
                 type="text"
                 maxLength={80}
                 value={senderName}
                 onChange={(e) => setSenderName(capitalizeFirst(e.target.value))}
                 autoCapitalize="sentences"
-                placeholder="np. od Ani, od całej ekipy, od dzieci"
+                placeholder="np. Od kochającego męża, Od dzieci i wnuków, Od całej rodziny"
                 className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-white px-2.5 py-2 text-sm font-normal"
               />
             </label>

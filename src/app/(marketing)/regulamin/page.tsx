@@ -62,7 +62,7 @@ export default function TermsPage() {
 
         <LegalSection title="§4. Przedmiot i cena usługi">
           <LegalList>
-            <li>Usługodawca przygotowuje i dostarcza Utwór na podstawie danych podanych w Zamówieniu: imienia Solenizanta, okazji, opcjonalnie wieku, zainteresowań i imienia nadawcy oraz wybranego nastroju.</li>
+            <li>Usługodawca przygotowuje i dostarcza Utwór na podstawie danych podanych w Zamówieniu: imienia Solenizanta, okazji, opcjonalnie wieku, zainteresowań i dedykacji oraz wybranego nastroju.</li>
             <li>Tekst, muzyka i animacje Utworu są tworzone z wykorzystaniem narzędzi sztucznej inteligencji. Każdy Utwór jest unikalny, a jego ostateczna forma artystyczna (melodia, aranżacja, dobór słów) należy do Usługodawcy i może różnić się od oczekiwań Klienta, o ile odpowiada danym z Zamówienia.</li>
             <li>Cena Utworu wynosi <strong>{formatPricePln()}</strong> brutto i jest ceną ostateczną, zawierającą podatek VAT. Usługodawca nie pobiera dodatkowych opłat.</li>
             <li>Ceny prezentowane w Serwisie nie wiążą w odniesieniu do Zamówień złożonych przed ich zmianą.</li>

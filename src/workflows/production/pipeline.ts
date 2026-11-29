@@ -1,16 +1,32 @@
-import os from "os";
 import Stripe from "stripe";
-import path from "path";
-import { readFile, rm } from "fs/promises";
 import { createHash } from "crypto";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
-import { buildUnifiedFolkPopStyle, generateSongLyrics } from "@/services/lyrics/lyrics-service";
-import { getMusicProvider } from "@/services/music/music-service";
-import { submitAnimationJob } from "@/services/animation/animation-service";
-import { generateCelebrationCard } from "@/services/cards/card-service";
+import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
+import { getMusicProvider, getVocalStartSeconds } from "@/services/music/music-service";
+import {
+  animateGraphic,
+  generateGraphic,
+  toThumbnailJpeg,
+  verifyGraphicText,
+  type ProviderUsage,
+} from "@/services/visuals/visual-service";
+import {
+  generateLyricsWithOpenAI,
+  generateYouTubeMetaWithOpenAI,
+  getOpenAI,
+} from "@/services/openai/openai-service";
+import {
+  ANIMATION_PROMPT,
+  RECIPIENT_PROFILES,
+  buildGraphicPrompt,
+  buildMusicStyle,
+  resolveRecipientType,
+  titleSubtitle,
+} from "@/workflows/production/profiles";
+import { PRICES, addCost } from "@/lib/costs";
 import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import type { OrderRecord } from "@/types/order";
@@ -21,7 +37,7 @@ import type { OrderRecord } from "@/types/order";
  * (payment, Kie callback, status page polling, watchdog) at the same time.
  *
  *   paid ─▶ lyrics_generating ─▶ lyrics_ready            (lyrics + music job submitted)
- *   lyrics_ready ─▶ audio_generating ─▶ audio_review      (scenes + card ready, waiting for audio)
+ *   lyrics_ready ─▶ audio_generating ─▶ audio_review      (image, clip, title, thumbnail; waiting for audio)
  *   audio_review ─▶ video_rendering ─▶ video_review       (audio ready → FFmpeg worker render)
  *   video_review ─▶ youtube_uploading ─▶ published        (YouTube upload)
  *   published ─▶ email_sending ─▶ completed               (customer e-mail)
@@ -117,33 +133,87 @@ async function fail(order: OrderRecord, retryState: State, err: unknown) {
 
 // ─── Steps ──────────────────────────────────────────────────────────────────
 
-async function stepLyricsAndMusic(order: OrderRecord) {
-  const lyrics = await generateSongLyrics({
-    occasionType: order.occasionType,
-    customOccasion: order.customOccasion,
-    recipientName: order.recipientName,
-    senderName: order.senderName,
-    age: order.age,
-    hobbies: order.hobbies,
-    musicStyle: "biesiadna",
-    mood: order.mood,
+function logUsage(order: OrderRecord, step: string, u: ProviderUsage | (Omit<ProviderUsage, "provider"> & { provider?: "openai" })) {
+  addCost(order, {
+    step,
+    provider: u.provider ?? "openai",
+    model: u.model,
+    inputTokens: u.inputTokens || undefined,
+    outputTokens: u.outputTokens || undefined,
+    usd: u.usd,
   });
-  const folk = buildUnifiedFolkPopStyle({ seedHex: lyrics.seed });
+}
+
+async function stepLyricsAndMusic(order: OrderRecord) {
+  const type = resolveRecipientType(order.recipientType, order.recipientName);
+  const profile = RECIPIENT_PROFILES[type];
   const provider = getMusicProvider();
   if (provider.name === "mock" && process.env.NODE_ENV === "production") {
     throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
   }
+
+  // 1. Lyrics — OpenAI (Gemini only as a fallback when no OpenAI key is configured).
+  // Reused on retry: a failed music submission never regenerates the text.
+  if (!order.lyricsResult?.lyrics) {
+    if (getOpenAI()) {
+      const res = await generateLyricsWithOpenAI({
+        recipientName: order.recipientName,
+        occasion: occasionLabel(order),
+        relation: profile.relation,
+        age: order.age,
+        hobbies: order.hobbies,
+        dedication: order.senderName,
+        mood: order.mood,
+        perspective: profile.perspective,
+      });
+      res.usage.forEach((u) => logUsage(order, "lyrics", u));
+      order.lyricsResult = {
+        provider: "openai",
+        title: res.title,
+        lyrics: res.lyrics,
+        musicPrompt: "",
+        animationPrompt: "",
+        mood: order.mood,
+        promptVersion: "openai-2026-11",
+        seed: order.id.replace(/-/g, "").slice(0, 16),
+        validation: { ok: res.errors.length === 0, errors: res.errors, similarityScore: 0, attempts: res.attempts },
+      };
+    } else {
+      const lyrics = await generateSongLyrics({
+        occasionType: order.occasionType,
+        customOccasion: order.customOccasion,
+        recipientName: order.recipientName,
+        senderName: order.senderName,
+        age: order.age,
+        hobbies: order.hobbies,
+        musicStyle: "biesiadna",
+        mood: order.mood,
+        vocalPreference: profile.vocal,
+        singerPerspective: profile.perspective,
+      });
+      addCost(order, { step: "lyrics", provider: "gemini", model: process.env.GEMINI_MODEL || "gemini", usd: PRICES.geminiTextFlat() });
+      order.lyricsResult = lyrics;
+    }
+    await orderStore.saveAsync(order);
+  }
+
+  // 2. Music — one consistent style, voice by recipient gender.
+  const music = buildMusicStyle(profile);
+  const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
     title: lyrics.title,
     lyrics: lyrics.lyrics,
-    musicPrompt: folk.style,
-    excludeStyles: folk.excludeStyles,
+    musicPrompt: music.style,
+    excludeStyles: music.exclude,
   });
   if (job.status === "failed") throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
+  const credits = PRICES.kieCreditsPerSong();
+  addCost(order, { step: "music", provider: "kie", model: process.env.KIE_MUSIC_MODEL || "V4_5", credits, usd: credits * PRICES.kieUsdPerCredit() });
 
   await save(order, "lyrics_ready", {
-    lyricsResult: lyrics,
+    recipientType: type,
+    lyricsResult: { ...lyrics, musicPrompt: music.style },
     musicJob: {
       provider: job.provider,
       providerJobId: job.providerJobId,
@@ -153,59 +223,105 @@ async function stepLyricsAndMusic(order: OrderRecord) {
       tracks: job.tracks,
       selectedTrackIndex: job.recommendedTrackIndex ?? 0,
     },
+    jobIds: { ...order.jobIds, music: job.providerJobId },
     lastError: undefined,
   });
 }
 
-async function stepScenesAndCard(order: OrderRecord) {
-  const prompts = (order.lyricsResult?.scenePrompts?.length
-    ? order.lyricsResult.scenePrompts
-    : [order.lyricsResult?.animationPrompt || "Festive Polish birthday celebration, Pixar 3D style"]
-  ).slice(0, Number(process.env.OMNI_SCENES_COUNT || 3));
-
-  const tmpDir = path.join(os.tmpdir(), `slc-${order.id}`);
-  try {
-    const [scenes, card] = await Promise.all([
-      Promise.all(
-        prompts.map((prompt, idx) =>
-          submitAnimationJob({
-            orderId: `${order.id}-s${idx + 1}`,
-            prompt,
-            aspectRatio: "16:9",
-            outputPath: path.join(tmpDir, `scene-${idx + 1}.mp4`),
-          })
-        )
-      ),
-      generateCelebrationCard({
-        recipientName: order.recipientName,
-        occasionLabel: occasionLabel(order),
-        ageLabel: order.age ? `${order.age}` : undefined,
-        senderLabel: order.senderName,
-        hobbies: order.hobbies,
-        seed: order.lyricsResult?.seed,
-        aspectRatio: "16:9",
-      }),
-    ]);
-
-    const okScenes = scenes.filter((s) => s.status === "completed" && s.outputPath);
-    if (okScenes.length === 0) {
-      throw new Error(`Nie udało się wygenerować scen wideo: ${scenes.map((s) => s.error).filter(Boolean).join("; ")}`);
-    }
-
-    const scenePaths: string[] = [];
-    for (const [idx, scene] of okScenes.entries()) {
-      const bytes = await readFile(scene.outputPath as string);
-      scenePaths.push(await uploadToStorage(`video/${order.id}/scene-${idx + 1}.mp4`, bytes, "video/mp4"));
-    }
-    const cardPath = await uploadToStorage(`video/${order.id}/card-16x9.png`, card.buffer, card.mimeType);
-
-    await save(order, "audio_review", {
-      assets: { ...order.assets, scenes: scenePaths, card16x9: cardPath },
-      lastError: undefined,
-    });
-  } finally {
-    await rm(tmpDir, { recursive: true, force: true });
+/** Graphic with typography, verified by a vision model (3 attempts, then a text-free fallback). */
+async function produceGraphic(
+  order: OrderRecord,
+  orientation: "horizontal" | "vertical"
+): Promise<{ image: Buffer; textOk: boolean }> {
+  const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
+  const name = order.recipientName.trim().toLocaleUpperCase("pl-PL");
+  const subtitle = titleSubtitle(order.occasionType);
+  const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
+  let image: Buffer | undefined;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await generateGraphic(
+      buildGraphicPrompt({ profile, name, subtitle, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
+      orientation
+    );
+    logUsage(order, step, res.usage);
+    const check = await verifyGraphicText(res.image, name, subtitle);
+    logUsage(order, `${step}-check`, check.usage);
+    image = res.image;
+    if (check.ok) return { image, textOk: true };
   }
+  const clean = await generateGraphic(
+    buildGraphicPrompt({ profile, name, subtitle, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
+    orientation
+  );
+  logUsage(order, step, clean.usage);
+  return { image: clean.image, textOk: false };
+}
+
+function animationPromptFor(order: OrderRecord, seconds: number): string {
+  const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
+  const base = profile.romance === "romantic" ? ANIMATION_PROMPT : ANIMATION_PROMPT.replace("romantic atmosphere", "warm, joyful atmosphere");
+  return base.replace("8 seconds long", `${seconds} seconds long`);
+}
+
+/** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */
+async function ensureHorizontalVisuals(order: OrderRecord) {
+  const dir = `video/${order.id}`;
+  let graphic: Buffer | undefined;
+  if (!order.assets?.baseImage) {
+    const { image, textOk } = await produceGraphic(order, "horizontal");
+    graphic = image;
+    const [baseImage, thumbnail] = await Promise.all([
+      uploadToStorage(`${dir}/graphic.png`, image, "image/png"),
+      uploadToStorage(`${dir}/thumbnail.jpg`, await toThumbnailJpeg(image), "image/jpeg"),
+    ]);
+    order.assets = { ...order.assets, baseImage, card16x9: thumbnail, textInGraphic: textOk };
+    await orderStore.saveAsync(order);
+  }
+  if (!order.assets?.scenes?.length) {
+    graphic ??= await downloadFromStorage(order.assets!.baseImage!);
+    const clip = await animateGraphic(graphic, animationPromptFor(order, 8), 8);
+    addCost(order, { step: "video", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+    const clipPath = await uploadToStorage(`${dir}/clip.mp4`, clip.video, "video/mp4");
+    order.assets = { ...order.assets, scenes: [clipPath] };
+    order.jobIds = { ...order.jobIds, video: clip.jobId };
+    await orderStore.saveAsync(order);
+  }
+}
+
+/** 9:16: own graphic and a 5 s clip for the YouTube Short. Best effort — never blocks delivery. */
+async function ensureVerticalVisuals(order: OrderRecord) {
+  if (process.env.SHORTS_ENABLED === "false") return;
+  const dir = `video/${order.id}`;
+  try {
+    let graphic: Buffer | undefined;
+    if (!order.assets?.verticalImage) {
+      const { image } = await produceGraphic(order, "vertical");
+      graphic = image;
+      const verticalImage = await uploadToStorage(`${dir}/graphic-9x16.png`, image, "image/png");
+      order.assets = { ...order.assets, verticalImage };
+      await orderStore.saveAsync(order);
+    }
+    if (!order.assets?.verticalClip) {
+      graphic ??= await downloadFromStorage(order.assets!.verticalImage!);
+      const clip = await animateGraphic(graphic, animationPromptFor(order, 5), 5);
+      addCost(order, { step: "video-9x16", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+      const verticalClip = await uploadToStorage(`${dir}/clip-9x16.mp4`, clip.video, "video/mp4");
+      order.assets = { ...order.assets, verticalClip };
+      order.jobIds = { ...order.jobIds, video9x16: clip.jobId };
+      await orderStore.saveAsync(order);
+    }
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} vertical Short visuals failed (continuing without Short):`, err);
+  }
+}
+
+/**
+ * Runs while the music is being generated. Already-produced assets are reused, so a failed
+ * video never regenerates the graphic (and the lyrics/music are never touched here).
+ */
+async function stepVisuals(order: OrderRecord) {
+  await Promise.all([ensureHorizontalVisuals(order), ensureVerticalVisuals(order)]);
+  await save(order, "audio_review", { lastError: undefined });
 }
 
 /** Returns false when the music is not ready yet (nothing to do, wait for the next trigger). */
@@ -219,16 +335,35 @@ async function musicReady(order: OrderRecord): Promise<boolean> {
   if (status.status === "failed") throw new Error(status.error || "Generowanie muzyki nie powiodło się.");
   if (status.status !== "completed" || !status.audioUrl) return false;
 
+  // The song must open with the sung chorus: measure where the vocals start in every
+  // variant and pick the one that starts singing first.
+  const tracks = status.tracks ?? [];
+  await Promise.all(
+    tracks.map(async (t) => {
+      const start = await getVocalStartSeconds(job.providerJobId, t.providerTrackId);
+      if (start !== null) t.vocalStartSeconds = Math.round(start * 100) / 100;
+    })
+  );
+  let selected = status.recommendedTrackIndex ?? 0;
+  const measured = tracks
+    .map((t, i) => ({ i, start: t.vocalStartSeconds, ok: t.qc?.ok !== false }))
+    .filter((t): t is { i: number; start: number; ok: boolean } => typeof t.start === "number");
+  if (measured.length) {
+    measured.sort((a, b) => Number(b.ok) - Number(a.ok) || a.start - b.start);
+    selected = measured[0].i;
+  }
+
   order.musicJob = {
     ...job,
     status: "completed",
-    audioUrl: status.audioUrl,
-    tracks: status.tracks,
-    selectedTrackIndex: status.recommendedTrackIndex ?? 0,
+    audioUrl: tracks[selected]?.audioUrl ?? status.audioUrl,
+    tracks,
+    selectedTrackIndex: selected,
   };
   await orderStore.saveAsync(order);
   return true;
 }
+
 
 async function stepRender(order: OrderRecord) {
   const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
@@ -250,13 +385,17 @@ async function stepRender(order: OrderRecord) {
   );
 
   const sign = (p: string) => signedStorageUrl(p, 60 * 60);
-  const [audioSigned, cardSigned, ...sceneSigned] = await Promise.all([
+  const verticalClip = order.assets?.verticalClip;
+  const [audioSigned, verticalSigned, ...sceneSigned] = await Promise.all([
     sign(sourceAudio),
-    order.assets?.card16x9 ? sign(order.assets.card16x9) : Promise.resolve(null),
+    verticalClip ? sign(verticalClip) : Promise.resolve(null),
     ...scenes.map(sign),
   ]);
   if (!audioSigned || sceneSigned.some((u) => !u)) throw new Error("Nie udało się podpisać adresów plików.");
 
+  // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
+  // Only when the typography failed verification does the worker draw the name.
+  const nameInGraphic = order.assets?.textInGraphic !== false;
   const res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
@@ -264,17 +403,21 @@ async function stepRender(order: OrderRecord) {
       orderId: order.id,
       sceneUrls: sceneSigned,
       audioUrl: audioSigned,
-      card16x9Url: cardSigned ?? undefined,
-      recipientName: order.recipientName,
+      recipientName: nameInGraphic ? undefined : order.recipientName,
       occasionLabel: occasionLabel(order),
       ageLabel: order.age ? `${order.age}.` : undefined,
-      senderLabel: order.senderName,
+      brandLabel: "StoLatCi.pl",
+      // YouTube Short: the 9:16 clip looped over the opening chorus.
+      verticalSceneUrl: verticalSigned ?? undefined,
+      shortSeconds: Number(process.env.SHORT_SECONDS || 30),
       allowShorts: false,
     }),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
-  const data = JSON.parse(text) as { uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string } };
+  const data = JSON.parse(text) as {
+    uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string; reels9x16StoragePath?: string };
+  };
   if (!data.uploaded?.full16x9StoragePath) throw new Error("Worker nie zwrócił ścieżki do filmu.");
 
   await save(order, "video_review", {
@@ -282,10 +425,42 @@ async function stepRender(order: OrderRecord) {
       ...order.assets,
       sourceAudio,
       video16x9: data.uploaded.full16x9StoragePath,
+      short9x16: data.uploaded.reels9x16StoragePath ?? order.assets?.short9x16,
       mp3: data.uploaded.mp3StoragePath ?? sourceAudio,
     },
     lastError: undefined,
   });
+}
+
+/** SEO title, description, tags and hashtags (OpenAI), with a template fallback. */
+async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; description: string; tags: string[] }> {
+  const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  const songTitle = order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`;
+  if (getOpenAI()) {
+    try {
+      const { meta, usage } = await generateYouTubeMetaWithOpenAI({
+        recipientName: order.recipientName,
+        occasion: occasionLabel(order),
+        songTitle,
+        siteUrl,
+      });
+      logUsage(order, "youtube-meta", usage);
+      const hashtags = meta.hashtags.filter((h) => /^#\S+$/.test(h)).slice(0, 5).join(" ");
+      return {
+        title: meta.title.slice(0, 100),
+        description: `${meta.description}\n\n${hashtags}`.slice(0, 5000),
+        tags: meta.tags.slice(0, 15),
+      };
+    } catch (err) {
+      console.error(`[pipeline] ${order.id} YouTube metadata failed, using template:`, err);
+    }
+  }
+  const occ = occasionLabel(order).toLowerCase();
+  return {
+    title: `${order.recipientName} ❤️ ${songTitle} | Piosenka – ${occ}`.slice(0, 100),
+    description: `Spersonalizowana piosenka z życzeniami — ${occ} dla: ${order.recipientName}.\n\nChcesz podarować bliskiej osobie własną piosenkę? Zamów ją na ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#StoLat #PiosenkaUrodzinowa #StoLatCi`,
+    tags: ["piosenka urodzinowa", "sto lat", "życzenia urodzinowe", order.recipientName, "StoLatCi"],
+  };
 }
 
 /** Uploads the finished video to YouTube. Never throws — returns the result to store. */
@@ -297,14 +472,15 @@ async function uploadOrderToYouTube(order: OrderRecord): Promise<NonNullable<Ord
       downloadFromStorage(order.assets.video16x9),
       order.assets.card16x9 ? downloadFromStorage(order.assets.card16x9).catch(() => undefined) : undefined,
     ]);
-    const site = APP_CONFIG.siteUrl.replace(/\/$/, "").replace(/^https?:\/\//, "");
+    const meta = await buildYouTubeMeta(order);
     const result = await uploadYouTubeVideo({
-      title: `${order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`} | Piosenka z życzeniami`,
-      description: `Spersonalizowana piosenka z życzeniami — ${occasionLabel(order).toLowerCase()} dla: ${order.recipientName}.\n\nStwórz własną muzyczną niespodziankę na ${site}`,
-      privacyStatus: order.allowPublicDistribution ? "public" : "unlisted",
+      title: meta.title,
+      description: meta.description,
+      tags: meta.tags,
+      privacyStatus: "public",
       videoBuffer: video,
       thumbnailBuffer: thumb,
-      thumbnailMimeType: "image/png",
+      thumbnailMimeType: "image/jpeg",
     });
     if (result.status === "uploaded" && result.videoId) {
       return {
@@ -328,15 +504,43 @@ async function uploadOrderToYouTube(order: OrderRecord): Promise<NonNullable<Ord
   }
 }
 
-async function stepYouTube(order: OrderRecord) {
-  if (order.youtubeResult?.videoId) {
-    await save(order, "published");
-    return;
+/** Publishes the vertical Short (after the main film, linking to it). Never throws. */
+async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<OrderRecord["youtubeShortResult"]>> {
+  const attemptedAt = new Date().toISOString();
+  try {
+    if (!order.assets?.short9x16) throw new Error("Brak pionowego filmu.");
+    const video = await downloadFromStorage(order.assets.short9x16);
+    const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+    const occ = occasionLabel(order).toLowerCase();
+    const full = order.youtubeResult?.url ? `\n\nCała piosenka: ${order.youtubeResult.url}` : "";
+    const result = await uploadYouTubeVideo({
+      title: `${order.recipientName} ❤️ ${order.lyricsResult?.title || "Sto lat!"} #Shorts`.slice(0, 100),
+      description: `Fragment spersonalizowanej piosenki — ${occ} dla: ${order.recipientName}.${full}\n\nZamów własną piosenkę dla bliskiej osoby: ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#Shorts #StoLat #PiosenkaUrodzinowa`,
+      tags: ["shorts", "piosenka urodzinowa", "sto lat", order.recipientName, "StoLatCi"],
+      privacyStatus: "public",
+      videoBuffer: video,
+    });
+    if (result.status === "uploaded" && result.videoId) {
+      return { status: "uploaded", videoId: result.videoId, url: `https://www.youtube.com/shorts/${result.videoId}`, attemptedAt };
+    }
+    throw new Error(result.error || "YouTube Short upload failed");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[pipeline] ${order.id} YouTube Short upload failed:`, message);
+    return { status: "failed", error: message.slice(0, 300), attemptedAt };
   }
+}
+
+async function stepYouTube(order: OrderRecord) {
   // YouTube must not block delivery (e.g. the daily upload limit): on failure the customer
   // still gets the MP4/MP3 and the e-mail; `retryYouTubeUploads` publishes it later.
-  const youtubeResult = await uploadOrderToYouTube(order);
-  await save(order, "published", { youtubeResult, lastError: undefined });
+  if (!order.youtubeResult?.videoId) {
+    order.youtubeResult = await uploadOrderToYouTube(order);
+  }
+  if (order.youtubeResult?.videoId && order.assets?.short9x16 && !order.youtubeShortResult?.videoId) {
+    order.youtubeShortResult = await uploadShortToYouTube(order);
+  }
+  await save(order, "published", { lastError: undefined });
 }
 
 const YOUTUBE_RETRY_AFTER_MS = 3 * 60 * 60 * 1000;
@@ -360,6 +564,10 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
 
     if (!(await orderStore.claimProductionState(order, "completed", "youtube_uploading"))) continue;
     const youtubeResult = await uploadOrderToYouTube(order);
+    order.youtubeResult = youtubeResult;
+    if (youtubeResult.status === "uploaded" && order.assets?.short9x16 && !order.youtubeShortResult?.videoId) {
+      order.youtubeShortResult = await uploadShortToYouTube(order);
+    }
     await save(order, "completed", { youtubeResult });
     if (youtubeResult.status === "uploaded") {
       uploaded++;
@@ -414,7 +622,7 @@ type Step = { from: State; working: State; retry: State; run: (o: OrderRecord) =
 const STEPS: Step[] = [
   { from: "paid", working: "lyrics_generating", retry: "paid", run: stepLyricsAndMusic },
   { from: "queued", working: "lyrics_generating", retry: "paid", run: stepLyricsAndMusic },
-  { from: "lyrics_ready", working: "audio_generating", retry: "lyrics_ready", run: stepScenesAndCard },
+  { from: "lyrics_ready", working: "audio_generating", retry: "lyrics_ready", run: stepVisuals },
   { from: "audio_review", working: "video_rendering", retry: "audio_review", run: stepRender },
   { from: "video_review", working: "youtube_uploading", retry: "video_review", run: stepYouTube },
   { from: "published", working: "email_sending", retry: "published", run: stepEmail },

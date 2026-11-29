@@ -69,7 +69,7 @@ export default async function AdminDashboardPage() {
 
         <section className="rounded-2xl border border-white/10 bg-[#0b1b2b] p-6">
           <h2 className="text-lg font-bold text-[#ffe0a2] mb-4">
-            Ostatnie zamówienia — produkcja w 3 kliknięciach
+            Ostatnie zamówienia — produkcja automatyczna
           </h2>
           <AdminWorkflowClient initialOrders={orders} />
         </section>

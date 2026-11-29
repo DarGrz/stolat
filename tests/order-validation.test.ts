@@ -15,6 +15,7 @@ describe("createOrderSchema", () => {
       email: "klient@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      recipientType: "mama",
       allowPublicDistribution: false,
     });
     expect(result.success).toBe(true);
@@ -27,6 +28,7 @@ describe("createOrderSchema", () => {
       email: "klient@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      recipientType: "mama",
     });
     expect(result.success).toBe(false);
   });
@@ -42,6 +44,7 @@ describe("createOrderSchema", () => {
       nip: "123",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      recipientType: "mama",
     });
     expect(result.success).toBe(false);
   });

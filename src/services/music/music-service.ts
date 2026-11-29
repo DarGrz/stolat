@@ -21,6 +21,7 @@ export interface MusicTrackVariant {
   providerTrackId: string;
   audioUrl: string;
   durationSeconds?: number;
+  vocalStartSeconds?: number;
   qc: AudioQcReport;
 }
 
@@ -366,4 +367,35 @@ export function getMusicProvider(): MusicProviderAdapter {
   }
 
   return new MockMusicProvider();
+}
+
+/**
+ * Seconds until the first sung word of a Kie/Suno track, from Kie's timestamped-lyrics
+ * endpoint (POST /api/v1/jobs/createTask, model "ai-music-api/timeStamped-lyrics").
+ * Returns null when unavailable — callers then keep the provider's default choice.
+ */
+export async function getVocalStartSeconds(taskId: string, audioId: string): Promise<number | null> {
+  const key = process.env.KIE_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://api.kie.ai/api/v1/jobs/createTask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: "ai-music-api/timeStamped-lyrics",
+        input: { task_id: taskId, audio_id: audioId },
+      }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as {
+      data?: { data?: { alignedWords?: Array<{ word?: string; startS?: number; success?: boolean }> } };
+    };
+    const words = body.data?.data?.alignedWords ?? [];
+    const first = words.find(
+      (w) => typeof w.startS === "number" && w.success !== false && /\p{L}/u.test(String(w.word ?? "").replace(/\[[^\]]*\]/g, ""))
+    );
+    return first ? Number(first.startS) : null;
+  } catch {
+    return null;
+  }
 }

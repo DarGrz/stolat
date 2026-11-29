@@ -51,7 +51,11 @@ type DbProductionRow = {
     youtubeResult?: OrderRecord["youtubeResult"];
     emailSentAt?: string;
     accessTokenEnc?: string;
+    recipientType?: OrderRecord["recipientType"];
     assets?: OrderRecord["assets"];
+    costs?: OrderRecord["costs"];
+    jobIds?: OrderRecord["jobIds"];
+    youtubeShortResult?: OrderRecord["youtubeShortResult"];
     pipelineAttempts?: number;
   } | null;
 };
@@ -84,7 +88,11 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     productionState: prod?.state ?? undefined,
     emailSentAt: extra.emailSentAt,
     accessTokenEnc: extra.accessTokenEnc,
+    recipientType: extra.recipientType,
     assets: extra.assets,
+    costs: extra.costs,
+    jobIds: extra.jobIds,
+    youtubeShortResult: extra.youtubeShortResult,
     pipelineAttempts: extra.pipelineAttempts,
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
@@ -167,7 +175,11 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             youtubeResult: order.youtubeResult,
             emailSentAt: order.emailSentAt,
             accessTokenEnc: order.accessTokenEnc,
+            recipientType: order.recipientType,
             assets: order.assets,
+            costs: order.costs,
+            jobIds: order.jobIds,
+            youtubeShortResult: order.youtubeShortResult,
             pipelineAttempts: order.pipelineAttempts,
           },
           updated_at: order.updatedAt,

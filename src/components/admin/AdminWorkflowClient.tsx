@@ -4,39 +4,51 @@ import { useState } from "react";
 import { formatPricePln } from "@/lib/config";
 import type { OrderRecord } from "@/types/order";
 
+const STAGE_LABELS: Record<string, string> = {
+  lyrics: "Tekst i muzyka",
+  music: "Muzyka",
+  graphic: "Grafika i klip",
+  video: "Klip wideo",
+  render: "Montaż",
+  youtube: "YouTube",
+  email: "E-mail do klienta",
+};
+
+function costSummary(order: OrderRecord): string {
+  const items = order.costs?.items ?? [];
+  if (items.length === 0) return "—";
+  const by: Record<string, number> = {};
+  for (const i of items) by[i.provider] = (by[i.provider] ?? 0) + i.usd;
+  return Object.entries(by)
+    .map(([p, usd]) => `${p} $${usd.toFixed(3)}`)
+    .join(" · ");
+}
+
 export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRecord[] }) {
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  async function runAction(
-    token: string,
-    action:
-      | "start_production"
-      | "approve_audio_and_render"
-      | "publish_and_send_email"
-      | "retry_video_and_send_email",
-    selectedTrackIndex?: number
-  ) {
+  const [stageByOrder, setStageByOrder] = useState<Record<string, string>>({});
+
+  async function resumeFrom(token: string, stage: string) {
     setBusyToken(token);
     setFeedback(null);
     try {
       const res = await fetch(`/api/admin/orders/${encodeURIComponent(token)}/action`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, selectedTrackIndex }),
+        body: JSON.stringify({ action: "resume_from", stage }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string; order?: OrderRecord; alreadySent?: boolean };
+      const data = (await res.json()) as { ok?: boolean; error?: string; order?: OrderRecord };
       if (data.order) {
         setOrders((prev) => prev.map((o) => (o.tokenHash === token ? data.order! : o)));
       }
-      if (!res.ok) {
-        setFeedback(`Błąd (${token.slice(0, 6)}): ${data.error || "Nieznany błąd"}`);
-      } else if (data.alreadySent) {
-        setFeedback(`Mail dla zamówienia ${token.slice(0, 6)} był już wcześniej wysłany (idempotentnie).`);
-      } else {
-        setFeedback(`Wykonano akcję "${action}" dla ${token.slice(0, 6)}.`);
-      }
+      setFeedback(
+        res.ok
+          ? `Wznowiono etap „${STAGE_LABELS[stage]}” dla ${token.slice(0, 6)} — produkcja toczy się automatycznie.`
+          : `Błąd (${token.slice(0, 6)}): ${data.error || "Nieznany błąd"}`
+      );
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Błąd sieci");
     } finally {
@@ -68,8 +80,8 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
               <th className="py-2 pr-4">Okazja</th>
               <th className="py-2 pr-4">Płatność / Zgoda</th>
               <th className="py-2 pr-4">Stan produkcji</th>
-              <th className="py-2 pr-4">Kwota</th>
-              <th className="py-2">Akcje (3 kliknięcia)</th>
+              <th className="py-2 pr-4">Kwota / koszt</th>
+              <th className="py-2">Wznów etap</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -101,50 +113,40 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
                       <div className="mt-1 text-red-300 max-w-xs">{order.lastError}</div>
                     )}
                   </td>
-                  <td className="py-3 pr-4">{formatPricePln(order.amountGrosze)}</td>
+                  <td className="py-3 pr-4 text-xs">
+                    <div className="text-sm">{formatPricePln(order.amountGrosze)}</div>
+                    <div className="mt-1 font-semibold text-[#ffe0a2]">
+                      {order.costs ? `$${order.costs.totalUsd.toFixed(3)}` : "—"}
+                    </div>
+                    <div className="text-white/55 max-w-[14rem]">{costSummary(order)}</div>
+                  </td>
                   <td className="py-3">
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={stageByOrder[order.tokenHash] ?? "video"}
+                        onChange={(e) => setStageByOrder((p) => ({ ...p, [order.tokenHash]: e.target.value }))}
+                        className="rounded-lg bg-[#0b1b2b] border border-[#d8b06a]/40 px-2 py-1.5 text-xs text-white"
+                      >
+                        {Object.entries(STAGE_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
                       <button
                         type="button"
                         disabled={isBusy || order.paymentStatus !== "paid"}
-                        onClick={() => runAction(order.tokenHash, "start_production")}
-                        className="rounded-lg bg-[#122a45] border border-[#d8b06a]/50 px-2.5 py-1.5 text-xs font-semibold text-[#ffe0a2] hover:bg-[#19385a] disabled:opacity-40"
-                      >
-                        1. Rozpocznij produkcję
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy || !order.musicJob}
-                        onClick={() =>
-                          runAction(
-                            order.tokenHash,
-                            "approve_audio_and_render",
-                            order.musicJob?.selectedTrackIndex ?? 0
-                          )
-                        }
-                        className="rounded-lg bg-[#122a45] border border-[#d8b06a]/50 px-2.5 py-1.5 text-xs font-semibold text-[#ffe0a2] hover:bg-[#19385a] disabled:opacity-40"
-                      >
-                        2. Zatwierdź i renderuj
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy || !order.allowPublicDistribution || Boolean(order.emailSentAt)}
-                        onClick={() => runAction(order.tokenHash, "publish_and_send_email")}
+                        onClick={() => resumeFrom(order.tokenHash, stageByOrder[order.tokenHash] ?? "video")}
                         className="rounded-lg bg-[#d8b06a] px-2.5 py-1.5 text-xs font-bold text-[#101a2b] hover:bg-[#ffe0a2] disabled:opacity-40"
                       >
-                        {order.emailSentAt ? "3. Wysłano ✓" : "3. Opublikuj i wyślij"}
+                        Wznów
                       </button>
-                      {(state === "failed" || state === "email_failed" || !order.emailSentAt) && (
-                        <button
-                          type="button"
-                          disabled={isBusy || order.paymentStatus !== "paid" || !order.allowPublicDistribution}
-                          onClick={() => runAction(order.tokenHash, "retry_video_and_send_email")}
-                          className="rounded-lg bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40"
-                        >
-                          Ponów film + wyślij maila
-                        </button>
-                      )}
                     </div>
+                    {order.youtubeResult?.url && (
+                      <a href={order.youtubeResult.url} target="_blank" rel="noreferrer" className="mt-1.5 block text-xs underline text-[#ffe0a2]">
+                        YouTube ↗
+                      </a>
+                    )}
                   </td>
                 </tr>
               );

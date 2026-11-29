@@ -247,7 +247,7 @@ export function LandingPage() {
                 <div>
                   <h3 className="text-lg font-extrabold text-[#101a2b]">2. Tworzymy piosenkę</h3>
                   <p className="text-sm sm:text-base text-[#2b3545] mt-0.5">
-                    Sztuczna inteligencja tworzy tekst, muzykę i teledysk — specjalnie dla Twojego solenizanta.
+                    Tworzymy tekst, muzykę i teledysk — specjalnie dla Twojego solenizanta.
                   </p>
                 </div>
               </article>

@@ -22,7 +22,7 @@ export default function HowItWorksPage() {
         <div className="rounded-2xl bg-[#fffaf2] border border-[#e6d6bd] p-6">
           <h2 className="text-lg font-extrabold mb-2">2. Tworzymy utwór i animację</h2>
           <p className="text-sm text-[#2b3545]">
-            Po opłaceniu zamówienia system przygotowuje oryginalny tekst, komponuje muzykę z wokalem oraz generuje animację dopasowaną do okazji.
+            Po opłaceniu zamówienia przygotowujemy oryginalny tekst, muzykę z wokalem oraz teledysk dopasowany do okazji i do osoby, dla której jest piosenka.
           </p>
         </div>
         <div className="rounded-2xl bg-[#fffaf2] border border-[#e6d6bd] p-6">

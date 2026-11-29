@@ -163,12 +163,12 @@ export const FAQ_ITEMS = [
   {
     question: "Czy mogę podać własne sugestie do tekstu?",
     answer:
-      "Tak! W formularzu wpiszesz wiek, hobby i pasje solenizanta, wybierzesz charakter piosenki (wesoła, zabawna, wzruszająca lub uroczysta) i podasz dowolną okazję. Piosenka powstaje automatycznie, dlatego nie wprowadzamy poprawek po jej wygenerowaniu.",
+      "Tak! W formularzu wpiszesz wiek, hobby i pasje solenizanta, wybierzesz charakter piosenki (wesoła, zabawna, wzruszająca lub uroczysta) i podasz dowolną okazję. Piosenka powstaje automatycznie, dlatego nie wprowadzamy poprawek po jej przygotowaniu.",
   },
   {
     question: "Kto tworzy piosenkę?",
     answer:
-      "Tekst, muzykę, wokal i animacje tworzy sztuczna inteligencja na podstawie Twoich wskazówek — dlatego jest szybko i w przystępnej cenie. Każda piosenka jest unikalna i powstaje specjalnie dla Twojego solenizanta.",
+      "Każda piosenka powstaje specjalnie dla Twojego solenizanta — na podstawie imienia, okazji i Twoich wskazówek. Przy tworzeniu tekstu, muzyki, wokalu i obrazu korzystamy z narzędzi sztucznej inteligencji, dzięki czemu prezent jest gotowy szybko i w przystępnej cenie.",
   },
   {
     question: "Na jakie okazje mogę zamówić piosenkę?",

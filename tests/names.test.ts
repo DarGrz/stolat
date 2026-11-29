@@ -42,6 +42,7 @@ describe("createOrderSchema name normalization", () => {
       email: "test@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      recipientType: "mama",
     });
     expect(result.recipientName).toBe("Wiktor");
     expect(result.senderName).toBe("Od całej ekipy");

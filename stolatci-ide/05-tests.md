@@ -1,0 +1,13 @@
+# Kryteria odbioru
+- Istniejące funkcje i płatności działają bez regresji.
+- Zamówienie opłacone i zgoda na publikację uruchamiają produkcję; brak zgody blokuje publikację.
+- Tekst rozpoczyna się [Chorus], pierwszy wers zawiera imię i Sto lat; refreny identyczne; polskie znaki i odmiana poprawne.
+- Test na minimum 20 różnych imionach, w tym trudnych do odmiany; piosenki różnią się motywem, tekstem i melodią. Nie publikuj testów publicznie.
+- Suno: obsługa błędu, timeout, zduplikowanego callbacku, dwóch wariantów, wygasającego URL i przekroczenia limitu kosztów.
+- Audio: przypadek długiego intro blokuje automatyczną akceptację; operator ma możliwość ponowienia i odsłuchu.
+- Film: pierwszy kadr ma imię, audio startuje od początku, 1080p, bez urwania lub dodatkowej ciszy; miniatura czytelna.
+- YouTube: test przerwanego uploadu, 401, limitu API, błędu przetwarzania, braku prawa do publicznej publikacji; brak duplikatów.
+- Mail wysłany dokładnie logicznie raz po potwierdzeniu publicznej dostępności; obsłuż niejednoznaczne odpowiedzi dostawcy oraz retry. Test mobilny i desktopowy.
+- Pełny standardowy proces ma trzy akcje operatora. Każde zadanie ma historię statusów, możliwość wznowienia i jasny błąd.
+- Brak kluczy, danych kontaktowych i prywatnych informacji w promptach, filmach, metadanych publicznych i logach.
+- Agent kończy wdrożenie raportem: zmienione pliki, migracje, testy, konfiguracja, nierozwiązane ograniczenia dostawców. Bez deklarowania sukcesu, jeśli integracje nie były sprawdzone.

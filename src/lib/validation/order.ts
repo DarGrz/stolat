@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 
+import { RECIPIENT_TYPES } from "@/types/order";
+
 export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
+export const recipientTypeSchema = z.enum(RECIPIENT_TYPES, { error: "Wybierz, dla kogo jest piosenka." });
 
 export const musicStyleSchema = z.enum([
   "auto",
@@ -25,6 +28,7 @@ export const songMoodSchema = z.enum([
 export const createOrderSchema = z
   .object({
     occasionType: occasionSchema.default("urodziny"),
+    recipientType: recipientTypeSchema,
     customOccasion: z.string().trim().max(100).optional(),
     recipientName: z
       .string()
@@ -32,7 +36,7 @@ export const createOrderSchema = z
       .min(2, "Podaj imię solenizanta (min. 2 znaki).")
       .max(60, "Imię solenizanta może mieć maksymalnie 60 znaków.")
       .transform(capitalizeName),
-    senderName: z.string().trim().max(80).transform(capitalizeFirst).optional(),
+    senderName: z.string().trim().max(80, "Dedykacja może mieć maksymalnie 80 znaków.").transform(capitalizeFirst).optional(),
     age: z
       .union([z.number().int().min(1).max(120), z.null(), z.undefined()])
       .optional(),

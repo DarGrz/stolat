@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       id: randomUUID(),
       tokenHash,
       occasionType: input.occasionType,
+      recipientType: input.recipientType,
       customOccasion: input.customOccasion,
       recipientName: input.recipientName,
       senderName: input.senderName,

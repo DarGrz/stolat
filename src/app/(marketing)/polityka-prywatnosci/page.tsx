@@ -34,7 +34,7 @@ export default function PrivacyPage() {
 
         <LegalSection title="2. Jakie dane przetwarzamy">
           <LegalBullets>
-            <li><strong>Dane Zamawiającego:</strong> adres e-mail, opcjonalnie imię nadawcy życzeń.</li>
+            <li><strong>Dane Zamawiającego:</strong> adres e-mail, opcjonalnie treść dedykacji.</li>
             <li><strong>Dane Solenizanta:</strong> imię, okazja, opcjonalnie wiek i zainteresowania — wyłącznie w zakresie podanym w formularzu. Nie zbieramy nazwisk, adresów ani zdjęć.</li>
             <li><strong>Dane transakcyjne:</strong> kwota, status i identyfikator płatności. Danych karty nie otrzymujemy — przetwarza je wyłącznie operator płatności.</li>
             <li><strong>Dane techniczne:</strong> adres IP, typ przeglądarki, logi serwera, a po wyrażeniu zgody — dane analityczne o korzystaniu z Serwisu.</li>
@@ -72,7 +72,8 @@ export default function PrivacyPage() {
             <li><strong>Vercel Inc.</strong> — hosting Serwisu,</li>
             <li><strong>Supabase Inc.</strong> — baza danych i przechowywanie plików,</li>
             <li><strong>Stripe Payments Europe Ltd.</strong> — obsługa płatności (jako odrębny administrator w zakresie danych płatniczych),</li>
-            <li><strong>Google LLC / Google Ireland Ltd.</strong> — generowanie tekstu i animacji (Gemini, Vertex AI) oraz publikacja na YouTube,</li>
+            <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu,</li>
+            <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini) oraz publikacja na YouTube,</li>
             <li><strong>Kie.ai</strong> — generowanie muzyki,</li>
             <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
             <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>

@@ -1,5 +1,17 @@
 export type OccasionType = "urodziny" | "imieniny" | "custom";
 
+export const RECIPIENT_TYPES = [
+  "partnerka",
+  "partner",
+  "mama",
+  "tata",
+  "babcia",
+  "dziadek",
+  "przyjaciolka",
+  "przyjaciel",
+] as const;
+export type RecipientType = (typeof RECIPIENT_TYPES)[number];
+
 export type MusicStyle =
   | "auto"
   | "pop"
@@ -45,6 +57,7 @@ export interface OrderRecord {
   id: string;
   tokenHash: string;
   occasionType: OccasionType;
+  recipientType?: RecipientType;
   customOccasion?: string;
   recipientName: string;
   senderName?: string;
@@ -65,7 +78,7 @@ export interface OrderRecord {
   allowPublicDistribution: boolean;
   termsVersion: string;
   lyricsResult?: {
-    provider: "gemini" | "mock";
+    provider: "openai" | "gemini" | "mock";
     title: string;
     lyrics: string;
     musicPrompt: string;
@@ -93,6 +106,8 @@ export interface OrderRecord {
       providerTrackId: string;
       audioUrl: string;
       durationSeconds?: number;
+      /** Seconds until the first sung word (Kie timestamped lyrics). */
+      vocalStartSeconds?: number;
       qc: {
         ok: boolean;
         score: number;
@@ -126,10 +141,35 @@ export interface OrderRecord {
     scenes?: string[];
     card16x9?: string;
     sourceAudio?: string;
+    baseImage?: string;
+    titleOverlay?: string;
+    /** 9:16 graphic, 5 s clip and the finished YouTube Short. */
+    verticalImage?: string;
+    verticalClip?: string;
+    short9x16?: string;
+    /** false when the graphic is text-free and the worker must draw the name. */
+    textInGraphic?: boolean;
     video16x9?: string;
     mp3?: string;
   };
   pipelineAttempts?: number;
+  /** Production cost log per provider (USD), with token / credit / second counts. */
+  costs?: {
+    items: Array<{
+      step: string;
+      provider: "openai" | "gemini" | "kie" | "youtube";
+      model?: string;
+      inputTokens?: number;
+      outputTokens?: number;
+      credits?: number;
+      seconds?: number;
+      usd: number;
+      at: string;
+    }>;
+    totalUsd: number;
+  };
+  /** Provider job ids for traceability (Kie task, video interaction, YouTube video). */
+  jobIds?: Record<string, string>;
   youtubeResult?: {
     status: "not_configured" | "uploaded" | "failed";
     videoId?: string;
@@ -138,6 +178,13 @@ export interface OrderRecord {
     error?: string;
     attemptedAt?: string;
     attempts?: number;
+  };
+  youtubeShortResult?: {
+    status: "uploaded" | "failed";
+    videoId?: string;
+    url?: string;
+    error?: string;
+    attemptedAt?: string;
   };
   createdAt: string;
   updatedAt: string;

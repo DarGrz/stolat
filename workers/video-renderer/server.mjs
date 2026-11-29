@@ -1,7 +1,7 @@
 import http from "http";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { mkdtemp, writeFile, rm, readFile } from "fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, readFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
@@ -220,10 +220,14 @@ async function handleRender(body) {
     sceneUrls = [],
     audioUrl,
     card16x9Url,
+    titleOverlayUrl,
     recipientName,
     occasionLabel,
     ageLabel,
     senderLabel,
+    brandLabel,
+    verticalSceneUrl,
+    shortSeconds = 30,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -242,13 +246,17 @@ async function handleRender(body) {
     const card16x9Path = card16x9Url
       ? await downloadFile(card16x9Url, path.join(workDir, "card-16x9.png"))
       : null;
+    // Golden title on pure black, screen-blended over the whole video (black = transparent).
+    const titlePath = titleOverlayUrl
+      ? await downloadFile(titleOverlayUrl, path.join(workDir, "title.png"))
+      : null;
 
     // 1. Clean base video loop (NO text baked in yet)
     const loopPath = await chainScenesAndMakeLoop(scenePaths, workDir);
     const full16x9Path = path.join(workDir, `${orderId}-16x9.mp4`);
     const audioDur = await probeDuration(audioPath);
 
-    const overlay16x9 = recipientName
+    let overlay16x9 = recipientName && !titlePath
       ? await buildOverlayPng({
           width: 1920,
           height: 1080,
@@ -260,7 +268,39 @@ async function handleRender(body) {
         })
       : null;
 
-    if (card16x9Path) {
+    // Discreet brand mark in the bottom-right corner (merged into the overlay layer).
+    if (brandLabel && !titlePath) {
+      const brandSvg = `<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+        <text x="1872" y="1040" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="30" font-weight="700"
+          fill="#ffffff" fill-opacity="0.72" stroke="#000000" stroke-opacity="0.25" stroke-width="1">${escapeXml(brandLabel)}</text>
+      </svg>`;
+      const brandPath = path.join(workDir, "overlay-brand.png");
+      if (overlay16x9) {
+        await sharp(overlay16x9).composite([{ input: Buffer.from(brandSvg) }]).png().toFile(brandPath);
+      } else {
+        await sharp(Buffer.from(brandSvg)).png().toFile(brandPath);
+      }
+      overlay16x9 = brandPath;
+    }
+
+    if (titlePath) {
+      await execFileAsync("ffmpeg", [
+        "-y", "-v", "error",
+        "-stream_loop", "-1", "-i", loopPath,
+        "-i", audioPath,
+        "-loop", "1", "-i", titlePath,
+        "-filter_complex",
+        [
+          "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=gbrp[v]",
+          "[2:v]scale=1920:1080,format=gbrp,curves=all='0/0 0.06/0 1/1'[t]",
+          "[v][t]blend=all_mode=screen,format=yuv420p[vout]",
+        ].join(";"),
+        "-map", "[vout]", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
+        full16x9Path,
+      ]);
+    } else if (card16x9Path) {
       const introDur = 3.5;
       const outroDur = 3.5;
       const fadeDur = 0.8;
@@ -291,8 +331,8 @@ async function handleRender(body) {
         ...inputs,
         "-filter_complex", filterChain,
         "-map", "[vout]", "-map", "3:a:0",
-        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
       ]);
     } else {
@@ -308,16 +348,49 @@ async function handleRender(body) {
         ...inputs,
         "-filter_complex", vf,
         "-map", "[vout]", "-map", "1:a:0",
-        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
       ]);
     }
 
-    // 2. Crop 9:16 and 1:1 directly from clean loopPath BEFORE adding aspect-fitted text overlay
+    // 2. YouTube Short / Reels from a dedicated 9:16 clip (its own vertical graphic + title):
+    //    looped over the opening of the song (the sung chorus), with the brand mark.
     let reelsPath = null;
     let squarePath = null;
-    if (allowShorts) {
+    if (verticalSceneUrl) {
+      const vScene = await downloadFile(verticalSceneUrl, path.join(workDir, "vertical.mp4"));
+      const vDir = path.join(workDir, "v");
+      await mkdir(vDir, { recursive: true });
+      const vLoop = await chainScenesAndMakeLoop([vScene], vDir);
+      const dur = Math.max(5, Math.min(Number(shortSeconds) || 30, 59, audioDur));
+      reelsPath = path.join(workDir, `${orderId}-short-9x16.mp4`);
+      const vInputs = ["-stream_loop", "-1", "-i", vLoop, "-t", String(dur), "-i", audioPath];
+      let vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vo]";
+      if (brandLabel) {
+        const brandSvg = `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
+          <text x="1040" y="1860" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700"
+            fill="#ffffff" fill-opacity="0.72" stroke="#000000" stroke-opacity="0.25" stroke-width="1">${escapeXml(brandLabel)}</text>
+        </svg>`;
+        const vBrand = path.join(workDir, "overlay-brand-9x16.png");
+        await sharp(Buffer.from(brandSvg)).png().toFile(vBrand);
+        vInputs.push("-i", vBrand);
+        vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vb];[vb][2:v]overlay=0:0[vo]";
+      }
+      await execFileAsync("ffmpeg", [
+        "-y", "-v", "error",
+        ...vInputs,
+        "-filter_complex", vFilter,
+        "-map", "[vo]", "-map", "1:a:0",
+        "-af", `afade=t=out:st=${Math.max(0, dur - 1.5).toFixed(2)}:d=1.5`,
+        "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-t", String(dur),
+        reelsPath,
+      ]);
+    }
+
+    // 3. Legacy: crop 9:16 and 1:1 directly from the 16:9 loop.
+    if (allowShorts && !reelsPath) {
       const clipDur = Math.min(30, audioDur);
 
       reelsPath = path.join(workDir, `${orderId}-reels-9x16.mp4`);
@@ -342,8 +415,8 @@ async function handleRender(body) {
         ...rInputs,
         "-filter_complex", rFilter,
         "-map", "[vo]", "-map", "1:a:0",
-        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         reelsPath,
       ]);
 
@@ -369,8 +442,8 @@ async function handleRender(body) {
         ...sInputs,
         "-filter_complex", sFilter,
         "-map", "[vo]", "-map", "1:a:0",
-        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         squarePath,
       ]);
     }
@@ -416,7 +489,7 @@ async function handleRender(body) {
           supabaseUrl,
           serviceRoleKey: supabaseServiceRoleKey,
           bucket: "video",
-          objectPath: `${orderId}/reels-9x16.mp4`,
+          objectPath: `${orderId}/short-9x16.mp4`,
           filePath: reelsPath,
           contentType: "video/mp4",
         });
@@ -433,7 +506,7 @@ async function handleRender(body) {
       }
     }
 
-    return { ok: true, orderId, durationSeconds: audioDur, uploaded };
+    return { ok: true, orderId, durationSeconds: audioDur, titleOverlayApplied: Boolean(titlePath), uploaded };
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
