@@ -7,7 +7,7 @@ export function Header() {
     <header className="w-full overflow-x-clip bg-[#081827]/95 text-white border-b border-[#395064]/80 sticky top-0 z-40 backdrop-blur-md">
       <nav className="max-w-7xl w-full px-3 sm:px-6 mx-auto flex items-center justify-between gap-2 sm:gap-6 min-h-[64px] sm:min-h-[74px]">
         <Link href="/" aria-label="StoLatCi.pl – Strona główna" className="shrink-0">
-          <Logo className="h-6 sm:h-10 w-auto" />
+          <Logo className="h-9 sm:h-12 w-auto" />
         </Link>
 
         <div className="hidden lg:flex items-center gap-7 text-[15px] font-medium text-white/90">

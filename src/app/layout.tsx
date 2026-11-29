@@ -12,19 +12,19 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.siteUrl),
   title: {
-    default: "StoLatCi.pl – Nie składaj życzeń. Zaśpiewaj je!",
+    default: "StoLatCi.pl – Zwykłe życzenia przemijają. Ta piosenka zostaje.",
     template: "%s | StoLatCi.pl",
   },
   description:
-    "Stwórz wyjątkową piosenkę z personalizowanym teledyskiem na urodziny, imieniny lub dowolną inną okazję. Podaj kilka informacji, a my zajmiemy się resztą.",
+    "Zamiast kolejnego bukietu podaruj piosenkę. Wyjątkowy prezent za jedyne 29 zł — spersonalizowany utwór z teledyskiem na urodziny, imieniny i inne okazje.",
   openGraph: {
     type: "website",
     locale: "pl_PL",
     url: APP_CONFIG.siteUrl,
     siteName: "StoLatCi.pl",
-    title: "StoLatCi.pl – Nie składaj życzeń. Zaśpiewaj je!",
+    title: "StoLatCi.pl – Zwykłe życzenia przemijają. Ta piosenka zostaje.",
     description:
-      "Wyjątkowy muzyczny prezent dla bliskiej osoby – spersonalizowana piosenka z wokalem i animowanym teledyskiem.",
+      "Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji. 29 zł za wspomnienie, które pozostanie na lata — spersonalizowana piosenka z teledyskiem.",
   },
 };
 

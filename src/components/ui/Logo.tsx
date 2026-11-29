@@ -8,7 +8,7 @@ interface LogoProps {
 export function Logo({ className = "h-11 w-auto", showSubtitle = false }: LogoProps) {
   return (
     <div className={`inline-flex flex-col items-start select-none ${showSubtitle ? "items-center" : ""}`}>
-      <div className="inline-flex items-center gap-2.5">
+      <div className="inline-flex items-center gap-1.5 sm:gap-2.5">
         <svg
           viewBox="0 0 64 64"
           className={className}
@@ -63,7 +63,7 @@ export function Logo({ className = "h-11 w-auto", showSubtitle = false }: LogoPr
             fill="url(#slcGold)"
           />
         </svg>
-        <span className="text-[1.65rem] font-extrabold tracking-tight leading-none text-white">
+        <span className="text-lg sm:text-[1.65rem] font-extrabold tracking-tight leading-none text-white">
           StoLat
           <span className="bg-gradient-to-b from-[#FFE5A8] via-[#E6B86A] to-[#B87A2B] bg-clip-text text-transparent">
             Ci
