@@ -364,6 +364,28 @@ export const orderStore = {
     }));
   },
 
+  /** Finished orders whose YouTube upload failed, oldest first. */
+  async listYouTubeRetryIds(): Promise<string[]> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values())
+        .filter((o) => o.productionState === "completed" && o.youtubeResult?.status === "failed")
+        .map((o) => o.id);
+    }
+    const { data, error } = await supabase
+      .from("productions")
+      .select("order_id")
+      .eq("state", "completed")
+      .eq("parameters_json->youtubeResult->>status", "failed")
+      .order("updated_at", { ascending: true })
+      .limit(20);
+    if (error) {
+      console.error("[orderStore] listYouTubeRetry error:", error.message);
+      return [];
+    }
+    return (data as Array<{ order_id: string }>).map((r) => r.order_id);
+  },
+
   hasProcessedWebhook(eventId: string): boolean {
     return webhookIds.has(eventId);
   },

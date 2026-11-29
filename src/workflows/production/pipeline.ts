@@ -288,44 +288,87 @@ async function stepRender(order: OrderRecord) {
   });
 }
 
+/** Uploads the finished video to YouTube. Never throws — returns the result to store. */
+async function uploadOrderToYouTube(order: OrderRecord): Promise<NonNullable<OrderRecord["youtubeResult"]>> {
+  const attemptedAt = new Date().toISOString();
+  try {
+    if (!order.assets?.video16x9) throw new Error("Brak gotowego filmu.");
+    const [video, thumb] = await Promise.all([
+      downloadFromStorage(order.assets.video16x9),
+      order.assets.card16x9 ? downloadFromStorage(order.assets.card16x9).catch(() => undefined) : undefined,
+    ]);
+    const site = APP_CONFIG.siteUrl.replace(/\/$/, "").replace(/^https?:\/\//, "");
+    const result = await uploadYouTubeVideo({
+      title: `${order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`} | Piosenka z życzeniami`,
+      description: `Spersonalizowana piosenka z życzeniami — ${occasionLabel(order).toLowerCase()} dla: ${order.recipientName}.\n\nStwórz własną muzyczną niespodziankę na ${site}`,
+      privacyStatus: order.allowPublicDistribution ? "public" : "unlisted",
+      videoBuffer: video,
+      thumbnailBuffer: thumb,
+      thumbnailMimeType: "image/png",
+    });
+    if (result.status === "uploaded" && result.videoId) {
+      return {
+        status: "uploaded",
+        videoId: result.videoId,
+        url: result.url,
+        privacyStatus: result.privacyStatus,
+        attemptedAt,
+      };
+    }
+    throw new Error(result.error || "YouTube upload failed");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[pipeline] ${order.id} YouTube upload failed:`, message);
+    return {
+      status: "failed",
+      error: message.slice(0, 300),
+      attemptedAt,
+      attempts: (order.youtubeResult?.attempts ?? 0) + 1,
+    };
+  }
+}
+
 async function stepYouTube(order: OrderRecord) {
   if (order.youtubeResult?.videoId) {
     await save(order, "published");
     return;
   }
-  if (!order.assets?.video16x9) throw new Error("Brak gotowego filmu.");
-  const [video, thumb] = await Promise.all([
-    downloadFromStorage(order.assets.video16x9),
-    order.assets.card16x9 ? downloadFromStorage(order.assets.card16x9).catch(() => undefined) : undefined,
-  ]);
-  const site = APP_CONFIG.siteUrl.replace(/\/$/, "").replace(/^https?:\/\//, "");
-  const result = await uploadYouTubeVideo({
-    title: `${order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`} | Piosenka z życzeniami`,
-    description: `Spersonalizowana piosenka z życzeniami — ${occasionLabel(order).toLowerCase()} dla: ${order.recipientName}.\n\nStwórz własną muzyczną niespodziankę na ${site}`,
-    privacyStatus: order.allowPublicDistribution ? "public" : "unlisted",
-    videoBuffer: video,
-    thumbnailBuffer: thumb,
-    thumbnailMimeType: "image/png",
-  });
-  if (result.status !== "uploaded" || !result.videoId) {
-    // YouTube must not block delivery (e.g. daily upload limit): the customer still gets
-    // the MP4/MP3 and the e-mail; the upload can be retried later from the admin panel.
-    console.error(`[pipeline] ${order.id} YouTube upload failed:`, result.error);
-    await save(order, "published", {
-      youtubeResult: { status: "failed", error: (result.error || "YouTube upload failed").slice(0, 300) },
-      lastError: `YouTube: ${result.error || "upload failed"}`.slice(0, 500),
-    });
-    return;
+  // YouTube must not block delivery (e.g. the daily upload limit): on failure the customer
+  // still gets the MP4/MP3 and the e-mail; `retryYouTubeUploads` publishes it later.
+  const youtubeResult = await uploadOrderToYouTube(order);
+  await save(order, "published", { youtubeResult, lastError: undefined });
+}
+
+const YOUTUBE_RETRY_AFTER_MS = 3 * 60 * 60 * 1000;
+const YOUTUBE_MAX_ATTEMPTS = 10;
+
+/**
+ * Re-publishes finished orders whose YouTube upload failed (typically the daily limit).
+ * Runs one upload at a time and stops at the first failure — when the limit is still
+ * exhausted there is no point in trying the rest.
+ */
+export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number; failed: number }> {
+  const ids = await orderStore.listYouTubeRetryIds();
+  let uploaded = 0;
+  let failed = 0;
+  for (const orderId of ids.slice(0, limit)) {
+    const order = await orderStore.findByIdAsync(orderId);
+    const yt = order?.youtubeResult;
+    if (!order || yt?.status !== "failed" || order.productionState !== "completed") continue;
+    if ((yt.attempts ?? 1) >= YOUTUBE_MAX_ATTEMPTS) continue;
+    if (yt.attemptedAt && Date.now() - new Date(yt.attemptedAt).getTime() < YOUTUBE_RETRY_AFTER_MS) continue;
+
+    if (!(await orderStore.claimProductionState(order, "completed", "youtube_uploading"))) continue;
+    const youtubeResult = await uploadOrderToYouTube(order);
+    await save(order, "completed", { youtubeResult });
+    if (youtubeResult.status === "uploaded") {
+      uploaded++;
+    } else {
+      failed++;
+      break;
+    }
   }
-  await save(order, "published", {
-    youtubeResult: {
-      status: "uploaded",
-      videoId: result.videoId,
-      url: result.url,
-      privacyStatus: result.privacyStatus,
-    },
-    lastError: undefined,
-  });
+  return { uploaded, failed };
 }
 
 /** Orders paid before tokens were stored encrypted: recover the raw token from Stripe metadata. */

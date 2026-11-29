@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { kickAllActiveProductions } from "@/workflows/production/pipeline";
+import { kickAllActiveProductions, retryYouTubeUploads } from "@/workflows/production/pipeline";
 
 export const runtime = "nodejs";
+// A YouTube re-upload can take a while.
+export const maxDuration = 300;
 
 /**
- * Watchdog: re-triggers every unfinished production (music that finished without a
- * callback, crashed steps). Call every few minutes with `Authorization: Bearer CRON_SECRET`.
+ * Watchdog: re-triggers every unfinished production and re-publishes videos whose
+ * YouTube upload failed (daily upload limit). Called by Vercel Cron (vercel.json) and
+ * optionally by an external cron every few minutes with `Authorization: Bearer CRON_SECRET`.
  */
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -13,6 +16,7 @@ export async function GET(req: Request) {
   if (req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const count = await kickAllActiveProductions();
-  return NextResponse.json({ kicked: count });
+  const kicked = await kickAllActiveProductions();
+  const youtube = await retryYouTubeUploads();
+  return NextResponse.json({ kicked, youtube });
 }

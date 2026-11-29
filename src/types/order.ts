@@ -136,6 +136,8 @@ export interface OrderRecord {
     url?: string;
     privacyStatus?: "private" | "unlisted" | "public";
     error?: string;
+    attemptedAt?: string;
+    attempts?: number;
   };
   createdAt: string;
   updatedAt: string;
