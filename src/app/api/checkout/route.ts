@@ -29,6 +29,7 @@ export async function POST(request: Request) {
       occasionType: input.occasionType,
       customOccasion: input.customOccasion,
       recipientName: input.recipientName,
+      senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,
       musicStyle: input.musicStyle,

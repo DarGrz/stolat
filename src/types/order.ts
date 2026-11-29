@@ -3,6 +3,7 @@ export type OccasionType = "urodziny" | "imieniny" | "custom";
 export type MusicStyle =
   | "auto"
   | "pop"
+  | "biesiadna"
   | "disco_polo"
   | "rock"
   | "rap"
@@ -46,6 +47,7 @@ export interface OrderRecord {
   occasionType: OccasionType;
   customOccasion?: string;
   recipientName: string;
+  senderName?: string;
   age?: number | null;
   hobbies?: string;
   musicStyle: MusicStyle;

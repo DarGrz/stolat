@@ -20,6 +20,7 @@ export function OrderForm() {
   const [occasionType, setOccasionType] = useState<OccasionType>("urodziny");
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientName, setRecipientName] = useState("");
+  const [senderName, setSenderName] = useState("");
   const [age, setAge] = useState("");
   const [hobbies, setHobbies] = useState("");
   const [musicStyle, setMusicStyle] = useState<MusicStyle>("auto");
@@ -49,6 +50,7 @@ export function OrderForm() {
           occasionType,
           customOccasion: occasionType === "custom" ? customOccasion : undefined,
           recipientName,
+          senderName: senderName || undefined,
           age: age ? Number(age) : null,
           hobbies: hobbies || undefined,
           musicStyle,
@@ -159,7 +161,7 @@ export function OrderForm() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label className="sm:col-span-2 block text-sm font-bold">
-          Imię lub pseudonim *
+          Dla kogo jest piosenka? (Imię solenizanta) *
           <input
             type="text"
             required
@@ -167,9 +169,12 @@ export function OrderForm() {
             maxLength={60}
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
-            placeholder="np. Andrzej"
+            placeholder="np. Andrzej, Mama, Kasia"
             className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-[#fffdfa] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#d8b06a]"
           />
+          <span className="block mt-0.5 text-[11px] font-normal text-[#4b5563]">
+            Wpisz imię osoby, której składasz życzenia
+          </span>
         </label>
 
         <label className="block text-sm font-bold">
@@ -185,6 +190,18 @@ export function OrderForm() {
           />
         </label>
       </div>
+
+      <label className="block text-sm font-bold">
+        Od kogo są życzenia? (opcjonalnie)
+        <input
+          type="text"
+          maxLength={80}
+          value={senderName}
+          onChange={(e) => setSenderName(e.target.value)}
+          placeholder="np. od Ani, od całej ekipy, od dzieci i męża"
+          className="mt-1 w-full rounded-lg border border-[#cdbfa9] bg-[#fffdfa] px-3 py-2.5 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-[#d8b06a]"
+        />
+      </label>
 
       <label className="block text-sm font-bold">
         Hobby, zainteresowania, pasje (opcjonalnie)
@@ -235,6 +252,7 @@ export function OrderForm() {
                 >
                   <option value="auto">Automatyczny (dopasowany)</option>
                   <option value="pop">Pop</option>
+                  <option value="biesiadna">Biesiadna</option>
                   <option value="disco_polo">Disco Polo / Taneczna</option>
                   <option value="rock">Rock</option>
                   <option value="rap">Rap / Hip-Hop</option>

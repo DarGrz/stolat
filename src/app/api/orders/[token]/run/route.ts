@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { runOrderFulfillment } from "@/workflows/fulfillment/run-fulfillment";
+import { sendOrderConfirmationEmail } from "@/services/email/email-service";
+import { APP_CONFIG } from "@/lib/config";
 
 export async function POST(
   _request: Request,
@@ -17,20 +19,26 @@ export async function POST(
     return NextResponse.json({ error: "Nie znaleziono zamówienia." }, { status: 404 });
   }
 
-  // Block unpaid live fulfillment unless running in sandbox mode (no Stripe secret)
-  const isSandbox = !process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY === "sk_test_replace_me";
-  if (!isSandbox && order.paymentStatus !== "paid") {
+  // Payments are disabled until PAYMENTS_ENABLED=true is explicitly set
+  const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";
+  if (paymentsEnabled && order.paymentStatus !== "paid") {
     return NextResponse.json(
       { error: "Zamówienie nie zostało jeszcze opłacone." },
       { status: 402 }
     );
   }
 
-  if (isSandbox && order.paymentStatus === "pending") {
+  if (!paymentsEnabled && order.paymentStatus === "pending") {
     order.paymentStatus = "paid";
   }
 
   const updated = await runOrderFulfillment(order);
+  const orderUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/zamowienie/${token}`;
+  const emailResult = await sendOrderConfirmationEmail({
+    to: updated.email,
+    recipientName: updated.recipientName,
+    orderUrl,
+  });
 
   return NextResponse.json({
     id: updated.id,
@@ -39,5 +47,6 @@ export async function POST(
     lyricsResult: updated.lyricsResult,
     musicJob: updated.musicJob,
     youtubeResult: updated.youtubeResult,
+    emailResult,
   });
 }

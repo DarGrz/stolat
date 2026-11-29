@@ -10,16 +10,17 @@ export interface RenderOrderVideoInput {
   audioPath: string;
   outputDir: string;
   titleText: string;
-  allowShorts: boolean;
-  /** Optional 16:9 celebratory wishes card (cake, balloons, champagne, wishes text) shown at start & end */
+  /** Optional 16:9 celebratory wishes card shown at start & end of the full 16:9 video */
   cardImagePath?: string;
+  /** Optional 9:16 celebratory wishes card used to render a 3-second looped Reels/Shorts video */
+  card9x16Path?: string;
+  allowShorts?: boolean;
 }
 
 export interface RenderOrderVideoResult {
   fullVideoPath: string;
   mp3Path: string;
-  short1Path?: string;
-  short2Path?: string;
+  reels9x16Path?: string;
 }
 
 function getFfmpegBin(): string {
@@ -42,15 +43,15 @@ async function getAudioDurationSeconds(audioPath: string): Promise<number> {
 }
 
 /**
- * Loops a single Omni clip seamlessly to match the audio track duration.
- * When cardImagePath is provided, wraps the video with a 3s intro and 3s outro
- * of the celebratory wishes card (cake, balloons, champagne, wishes text).
+ * Renders the 16:9 Full HD MP4 (1920x1080, 30fps, H.264/AAC, faststart), MP3,
+ * and (when allowShorts + card9x16Path are provided) a 9:16 Reels video built
+ * by looping a gentle 3-second animation of the 9:16 card over a 30s audio highlight.
  */
 export async function renderOrderVideos(
   input: RenderOrderVideoInput
 ): Promise<RenderOrderVideoResult> {
   const ffmpeg = getFfmpegBin();
-  const fullVideoPath = path.join(input.outputDir, `${input.orderId}-full.mp4`);
+  const fullVideoPath = path.join(input.outputDir, `${input.orderId}-16x9.mp4`);
   const mp3Path = path.join(input.outputDir, `${input.orderId}.mp3`);
 
   if (input.cardImagePath) {
@@ -65,7 +66,7 @@ export async function renderOrderVideos(
     const filterComplex = [
       `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=in:st=0:d=0.6[intro]`,
       `[1:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,trim=duration=${midDur.toFixed(2)},setpts=PTS-STARTPTS[mid]`,
-      `[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=out:st=${(outroDur - 0.7).toFixed(2)}:d=0.7[outro]`,
+      `[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=out:st=2.8:d=0.7[outro]`,
       `[intro][mid]xfade=transition=fade:duration=${fadeDur}:offset=${offset1}[v1]`,
       `[v1][outro]xfade=transition=fade:duration=${fadeDur}:offset=${offset2}[vout]`,
     ].join(";");
@@ -112,7 +113,6 @@ export async function renderOrderVideos(
       fullVideoPath,
     ]);
   } else {
-    // 1. Render full 16:9 MP4 by looping the single clip to audio length
     await execFileAsync(ffmpeg, [
       "-y",
       "-stream_loop",
@@ -144,7 +144,6 @@ export async function renderOrderVideos(
     ]);
   }
 
-  // 2. Export MP3 audio
   await execFileAsync(ffmpeg, [
     "-y",
     "-i",
@@ -159,51 +158,58 @@ export async function renderOrderVideos(
 
   const result: RenderOrderVideoResult = { fullVideoPath, mp3Path };
 
-  // 3. Optional 9:16 Shorts (30s and 45s from different offsets)
-  if (input.allowShorts) {
-    const short1Path = path.join(input.outputDir, `${input.orderId}-short-1.mp4`);
-    const short2Path = path.join(input.outputDir, `${input.orderId}-short-2.mp4`);
+  // Reels / Shorts (9:16): 3-second seamless zoom-pulse animation of the 9:16 card looped over 30s of audio
+  if (input.allowShorts && input.card9x16Path) {
+    const reelsLoop3sPath = path.join(input.outputDir, `${input.orderId}-reels-3s.mp4`);
+    const reels9x16Path = path.join(input.outputDir, `${input.orderId}-reels-9x16.mp4`);
 
     await execFileAsync(ffmpeg, [
       "-y",
+      "-loop",
+      "1",
+      "-t",
+      "3",
+      "-i",
+      input.card9x16Path,
+      "-vf",
+      "scale=1200:-1,zoompan=z='1+0.035*sin(PI*on/90)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-crf",
+      "18",
+      reelsLoop3sPath,
+    ]);
+
+    await execFileAsync(ffmpeg, [
+      "-y",
+      "-stream_loop",
+      "-1",
+      "-i",
+      reelsLoop3sPath,
       "-ss",
       "00:00:15",
       "-t",
       "30",
       "-i",
-      fullVideoPath,
-      "-vf",
-      "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+      input.audioPath,
+      "-map",
+      "0:v:0",
+      "-map",
+      "1:a:0",
       "-c:v",
-      "libx264",
+      "copy",
       "-c:a",
       "aac",
+      "-b:a",
+      "192k",
       "-movflags",
       "+faststart",
-      short1Path,
+      "-shortest",
+      reels9x16Path,
     ]);
 
-    await execFileAsync(ffmpeg, [
-      "-y",
-      "-ss",
-      "00:00:50",
-      "-t",
-      "45",
-      "-i",
-      fullVideoPath,
-      "-vf",
-      "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-      "-c:v",
-      "libx264",
-      "-c:a",
-      "aac",
-      "-movflags",
-      "+faststart",
-      short2Path,
-    ]);
-
-    result.short1Path = short1Path;
-    result.short2Path = short2Path;
+    result.reels9x16Path = reels9x16Path;
   }
 
   return result;

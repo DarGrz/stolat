@@ -5,6 +5,7 @@ export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
 export const musicStyleSchema = z.enum([
   "auto",
   "pop",
+  "biesiadna",
   "disco_polo",
   "rock",
   "rap",
@@ -27,8 +28,9 @@ export const createOrderSchema = z
     recipientName: z
       .string()
       .trim()
-      .min(2, "Podaj imię lub pseudonim solenizanta (min. 2 znaki).")
-      .max(60, "Imię lub pseudonim może mieć maksymalnie 60 znaków."),
+      .min(2, "Podaj imię solenizanta (min. 2 znaki).")
+      .max(60, "Imię solenizanta może mieć maksymalnie 60 znaków."),
+    senderName: z.string().trim().max(80).optional(),
     age: z
       .union([z.number().int().min(1).max(120), z.null(), z.undefined()])
       .optional(),

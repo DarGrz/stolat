@@ -13,6 +13,7 @@ export async function runOrderFulfillment(order: OrderRecord): Promise<OrderReco
     occasionType: order.occasionType,
     customOccasion: order.customOccasion,
     recipientName: order.recipientName,
+    senderName: order.senderName,
     age: order.age,
     hobbies: order.hobbies,
     musicStyle: order.musicStyle,
