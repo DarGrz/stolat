@@ -4,6 +4,73 @@ import { promisify } from "util";
 import { mkdtemp, writeFile, rm, readFile } from "fs/promises";
 import os from "os";
 import path from "path";
+import sharp from "sharp";
+
+function escapeXml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function buildOverlayPng({
+  width,
+  height,
+  recipientName,
+  occasionLabel,
+  ageLabel,
+  senderLabel,
+  outPath,
+}) {
+  const topLabel = escapeXml(
+    [ageLabel, occasionLabel || "URODZINY"].filter(Boolean).join(" · ").toUpperCase()
+  );
+  const mainTitle = escapeXml(`Sto lat, ${recipientName}!`);
+  const bottomLabel = senderLabel ? escapeXml(`Życzenia od: ${senderLabel}`) : "";
+
+  const boxW = Math.round(width * 0.72);
+  const boxH = Math.round(height * (height > width ? 0.22 : bottomLabel ? 0.34 : 0.27));
+  const boxX = Math.round((width - boxW) / 2);
+  const boxY = Math.round(height * (height > width ? 0.36 : 0.22));
+  const cx = Math.round(width / 2);
+
+  const topFont = Math.round(Math.min(width, height) * 0.03);
+  const titleFont = Math.round(Math.min(width, height) * (mainTitle.length > 20 ? 0.068 : 0.082));
+  const bottomFont = Math.round(Math.min(width, height) * 0.032);
+
+  const topY = boxY + Math.round(boxH * 0.26);
+  const titleY = boxY + Math.round(boxH * (bottomLabel ? 0.57 : 0.68));
+  const lineY = boxY + Math.round(boxH * 0.68);
+  const bottomY = boxY + Math.round(boxH * 0.85);
+
+  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#091829" stop-opacity="0.78"/>
+        <stop offset="100%" stop-color="#122a45" stop-opacity="0.78"/>
+      </linearGradient>
+      <linearGradient id="goldText" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fff2c8"/>
+        <stop offset="55%" stop-color="#ffe0a2"/>
+        <stop offset="100%" stop-color="#d8b06a"/>
+      </linearGradient>
+    </defs>
+    <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="28" fill="url(#cardBg)" stroke="#d8b06a" stroke-width="2.5"/>
+    <text x="${cx}" y="${topY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${topFont}" font-weight="700" letter-spacing="3" fill="#d8b06a">${topLabel}</text>
+    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="DejaVu Serif, Georgia, serif" font-size="${titleFont}" font-weight="700" fill="url(#goldText)">${mainTitle}</text>
+    ${
+      bottomLabel
+        ? `<line x1="${cx - Math.round(boxW * 0.22)}" y1="${lineY}" x2="${cx + Math.round(boxW * 0.22)}" y2="${lineY}" stroke="#d8b06a" stroke-opacity="0.55" stroke-width="1.5"/>
+           <text x="${cx}" y="${bottomY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${bottomFont}" font-weight="600" fill="#f8f6f2">${bottomLabel}</text>`
+        : ""
+    }
+  </svg>`;
+
+  await sharp(Buffer.from(svg)).png().toFile(outPath);
+  return outPath;
+}
 
 const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 8080);
@@ -116,7 +183,10 @@ async function handleRender(body) {
     sceneUrls = [],
     audioUrl,
     card16x9Url,
-    card9x16Url,
+    recipientName,
+    occasionLabel,
+    ageLabel,
+    senderLabel,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -135,13 +205,23 @@ async function handleRender(body) {
     const card16x9Path = card16x9Url
       ? await downloadFile(card16x9Url, path.join(workDir, "card-16x9.png"))
       : null;
-    const card9x16Path = card9x16Url
-      ? await downloadFile(card9x16Url, path.join(workDir, "card-9x16.png"))
-      : null;
 
+    // 1. Clean base video loop (NO text baked in yet)
     const loopPath = await chainScenesAndMakeLoop(scenePaths, workDir);
     const full16x9Path = path.join(workDir, `${orderId}-16x9.mp4`);
     const audioDur = await probeDuration(audioPath);
+
+    const overlay16x9 = recipientName
+      ? await buildOverlayPng({
+          width: 1920,
+          height: 1080,
+          recipientName,
+          occasionLabel,
+          ageLabel,
+          senderLabel,
+          outPath: path.join(workDir, "overlay-16x9.png"),
+        })
+      : null;
 
     if (card16x9Path) {
       const introDur = 3.5;
@@ -151,53 +231,110 @@ async function handleRender(body) {
       const off1 = (introDur - fadeDur).toFixed(2);
       const off2 = (introDur - fadeDur + midDur - fadeDur).toFixed(2);
 
-      await execFileAsync("ffmpeg", [
-        "-y", "-v", "error",
+      const inputs = [
         "-loop", "1", "-t", String(introDur), "-i", card16x9Path,
         "-stream_loop", "-1", "-i", loopPath,
         "-loop", "1", "-t", String(outroDur), "-i", card16x9Path,
         "-i", audioPath,
-        "-filter_complex",
-        [
-          `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=in:st=0:d=0.6[intro]`,
-          `[1:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,trim=duration=${midDur.toFixed(2)},setpts=PTS-STARTPTS[mid]`,
-          `[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=out:st=2.8:d=0.7[outro]`,
-          `[intro][mid]xfade=transition=fade:duration=${fadeDur}:offset=${off1}[v1]`,
-          `[v1][outro]xfade=transition=fade:duration=${fadeDur}:offset=${off2}[vout]`,
-        ].join(";"),
+      ];
+      if (overlay16x9) inputs.push("-i", overlay16x9);
+
+      const filterChain = [
+        `[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=in:st=0:d=0.6[intro]`,
+        `[1:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,trim=duration=${midDur.toFixed(2)},setpts=PTS-STARTPTS[mid]`,
+        `[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p,fade=t=out:st=2.8:d=0.7[outro]`,
+        `[intro][mid]xfade=transition=fade:duration=${fadeDur}:offset=${off1}[v1]`,
+        overlay16x9
+          ? `[v1][outro]xfade=transition=fade:duration=${fadeDur}:offset=${off2}[vbase];[vbase][4:v]overlay=0:0[vout]`
+          : `[v1][outro]xfade=transition=fade:duration=${fadeDur}:offset=${off2}[vout]`,
+      ].join(";");
+
+      await execFileAsync("ffmpeg", [
+        "-y", "-v", "error",
+        ...inputs,
+        "-filter_complex", filterChain,
         "-map", "[vout]", "-map", "3:a:0",
         "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
       ]);
     } else {
+      const inputs = ["-stream_loop", "-1", "-i", loopPath, "-i", audioPath];
+      if (overlay16x9) inputs.push("-i", overlay16x9);
+
+      const vf = overlay16x9
+        ? "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p[vbase];[vbase][2:v]overlay=0:0[vout]"
+        : "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p[vout]";
+
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
-        "-stream_loop", "-1", "-i", loopPath,
-        "-i", audioPath,
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-vf", "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30",
+        ...inputs,
+        "-filter_complex", vf,
+        "-map", "[vout]", "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
       ]);
     }
 
+    // 2. Crop 9:16 and 1:1 directly from clean loopPath BEFORE adding aspect-fitted text overlay
     let reelsPath = null;
-    if (allowShorts && card9x16Path) {
-      const reelsLoop3s = path.join(workDir, "reels-3s.mp4");
+    let squarePath = null;
+    if (allowShorts) {
+      const clipDur = Math.min(30, audioDur);
+
       reelsPath = path.join(workDir, `${orderId}-reels-9x16.mp4`);
+      const overlay9x16 = recipientName
+        ? await buildOverlayPng({
+            width: 1080,
+            height: 1920,
+            recipientName,
+            occasionLabel,
+            ageLabel,
+            senderLabel,
+            outPath: path.join(workDir, "overlay-9x16.png"),
+          })
+        : null;
+      const rInputs = ["-stream_loop", "-1", "-i", loopPath, "-t", String(clipDur), "-i", audioPath];
+      if (overlay9x16) rInputs.push("-i", overlay9x16);
+      const rFilter = overlay9x16
+        ? "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vb];[vb][2:v]overlay=0:0[vo]"
+        : "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vo]";
       await execFileAsync("ffmpeg", [
-        "-y", "-v", "error", "-loop", "1", "-t", "3", "-i", card9x16Path,
-        "-vf", "scale=1200:-1,zoompan=z='1+0.035*sin(PI*on/90)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p",
-        "-an", "-c:v", "libx264", "-crf", "18", reelsLoop3s,
-      ]);
-      await execFileAsync("ffmpeg", [
-        "-y", "-v", "error", "-stream_loop", "-1", "-i", reelsLoop3s,
-        "-ss", "00:00:15", "-t", "30", "-i", audioPath,
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        "-y", "-v", "error",
+        ...rInputs,
+        "-filter_complex", rFilter,
+        "-map", "[vo]", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
         reelsPath,
+      ]);
+
+      squarePath = path.join(workDir, `${orderId}-square-1x1.mp4`);
+      const overlay1x1 = recipientName
+        ? await buildOverlayPng({
+            width: 1080,
+            height: 1080,
+            recipientName,
+            occasionLabel,
+            ageLabel,
+            senderLabel,
+            outPath: path.join(workDir, "overlay-1x1.png"),
+          })
+        : null;
+      const sInputs = ["-stream_loop", "-1", "-i", loopPath, "-t", String(clipDur), "-i", audioPath];
+      if (overlay1x1) sInputs.push("-i", overlay1x1);
+      const sFilter = overlay1x1
+        ? "[0:v]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,fps=30,format=yuv420p[vb];[vb][2:v]overlay=0:0[vo]"
+        : "[0:v]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,fps=30,format=yuv420p[vo]";
+      await execFileAsync("ffmpeg", [
+        "-y", "-v", "error",
+        ...sInputs,
+        "-filter_complex", sFilter,
+        "-map", "[vo]", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+        squarePath,
       ]);
     }
 
@@ -244,6 +381,16 @@ async function handleRender(body) {
           bucket: "video",
           objectPath: `${orderId}/reels-9x16.mp4`,
           filePath: reelsPath,
+          contentType: "video/mp4",
+        });
+      }
+      if (squarePath) {
+        uploaded.square1x1StoragePath = await uploadToSupabaseStorage({
+          supabaseUrl,
+          serviceRoleKey: supabaseServiceRoleKey,
+          bucket: "video",
+          objectPath: `${orderId}/square-1x1.mp4`,
+          filePath: squarePath,
           contentType: "video/mp4",
         });
       }

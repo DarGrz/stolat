@@ -264,12 +264,12 @@ export function validateLyricsStructure(params: {
 
 function buildScenePrompts(input: LyricsInput): string[] {
   const brand =
-    "Consistent StoLatCi.pl Pixar 3D animation style, deep navy blue (#0F2238) and warm gold (#D8B06A / #FFE0A2) accents with soft golden bokeh lighting, central composition, stable camera, NO text, NO watermarks, NO children unless specified.";
-  const hobby = input.hobbies ? `, subtle nod to ${input.hobbies}` : "";
+    "Consistent StoLatCi.pl Pixar 3D animation style, deep navy blue (#0F2238) and warm gold (#D8B06A / #FFE0A2) accents with soft golden bokeh lighting, central composition, stable camera, STRICTLY NO people, NO humans, NO faces, NO hands, NO silhouettes, NO text, NO watermarks.";
+  const hobby = input.hobbies ? `, subtle decorative motif inspired by ${input.hobbies}` : "";
   return [
-    `Warm celebratory birthday scene in deep navy and gold interior with glowing golden candles, flowers and elegant balloons${hobby}. ${brand}`,
-    `Festive toast with sparkling golden glasses, joyful warm bokeh lights and celebratory atmosphere${hobby}. ${brand}`,
-    `Grand birthday cake with glowing golden candles and warm festive light, joyful finale atmosphere. ${brand}`,
+    `Close-up of an elegant white and gold birthday cake with glowing lit candles, surrounded by fresh pink and cream roses and navy-gold balloons in warm candlelight${hobby}. ${brand}`,
+    `Two crystal champagne flutes with rising golden bubbles beside a bouquet of flowers, golden confetti and soft warm bokeh lights on a celebratory table${hobby}. ${brand}`,
+    `Luxury celebratory still life with golden and navy balloons, glowing candles, flowers and warm festive golden sparkles floating gently in the air. ${brand}`,
   ];
 }
 

@@ -14,7 +14,7 @@ export async function POST(
     return NextResponse.json({ error: "Nieprawidłowy token." }, { status: 404 });
   }
 
-  const order = orderStore.findByTokenHash(hashToken(token));
+  const order = await orderStore.findByTokenHashAsync(hashToken(token));
   if (!order) {
     return NextResponse.json({ error: "Nie znaleziono zamówienia." }, { status: 404 });
   }

@@ -1,3 +1,4 @@
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
 
 const globalForStore = globalThis as unknown as {
@@ -13,22 +14,251 @@ if (process.env.NODE_ENV !== "production") {
   globalForStore.__stolatciWebhookIds = webhookIds;
 }
 
+type DbOrderRow = {
+  id: string;
+  token_hash: string;
+  occasion_type: OrderRecord["occasionType"];
+  custom_occasion: string | null;
+  recipient_name: string;
+  sender_name?: string | null;
+  age: number | null;
+  hobbies: string | null;
+  music_style: OrderRecord["musicStyle"];
+  mood: OrderRecord["mood"];
+  email: string;
+  amount_grosze: number;
+  currency: "PLN";
+  payment_status: OrderRecord["paymentStatus"];
+  fulfillment_status: OrderRecord["fulfillmentStatus"];
+  invoice_status: OrderRecord["invoiceStatus"];
+  allow_public_distribution: boolean;
+  terms_version: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type DbProductionRow = {
+  order_id: string;
+  state: OrderRecord["productionState"] | null;
+  title: string | null;
+  lyrics: string | null;
+  youtube_video_id: string | null;
+  youtube_url: string | null;
+  last_error: string | null;
+  parameters_json: {
+    lyricsResult?: OrderRecord["lyricsResult"];
+    musicJob?: OrderRecord["musicJob"];
+    youtubeResult?: OrderRecord["youtubeResult"];
+    emailSentAt?: string;
+  } | null;
+};
+
+function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRecord {
+  const extra = prod?.parameters_json || {};
+  return {
+    id: row.id,
+    tokenHash: row.token_hash,
+    occasionType: row.occasion_type,
+    customOccasion: row.custom_occasion ?? undefined,
+    recipientName: row.recipient_name,
+    senderName: row.sender_name ?? undefined,
+    age: row.age,
+    hobbies: row.hobbies ?? undefined,
+    musicStyle: row.music_style,
+    mood: row.mood,
+    email: row.email,
+    wantsInvoice: false,
+    amountGrosze: row.amount_grosze,
+    currency: row.currency,
+    paymentStatus: row.payment_status,
+    fulfillmentStatus: row.fulfillment_status,
+    invoiceStatus: row.invoice_status,
+    allowPublicDistribution: row.allow_public_distribution,
+    termsVersion: row.terms_version,
+    lyricsResult: extra.lyricsResult,
+    musicJob: extra.musicJob,
+    youtubeResult: extra.youtubeResult,
+    productionState: prod?.state ?? undefined,
+    emailSentAt: extra.emailSentAt,
+    lastError: prod?.last_error ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function persistToSupabase(order: OrderRecord): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return;
+
+  try {
+    const orderPayload: Record<string, unknown> = {
+      id: order.id,
+      token_hash: order.tokenHash,
+      occasion_type: order.occasionType,
+      custom_occasion: order.customOccasion ?? null,
+      recipient_name: order.recipientName,
+      sender_name: order.senderName ?? null,
+      age: order.age ?? null,
+      hobbies: order.hobbies ?? null,
+      music_style: order.musicStyle,
+      mood: order.mood,
+      email: order.email,
+      amount_grosze: order.amountGrosze,
+      currency: order.currency,
+      payment_status: order.paymentStatus,
+      fulfillment_status: order.fulfillmentStatus,
+      invoice_status: order.invoiceStatus,
+      allow_public_distribution: order.allowPublicDistribution,
+      terms_version: order.termsVersion,
+      updated_at: order.updatedAt,
+    };
+
+    const { error: orderErr } = await supabase
+      .from("orders")
+      .upsert(orderPayload, { onConflict: "token_hash" });
+
+    if (orderErr) {
+      console.error("[orderStore] Supabase orders upsert error:", orderErr.message);
+      return;
+    }
+
+    if (
+      order.lyricsResult ||
+      order.musicJob ||
+      order.youtubeResult ||
+      order.productionState ||
+      order.emailSentAt ||
+      order.lastError
+    ) {
+      const { error: prodErr } = await supabase.from("productions").upsert(
+        {
+          order_id: order.id,
+          prompt_version: order.lyricsResult?.promptVersion || "v2-folkpop",
+          seed: order.lyricsResult?.seed || order.id.slice(0, 16),
+          title: order.lyricsResult?.title ?? null,
+          lyrics: order.lyricsResult?.lyrics ?? null,
+          theme: null,
+          rhyme_scheme: null,
+          syllables: null,
+          validation_json: order.lyricsResult?.validation ?? null,
+          state: order.productionState || "paid",
+          youtube_video_id: order.youtubeResult?.videoId ?? null,
+          youtube_url: order.youtubeResult?.url ?? null,
+          last_error: order.lastError ?? null,
+          parameters_json: {
+            lyricsResult: order.lyricsResult,
+            musicJob: order.musicJob,
+            youtubeResult: order.youtubeResult,
+            emailSentAt: order.emailSentAt,
+          },
+          updated_at: order.updatedAt,
+        },
+        { onConflict: "order_id" }
+      );
+      if (prodErr) {
+        // Non-fatal if migration 0005 hasn't been applied yet
+        console.warn("[orderStore] Supabase productions upsert skipped:", prodErr.message);
+      }
+    }
+  } catch (err) {
+    console.error("[orderStore] Supabase persist exception:", err);
+  }
+}
+
 export const orderStore = {
   save(order: OrderRecord): OrderRecord {
     ordersMap.set(order.tokenHash, order);
+    void persistToSupabase(order);
     return order;
   },
+
+  async saveAsync(order: OrderRecord): Promise<OrderRecord> {
+    ordersMap.set(order.tokenHash, order);
+    await persistToSupabase(order);
+    return order;
+  },
+
   findByTokenHash(tokenHash: string): OrderRecord | null {
     return ordersMap.get(tokenHash) ?? null;
   },
+
+  async findByTokenHashAsync(tokenHash: string): Promise<OrderRecord | null> {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const { data: row } = await supabase
+          .from("orders")
+          .select("*")
+          .eq("token_hash", tokenHash)
+          .maybeSingle();
+
+        if (row) {
+          const { data: prod } = await supabase
+            .from("productions")
+            .select("order_id, state, title, lyrics, youtube_video_id, youtube_url, last_error, parameters_json")
+            .eq("order_id", (row as DbOrderRow).id)
+            .maybeSingle();
+
+          const mapped = mapRowToOrder(row as DbOrderRow, prod as DbProductionRow | null);
+          ordersMap.set(mapped.tokenHash, mapped);
+          return mapped;
+        }
+      } catch (err) {
+        console.warn("[orderStore] Supabase findByTokenHash fallback:", err);
+      }
+    }
+    return ordersMap.get(tokenHash) ?? null;
+  },
+
   listAll(): OrderRecord[] {
     return Array.from(ordersMap.values()).sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
   },
+
+  async listAllAsync(): Promise<OrderRecord[]> {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        const { data: rows } = await supabase
+          .from("orders")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100);
+
+        if (rows && rows.length > 0) {
+          const ids = (rows as DbOrderRow[]).map((r) => r.id);
+          const { data: prods } = await supabase
+            .from("productions")
+            .select("order_id, state, title, lyrics, youtube_video_id, youtube_url, last_error, parameters_json")
+            .in("order_id", ids);
+
+          const prodMap = new Map<string, DbProductionRow>();
+          for (const p of (prods as DbProductionRow[] | null) || []) {
+            prodMap.set(p.order_id, p);
+          }
+
+          const mapped = (rows as DbOrderRow[]).map((r) =>
+            mapRowToOrder(r, prodMap.get(r.id) ?? null)
+          );
+          for (const o of mapped) {
+            ordersMap.set(o.tokenHash, o);
+          }
+          return mapped;
+        }
+      } catch (err) {
+        console.warn("[orderStore] Supabase listAll fallback:", err);
+      }
+    }
+    return Array.from(ordersMap.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+  },
+
   hasProcessedWebhook(eventId: string): boolean {
     return webhookIds.has(eventId);
   },
+
   markWebhookProcessed(eventId: string): void {
     webhookIds.add(eventId);
   },

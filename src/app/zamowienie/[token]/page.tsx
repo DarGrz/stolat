@@ -18,7 +18,7 @@ export default async function OrderStatusPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const order = orderStore.findByTokenHash(hashToken(token));
+  const order = await orderStore.findByTokenHashAsync(hashToken(token));
 
   const safeOrder = order
     ? {

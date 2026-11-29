@@ -137,6 +137,8 @@ export interface DemoSong {
   occasionLabel: string;
   subtitle: string;
   image: string;
+  audioUrl?: string;
+  videoUrl?: string;
   durationLabel: string;
   recipientName: string;
   lyricsPreview: string[];

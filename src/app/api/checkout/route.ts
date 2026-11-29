@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const tokenHash = hashToken(rawToken);
     const now = new Date().toISOString();
 
-    const order = orderStore.save({
+    const order = await orderStore.saveAsync({
       id: randomUUID(),
       tokenHash,
       occasionType: input.occasionType,

@@ -1,16 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG, formatPricePln } from "@/lib/config";
+import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
+import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Panel administracyjny",
   robots: { index: false, follow: false },
 };
 
-export default function AdminDashboardPage() {
-  const orders = orderStore.listAll();
+export default async function AdminDashboardPage() {
+  const adminUser = await getAuthenticatedAdminUser();
+  if (!adminUser) {
+    redirect("/admin/login");
+  }
+
+  const orders = await orderStore.listAllAsync();
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
 
   return (
@@ -19,18 +29,21 @@ export default function AdminDashboardPage() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-[#d8b06a]">
-              StoLatCi.pl Admin
+              StoLatCi.pl Admin · {adminUser.email}
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">
               Panel zarządzania
             </h1>
           </div>
-          <Link
-            href="/"
-            className="rounded-lg border border-[#d8b06a]/50 px-4 py-2 text-sm font-semibold text-[#ffe0a2] hover:bg-white/5"
-          >
-            ← Podgląd strony głównej
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-lg border border-[#d8b06a]/50 px-4 py-2 text-sm font-semibold text-[#ffe0a2] hover:bg-white/5"
+            >
+              ← Podgląd strony głównej
+            </Link>
+            <AdminLogoutButton />
+          </div>
         </header>
 
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

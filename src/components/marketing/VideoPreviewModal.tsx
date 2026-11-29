@@ -43,26 +43,54 @@ export function VideoPreviewModal({ song, onClose }: VideoPreviewModalProps) {
         </div>
 
         <div className="relative aspect-video w-full bg-black">
-          <Image
-            src={song.image}
-            alt={song.title}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, 672px"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-5">
-            <div className="inline-flex items-center gap-2 self-start rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-[#ffe0a2] border border-[#d8b06a]/40">
-              <MusicalNoteIcon className="h-3.5 w-3.5" />
-              <span>Podgląd demonstracyjny · {song.durationLabel}</span>
-            </div>
-            <div>
-              <p className="text-2xl font-extrabold italic text-[#ffe0a2] drop-shadow">
-                {song.title}
-              </p>
-              <p className="text-sm text-white/85 mt-1">{song.subtitle}</p>
-            </div>
-          </div>
+          {song.videoUrl ? (
+            <video
+              key={song.id}
+              src={song.videoUrl}
+              poster={song.image}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <>
+              <Image
+                src={song.image}
+                alt={song.title}
+                fill
+                className="object-cover"
+                sizes="(max-width: 768px) 100vw, 672px"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-5">
+                <div className="inline-flex items-center gap-2 self-start rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-[#ffe0a2] border border-[#d8b06a]/40">
+                  <MusicalNoteIcon className="h-3.5 w-3.5" />
+                  <span>Podgląd demonstracyjny · {song.durationLabel}</span>
+                </div>
+                <div>
+                  <p className="text-2xl font-extrabold italic text-[#ffe0a2] drop-shadow">
+                    {song.title}
+                  </p>
+                  <p className="text-sm text-white/85 mt-1">{song.subtitle}</p>
+                </div>
+              </div>
+            </>
+          )}
         </div>
+
+        {!song.videoUrl && song.audioUrl && (
+          <div className="px-5 py-3 bg-[#0f2238] border-t border-white/10">
+            <audio
+              key={song.id}
+              src={song.audioUrl}
+              controls
+              autoPlay
+              preload="metadata"
+              className="w-full h-10"
+            />
+          </div>
+        )}
 
         <div className="p-5 max-h-60 overflow-y-auto bg-[#081725] border-t border-white/10">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#d8b06a] mb-2">

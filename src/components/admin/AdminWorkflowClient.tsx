@@ -11,7 +11,11 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
 
   async function runAction(
     token: string,
-    action: "start_production" | "approve_audio_and_render" | "publish_and_send_email",
+    action:
+      | "start_production"
+      | "approve_audio_and_render"
+      | "publish_and_send_email"
+      | "retry_video_and_send_email",
     selectedTrackIndex?: number
   ) {
     setBusyToken(token);
@@ -130,6 +134,16 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
                       >
                         {order.emailSentAt ? "3. Wysłano ✓" : "3. Opublikuj i wyślij"}
                       </button>
+                      {(state === "failed" || state === "email_failed" || !order.emailSentAt) && (
+                        <button
+                          type="button"
+                          disabled={isBusy || order.paymentStatus !== "paid" || !order.allowPublicDistribution}
+                          onClick={() => runAction(order.tokenHash, "retry_video_and_send_email")}
+                          className="rounded-lg bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40"
+                        >
+                          Ponów film + wyślij maila
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
