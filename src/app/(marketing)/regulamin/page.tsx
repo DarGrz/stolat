@@ -81,7 +81,7 @@ export default function TermsPage() {
 
         <LegalSection title="§6. Dostarczenie Utworu i publikacja">
           <LegalList>
-            <li>Utwór dostarczany jest niezwłocznie, zazwyczaj w ciągu 48 godzin, nie później niż w terminie 7 dni od zawarcia umowy. Klient otrzymuje e-mail z linkiem do strony Zamówienia, na której znajdują się pliki MP3 i MP4 oraz link do teledysku w serwisie YouTube.</li>
+            <li>Utwór jest generowany automatycznie, a jego realizacja rozpoczyna się natychmiast po zaksięgowaniu płatności. Utwór dostarczany jest zazwyczaj w ciągu kilku minut, a w przypadku problemów technicznych nie później niż w ciągu 48 godzin od zawarcia umowy. Klient otrzymuje e-mail z linkiem do strony Zamówienia, na której znajdują się pliki MP3 i MP4 oraz link do teledysku w serwisie YouTube.</li>
             <li>
               Integralną częścią usługi jest publiczna publikacja teledysku na kanale YouTube StoLatCi.pl. Akceptując Regulamin, Klient wyraża zgodę na publikację Utworu na tym kanale oraz jego krótkich fragmentów w mediach społecznościowych StoLatCi.pl (YouTube Shorts, Instagram Reels, Facebook Reels). Publikowane jest wyłącznie imię Solenizanta, okazja i ogólne życzenia — bez nazwisk, danych kontaktowych ani innych danych prywatnych.
             </li>
@@ -105,7 +105,9 @@ export default function TermsPage() {
             <li>
               Zgodnie z art. 38 ust. 1 pkt 13 ustawy z dnia 30 maja 2014 r. o prawach konsumenta prawo odstąpienia <strong>nie przysługuje</strong> w odniesieniu do umowy o dostarczanie treści cyfrowych niedostarczanych na nośniku materialnym, jeżeli Usługodawca rozpoczął świadczenie za wyraźną i uprzednią zgodą Klienta, który został poinformowany przed rozpoczęciem świadczenia, że po jego spełnieniu utraci prawo odstąpienia od umowy, i przyjął to do wiadomości, a Usługodawca przekazał Klientowi potwierdzenie zawarcia umowy.
             </li>
-            <li>Zgodę, o której mowa w ust. 2, Klient wyraża w formularzu Zamówienia. Realizacja rozpoczyna się po zaksięgowaniu płatności. Potwierdzenie zgody Usługodawca przesyła w wiadomości e-mail potwierdzającej Zamówienie.</li>
+            <li>Składając Zamówienie, Klient w formularzu wyraża zgodę na natychmiastowe rozpoczęcie realizacji (przed upływem terminu do odstąpienia od umowy) i przyjmuje do wiadomości, że wraz z rozpoczęciem realizacji traci prawo odstąpienia od umowy. Ponieważ Utwór jest generowany automatycznie zaraz po zaksięgowaniu płatności, w praktyce prawo odstąpienia wygasa w chwili opłacenia Zamówienia.</li>
+            <li>Potwierdzenie zawarcia umowy, obejmujące potwierdzenie udzielonej zgody i przyjęcia do wiadomości utraty prawa odstąpienia, Usługodawca przesyła na adres e-mail Klienta (trwały nośnik) niezwłocznie po zaksięgowaniu płatności.</li>
+            <li>Prawo odstąpienia przysługuje w pełni, jeżeli realizacja z jakiegokolwiek powodu nie została rozpoczęta.</li>
             <li>W przypadku skutecznego odstąpienia Usługodawca zwraca płatność niezwłocznie, nie później niż w terminie 14 dni, przy użyciu takiej samej metody płatności, jakiej użył Klient.</li>
           </LegalList>
         </LegalSection>

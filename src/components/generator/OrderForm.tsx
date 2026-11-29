@@ -281,7 +281,7 @@ export function OrderForm() {
             >
               politykę prywatności
             </Link>{" "}
-            oraz wyrażam zgodę na rozpoczęcie dostarczania treści cyfrowych przed upływem terminu odstąpienia od umowy. *
+            oraz żądam natychmiastowej realizacji zamówienia przed upływem terminu odstąpienia od umowy i przyjmuję do wiadomości, że po jej rozpoczęciu (zaraz po opłaceniu) tracę prawo odstąpienia od umowy. *
           </span>
         </label>
       </div>
