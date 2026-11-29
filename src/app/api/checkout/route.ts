@@ -102,7 +102,8 @@ export async function POST(request: Request) {
       checkoutUrl: `/zamowienie/${rawToken}`,
       mode: stripeSecret ? "stripe_configured_awaiting_enable" : "sandbox_preview",
     });
-  } catch {
+  } catch (err) {
+    console.error("[checkout] POST error:", err);
     return NextResponse.json(
       { error: "Nie udało się utworzyć zamówienia." },
       { status: 500 }

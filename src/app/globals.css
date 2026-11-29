@@ -15,6 +15,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -23,6 +24,7 @@ body {
   background-color: var(--navy);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
   line-height: 1.45;
+  overflow-x: clip;
 }
 
 .bg-navy-bokeh {

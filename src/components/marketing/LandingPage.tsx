@@ -50,21 +50,26 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-clip">
       <Header />
 
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative bg-[#081725] overflow-hidden pt-5 sm:pt-8">
-          <Image
-            src="/images/hero-bg.jpg"
-            alt=""
-            fill
-            priority
-            aria-hidden="true"
-            className="hidden lg:block pointer-events-none select-none object-cover object-bottom z-0"
-            sizes="100vw"
-          />
+        <section className="relative w-full bg-[#081725] overflow-hidden pt-5 sm:pt-8">
+          <div className="hidden lg:block pointer-events-none select-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[1280px] z-0">
+            <Image
+              src="/images/hero-bg.webp"
+              alt=""
+              fill
+              priority
+              aria-hidden="true"
+              className="object-contain object-bottom"
+              sizes="1280px"
+            />
+            <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#081725] to-transparent" />
+            <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#081725] to-transparent" />
+            <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#081725] to-transparent" />
+          </div>
           <HeroBalloons />
 
           <div className="relative z-10 max-w-7xl w-[92%] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10 items-start">
@@ -119,7 +124,7 @@ export function LandingPage() {
               </div>
 
               {/* Full-width mobile celebration graphic tucked behind CTA */}
-              <div className="lg:hidden relative z-0 -mt-36 sm:-mt-44 w-screen ml-[calc(50%-50vw)] aspect-[16/9] overflow-hidden">
+              <div className="lg:hidden relative z-0 -mt-36 sm:-mt-44 w-full aspect-[16/9] overflow-hidden">
                 <Image
                   src="/images/hero-celebration.jpg"
                   alt="Tort urodzinowy ze świeczkami, prezent i kieliszki szampana"
