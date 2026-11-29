@@ -442,7 +442,12 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   }
 
   const step = STEPS.find((s) => s.from === state);
-  if (!step) return false;
+  if (!step) {
+    // Right after an order is delivered: catch up on other orders whose YouTube upload
+    // failed earlier (daily limit). Replaces a cron — new orders drive the retries.
+    if (state === "completed") await retryYouTubeUploads(2);
+    return false;
+  }
 
   if (!order.allowPublicDistribution && step.run === stepYouTube) {
     // Every order accepts publication in the form; keep the guard anyway.
