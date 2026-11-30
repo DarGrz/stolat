@@ -420,7 +420,7 @@ async function stepRender(order: OrderRecord) {
   const text = await res.text();
   if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
   const data = JSON.parse(text) as {
-    uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string; reels9x16StoragePath?: string };
+    uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string; reels9x16StoragePath?: string; previewStoragePath?: string };
   };
   if (!data.uploaded?.full16x9StoragePath) throw new Error("Worker nie zwrócił ścieżki do filmu.");
 
@@ -430,6 +430,7 @@ async function stepRender(order: OrderRecord) {
       sourceAudio,
       video16x9: data.uploaded.full16x9StoragePath,
       short9x16: data.uploaded.reels9x16StoragePath ?? order.assets?.short9x16,
+      audioPreview: data.uploaded.previewStoragePath ?? order.assets?.audioPreview,
       mp3: data.uploaded.mp3StoragePath ?? sourceAudio,
     },
     lastError: undefined,
@@ -611,6 +612,7 @@ async function stepEmail(order: OrderRecord) {
     recipientName: order.recipientName,
     songTitle: order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`,
     orderUrl,
+    hasAudioPreview: Boolean(order.assets?.audioPreview),
     youtubeUrl: order.youtubeResult?.url,
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),

@@ -7,7 +7,7 @@ import {
   inspectGraphicWithOpenAI,
   type Usage,
 } from "@/services/openai/openai-service";
-import { dedicationInstructions, type CardDedication } from "@/workflows/production/profiles";
+import { dedicationInstructions, shortCardWish, type CardDedication } from "@/workflows/production/profiles";
 
 /**
  * One graphic per order (GPT Image, typography included) → used as the YouTube thumbnail
@@ -109,6 +109,7 @@ export async function letterFallbackCard(image: Buffer, data: CardDedication): P
     { text: data.recipient, y: 0.21, size: 0.15 },
     { text: data.birthdayAge ? `${data.birthdayAge}. urodziny` : data.occasion, y: 0.42, size: 0.07 },
     ...(data.sender ? [{ text: /^od\s/i.test(data.sender) ? data.sender : `Od kogo? ${data.sender}`, y: 0.54, size: 0.055 }] : []),
+    { text: shortCardWish(data.occasion), y: data.sender ? 0.65 : 0.55, size: 0.05 },
   ];
   const overlays = await Promise.all(rows.map(async ({ text, y, size }) => {
     const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

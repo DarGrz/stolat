@@ -493,6 +493,16 @@ async function handleRender(body) {
         filePath: audioPath,
         contentType: "audio/mpeg",
       });
+      const previewPath = path.join(workDir, "preview.mp3");
+      await execFileAsync("ffmpeg", ["-y", "-i", audioPath, "-t", "30", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "128k", previewPath]);
+      uploaded.previewStoragePath = await uploadToSupabaseStorage({
+        supabaseUrl,
+        serviceRoleKey: supabaseServiceRoleKey,
+        bucket: "audio",
+        objectPath: `${orderId}/preview.mp3`,
+        filePath: previewPath,
+        contentType: "audio/mpeg",
+      });
       if (reelsPath) {
         uploaded.reels9x16StoragePath = await uploadToSupabaseStorage({
           supabaseUrl,

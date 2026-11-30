@@ -21,6 +21,7 @@ const PAYMENT_LABELS: Record<OrderRecord["paymentStatus"], string> = {
 };
 
 export interface OrderMedia {
+  previewUrl: string | null;
   videoUrl: string | null;
   mp3Url: string | null;
   thumbnailUrl: string | null;
@@ -135,6 +136,13 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
               </h2>
             )}
           </div>
+
+          {media.previewUrl && (
+            <section id="odsluch" aria-labelledby="odsluch-title" className="space-y-2 scroll-mt-4">
+              <h3 id="odsluch-title" className="font-bold">Posłuchaj fragmentu piosenki (30 sekund)</h3>
+              <audio controls preload="none" aria-labelledby="odsluch-title" className="w-full" src={media.previewUrl} />
+            </section>
+          )}
 
           {media.thumbnailUrl && (
             <a

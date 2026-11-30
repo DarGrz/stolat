@@ -33,15 +33,17 @@ export default async function OrderStatusPage({
   if (order?.productionState === "completed" || order?.assets?.video16x9) {
     const day = 60 * 60 * 24;
     const fileBase = `Sto-lat-${order.recipientName}`.replace(/[^\p{L}\p{N}-]+/gu, "-");
-    const [videoUrl, mp3Url, thumbnailUrl] = await Promise.all([
+    const [videoUrl, mp3Url, thumbnailUrl, previewUrl] = await Promise.all([
       order.assets?.video16x9 ? signedStorageUrl(order.assets.video16x9, day, `${fileBase}.mp4`) : null,
       order.assets?.mp3 ? signedStorageUrl(order.assets.mp3, day, `${fileBase}.mp3`) : null,
       order.assets?.card16x9 ? signedStorageUrl(order.assets.card16x9, day) : null,
+      order.assets?.audioPreview ? signedStorageUrl(order.assets.audioPreview, day) : null,
     ]);
     const ytId = order.youtubeResult?.videoId;
     media = {
       videoUrl,
       mp3Url,
+      previewUrl,
       thumbnailUrl: thumbnailUrl ?? (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : null),
       youtubeUrl: order.youtubeResult?.url ?? null,
     };

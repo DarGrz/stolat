@@ -148,6 +148,7 @@ export interface OrderRecord {
     verticalImage?: string;
     verticalClip?: string;
     short9x16?: string;
+    audioPreview?: string;
     /** false when the graphic is text-free and the worker must draw the name. */
     textInGraphic?: boolean;
     video16x9?: string;
