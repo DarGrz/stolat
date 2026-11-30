@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGraphicPrompt } from "@/workflows/production/profiles";
+import { buildAnimationPrompt, buildGraphicPrompt, buildMusicStyle, RECIPIENT_PROFILES, selectPerformance } from "@/workflows/production/profiles";
 
 describe("dedication card prompts", () => {
   const dedication = { recipient: "Kasia", occasion: "Urodziny", sender: "Od mamy" };
@@ -36,6 +36,44 @@ describe("dedication card prompts", () => {
       expect(prompt).toContain("No people");
       expect(prompt).toContain("Keep the bottom quarter quiet");
     }
+  });
+
+  it("chooses a reproducible lineup for the order", () => {
+    const performance = selectPerformance("order-1", "male");
+    expect(selectPerformance("order-1", "male")).toEqual(performance);
+    const kinds = new Set(Array.from({ length: 100 }, (_, i) => selectPerformance(`order-${i}`, "male").kind));
+    expect(kinds).toEqual(new Set(["solo", "duet", "orchestra"]));
+  });
+
+  it("requests an empty stage only for the new performer animation", () => {
+    const stage = buildGraphicPrompt({ dedication, seed: "order-1", performerStage: true });
+    const legacy = buildGraphicPrompt({ dedication, seed: "order-1" });
+    expect(stage).toContain("empty small stage");
+    expect(stage).toContain("No people");
+    expect(legacy).toContain("Still life and scenery only");
+  });
+
+  it.each([
+    [{ kind: "solo", lead: "male" }, "male singer", "male lead vocal only", "female vocals"],
+    [{ kind: "solo", lead: "female" }, "female singer", "female lead vocal only", "male vocals"],
+    [{ kind: "orchestra", lead: "male" }, "male singer performing with an orchestra", "orchestral accompaniment", "female vocals"],
+    [{ kind: "orchestra", lead: "female" }, "female singer performing with an orchestra", "orchestral accompaniment", "male vocals"],
+    [{ kind: "duet", lead: "male" }, "one man and one woman", "one male and one female singer", null],
+  ] as const)("matches animation performers and music for %o", (performance, visual, vocal, excluded) => {
+    const animation = buildAnimationPrompt("Urodziny", 8, performance);
+    const music = buildMusicStyle(RECIPIENT_PROFILES.przyjaciolka, false, performance);
+    expect(animation).toContain("Begin with the empty stage");
+    expect(animation).toContain(visual);
+    expect(animation).toContain("elegant formal attire");
+    expect(music.style).toContain(vocal);
+    if (excluded) expect(music.exclude).toContain(excluded);
+    else expect(music.exclude).not.toMatch(/female vocals|male vocals/);
+  });
+
+  it("keeps the previous animation for orders without a saved lineup", () => {
+    const prompt = buildAnimationPrompt("Urodziny", 8);
+    expect(prompt).toContain("No people");
+    expect(prompt).toContain("the last frame should match the first frame");
   });
 
   it("retains portrait composition and does not invent an occasion", () => {

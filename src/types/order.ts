@@ -12,6 +12,11 @@ export const RECIPIENT_TYPES = [
 ] as const;
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
+export interface Performance {
+  kind: "solo" | "duet" | "orchestra";
+  lead: "male" | "female";
+}
+
 export type MusicStyle =
   | "auto"
   | "pop"
@@ -78,6 +83,7 @@ export interface OrderRecord {
   allowPublicDistribution: boolean;
   termsVersion: string;
   facebookConsentVersion?: string;
+  performance?: Performance;
   lyricsResult?: {
     provider: "openai" | "gemini" | "mock";
     title: string;

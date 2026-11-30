@@ -6,6 +6,7 @@ import os from "os";
 import path from "path";
 import sharp from "sharp";
 import { buildKaraokeAss } from "./karaoke.mjs";
+import { makeEntranceSequence } from "./entrance.mjs";
 
 function escapeXml(str) {
   return String(str || "")
@@ -228,6 +229,8 @@ async function handleRender(body) {
     senderLabel,
     brandLabel,
     verticalSceneUrl,
+    entranceImageUrl,
+    verticalEntranceImageUrl,
     alignedWords,
     shortSeconds = 30,
     allowShorts = false,
@@ -253,10 +256,16 @@ async function handleRender(body) {
       ? await downloadFile(titleOverlayUrl, path.join(workDir, "title.png"))
       : null;
 
-    // 1. Clean base video loop (NO text baked in yet)
-    const loopPath = await chainScenesAndMakeLoop(scenePaths, workDir);
     const full16x9Path = path.join(workDir, `${orderId}-16x9.mp4`);
     const audioDur = await probeDuration(audioPath);
+    // 1. Clean base video (NO text baked in yet)
+    const loopPath = entranceImageUrl
+      ? await makeEntranceSequence({
+          scenePath: scenePaths[0],
+          imagePath: await downloadFile(entranceImageUrl, path.join(workDir, "entrance.png")),
+          duration: audioDur, width: 1920, height: 1080, workDir,
+        })
+      : await chainScenesAndMakeLoop(scenePaths, workDir);
     const karaoke = Array.isArray(alignedWords) && alignedWords.length > 0;
     if (karaoke) {
       await writeFile(path.join(workDir, "song.ass"), buildKaraokeAss(alignedWords));
@@ -371,8 +380,14 @@ async function handleRender(body) {
       const vScene = await downloadFile(verticalSceneUrl, path.join(workDir, "vertical.mp4"));
       const vDir = path.join(workDir, "v");
       await mkdir(vDir, { recursive: true });
-      const vLoop = await chainScenesAndMakeLoop([vScene], vDir);
       const dur = Math.max(5, Math.min(Number(shortSeconds) || 30, 59, audioDur));
+      const vLoop = verticalEntranceImageUrl
+        ? await makeEntranceSequence({
+            scenePath: vScene,
+            imagePath: await downloadFile(verticalEntranceImageUrl, path.join(vDir, "entrance.png")),
+            duration: dur, width: 1080, height: 1920, workDir: vDir,
+          })
+        : await chainScenesAndMakeLoop([vScene], vDir);
       reelsPath = path.join(workDir, `${orderId}-short-9x16.mp4`);
       const vInputs = ["-stream_loop", "-1", "-i", vLoop, "-t", String(dur), "-i", audioPath];
       let vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vo]";
@@ -534,7 +549,7 @@ async function handleRender(body) {
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer" }));
+    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true } }));
     return;
   }
 

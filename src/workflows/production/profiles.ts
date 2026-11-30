@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import type { RecipientType } from "@/types/order";
+import type { Performance, RecipientType } from "@/types/order";
 import { GIFT_VISUAL_STYLE } from "@/services/visuals/brand-style";
 
 /**
@@ -65,15 +65,24 @@ export function resolveRecipientType(type: RecipientType | undefined, name: stri
 const BASE_MUSIC_PROMPT =
   "Polish romantic birthday folk-pop, melodic acoustic guitar, expressive violin, subtle accordion, warm emotional vocals, uplifting catchy chorus, elegant modern production, joyful and heartfelt celebration, memorable melody, natural Polish pronunciation, immediate vocal chorus opening, no long instrumental introduction, no spoken introduction.";
 
-export function buildMusicStyle(profile: RecipientProfile, general = false): { style: string; exclude: string } {
+export function buildMusicStyle(
+  profile: RecipientProfile,
+  general = false,
+  performance: Performance = { kind: "solo", lead: profile.vocal },
+): { style: string; exclude: string } {
   const voice =
-    profile.vocal === "male"
-      ? "Warm, mature male lead vocal only."
-      : "Melodic, warm female lead vocal only.";
+    performance.kind === "duet"
+      ? "A duet with one male and one female singer; both voices are clearly heard."
+      : performance.lead === "male"
+        ? "Warm, mature male lead vocal only."
+        : "Melodic, warm female lead vocal only.";
+  const accompaniment = performance.kind === "orchestra"
+    ? "Elegant orchestral accompaniment with one lead singer; the orchestra plays instruments and does not sing."
+    : "";
   return {
-    style: `Vocals start at 0:00 with the chorus — no instrumental intro. ${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, melodic bass, light drums. ${voice}`,
+    style: `Vocals start at 0:00 with the chorus — no instrumental intro. ${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, melodic bass, light drums. ${voice} ${accompaniment}`.trim(),
     exclude: [
-      profile.vocal === "male" ? "female vocals" : "male vocals",
+      ...(performance.kind === "duet" ? [] : [performance.lead === "male" ? "female vocals" : "male vocals"]),
       "instrumental intro, intro, long intro, instrumental opening, build-up, spoken introduction, rap, heavy metal, EDM, sad ballad, excessive autotune, robotic vocals",
     ].join(", "),
   };
@@ -115,7 +124,19 @@ const FINISHES = [
   "Ivory and blush ranunculus, wine satin and brushed gold accents.",
   "Burgundy dahlias, ivory roses and flowing champagne-coloured silk.",
 ];
-const STILL_LIFE = "Objects only. No people, performers, portraits, faces, hands, silhouettes or human reflections.";
+export function selectPerformance(seed: string, lead: Performance["lead"]): Performance {
+  return { kind: pick(["solo", "duet", "orchestra"] as const, seed, "performers"), lead };
+}
+
+function performerDescription(performance: Performance): string {
+  if (performance.kind === "duet") {
+    return "Exactly two adult singers, one man and one woman, performing as a duet; no other performers.";
+  }
+  const singer = performance.lead === "male" ? "male singer" : "female singer";
+  return performance.kind === "orchestra"
+    ? `One adult ${singer} performing with an orchestra of adult instrumental musicians; no other singers.`
+    : `One adult ${singer} performing alone; no other performers.`;
+}
 const CAPTION_AREA = "Keep the bottom quarter quiet and free of lettering and focal details for karaoke added later.";
 
 export interface CardDedication {
@@ -146,6 +167,7 @@ export function buildGraphicPrompt(params: {
   seed: string;
   hobbies?: string;
   withText?: boolean;
+  performerStage?: boolean;
   /** "vertical" = 9:16 graphic for YouTube Shorts. */
   orientation?: "horizontal" | "vertical";
 }): string {
@@ -157,7 +179,10 @@ export function buildGraphicPrompt(params: {
       .replace("as the dominant background", "for the dedication panel and decorative details")
       .replace("Soft window light", "Soft natural light suited to the scene"),
     "Keep the palette burgundy, gold and cream with deep navy accents. Use a calm scenic background behind the decorations; keep a clear, light cream area behind the large dedication for strong contrast and readability.",
-    STILL_LIFE.replace("Objects only.", "Still life and scenery only."), pick(BACKGROUNDS, seed, "background"), pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
+    params.performerStage
+      ? "Show an empty small stage beside the dedication, without covering its text or the karaoke area. No people, performers, portraits, faces, hands, silhouettes or human reflections."
+      : "Still life and scenery only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
+    pick(BACKGROUNDS, seed, "background"), pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
     "Always include clearly visible wrapped presents and champagne as decorative still-life objects, arranged around the dedication without obscuring it or the karaoke area.",
     dedication.occasion === "Urodziny"
       ? "Style a spectacular ivory celebration cake with glowing slender candles, fresh roses and pearl or garnet balloons. No numbers on the cake."
@@ -175,15 +200,30 @@ export function buildGraphicPrompt(params: {
   ].join(" ");
 }
 
-export function buildAnimationPrompt(occasion: string, seconds: number) {
+export function buildAnimationPrompt(occasion: string, seconds: number, performance?: Performance) {
+  if (!performance) {
+    return [
+      `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
+      "Objects only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
+      CAPTION_AREA,
+      "Preserve the original composition, colors and typography. Only animate objects already present: gently flickering candles, softly bobbing balloons, a rose petal or satin ribbon moving in the air.",
+      "Keep all existing text perfectly static, sharp, readable and unchanged throughout the entire video.",
+      "Lock the camera. No scene transitions, cuts, sudden movements or camera shake.",
+      "Create a seamless loop: the last frame should match the first frame.",
+      "Do not add new objects or text.",
+    ].join(" ");
+  }
   return [
   `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
-  STILL_LIFE,
   CAPTION_AREA,
-  "Preserve the original composition, colors and typography. Only animate objects already present: gently flickering candles, softly bobbing balloons, a rose petal or satin ribbon moving in the air.",
+  "Begin with the empty stage in the supplied image. Immediately after the opening frame, the following performers enter the stage and start their performance:",
+  performerDescription(performance),
+  "Performers are attractive adults, tastefully styled and dressed in elegant formal attire. Keep them beside the dedication, without covering its text or the karaoke area. Preserve their identity and number once they appear.",
+  "Preserve the original composition, colors and typography.",
+  "Gently animate objects already present: flickering candles, softly bobbing balloons, a rose petal or satin ribbon moving in the air.",
   "Keep all existing text perfectly static, sharp, readable and unchanged throughout the entire video.",
   "Lock the camera. No scene transitions, cuts, sudden movements or camera shake.",
-  "Create a seamless loop: the last frame should match the first frame.",
-  "Do not add new objects or text.",
+  "By the final seconds, the performers have settled into a gentle, continuous performance suitable for looping.",
+  "Do not add new text.",
 ].join(" ");
 }

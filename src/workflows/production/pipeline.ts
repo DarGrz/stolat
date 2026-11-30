@@ -25,6 +25,7 @@ import {
   buildGraphicPrompt,
   buildMusicStyle,
   resolveRecipientType,
+  selectPerformance,
   type CardDedication,
 } from "@/workflows/production/profiles";
 import { PRICES, addCost } from "@/lib/costs";
@@ -175,6 +176,19 @@ async function stepLyricsAndMusic(order: OrderRecord) {
   if (provider.name === "mock" && process.env.NODE_ENV === "production") {
     throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
   }
+  if (!order.performance && process.env.PERFORMER_ENTRANCE_ENABLED === "true") {
+    order.performance = order.musicJob
+      ? { kind: "solo", lead: profile.vocal }
+      : selectPerformance(order.id, profile.vocal);
+    if (order.assets?.scenes?.length || order.assets?.verticalClip) {
+      order.assets = { ...order.assets, scenes: undefined, verticalClip: undefined, short9x16: undefined };
+    }
+    await orderStore.saveAsync(order);
+  }
+  const performance = order.performance;
+  const perspective = performance?.kind === "duet"
+    ? `Wykonuje duet kobiety i mężczyzny w imieniu nadawcy. Unikaj form narratora wskazujących jego płeć. ${profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "")}`
+    : profile.perspective;
 
   // 1. Lyrics — OpenAI (Gemini only as a fallback when no OpenAI key is configured).
   // Reused on retry: a failed music submission never regenerates the text.
@@ -188,7 +202,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         hobbies: order.hobbies,
         dedication: order.senderName,
         mood: order.mood,
-        perspective: profile.perspective,
+        perspective,
       });
       res.usage.forEach((u) => logUsage(order, "lyrics", u));
       order.lyricsResult = {
@@ -212,8 +226,8 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         hobbies: order.hobbies,
         musicStyle: "biesiadna",
         mood: order.mood,
-        vocalPreference: profile.vocal,
-        singerPerspective: profile.perspective,
+        vocalPreference: performance?.kind === "duet" ? "duet" : performance?.lead ?? profile.vocal,
+        singerPerspective: perspective,
       });
       addCost(order, { step: "lyrics", provider: "gemini", model: process.env.GEMINI_MODEL || "gemini", usd: PRICES.geminiTextFlat() });
       order.lyricsResult = lyrics;
@@ -221,8 +235,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
     await orderStore.saveAsync(order);
   }
 
-  // 2. Music — one consistent style, voice by recipient gender.
-  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion);
+  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion, performance);
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -267,7 +280,7 @@ async function produceGraphic(
   let image: Buffer | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await generateGraphic(
-      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
+      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation, performerStage: Boolean(order.performance) }),
       orientation
     );
     logUsage(order, step, res.usage);
@@ -277,7 +290,7 @@ async function produceGraphic(
     if (check.ok) return { image, textOk: true };
   }
   const clean = await generateGraphic(
-    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
+    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation, performerStage: Boolean(order.performance) }),
     orientation
   );
   logUsage(order, step, clean.usage);
@@ -285,7 +298,7 @@ async function produceGraphic(
 }
 
 function animationPromptFor(order: OrderRecord, seconds: number): string {
-  return buildAnimationPrompt(occasionLabel(order), seconds);
+  return buildAnimationPrompt(occasionLabel(order), seconds, order.performance);
 }
 
 /** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */
@@ -397,6 +410,14 @@ async function stepRender(order: OrderRecord) {
   if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
   const scenes = order.assets?.scenes ?? [];
   if (scenes.length === 0) throw new Error("Brak scen wideo do montażu.");
+  if (order.performance) {
+    const health = await fetch(`${workerUrl.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
+    if (!health.ok) throw new Error(`Nie udało się sprawdzić workera montażowego (HTTP ${health.status}).`);
+    const info: { features?: { performerEntrance?: boolean } } = await health.json();
+    if (info.features?.performerEntrance !== true) {
+      throw new Error("Worker montażowy wymaga aktualizacji przed montażem wejścia wykonawców.");
+    }
+  }
 
   // Copy the audio into our storage so the worker only downloads from Supabase.
   const idx = order.musicJob?.selectedTrackIndex ?? 0;
@@ -412,12 +433,17 @@ async function stepRender(order: OrderRecord) {
 
   const sign = (p: string) => signedStorageUrl(p, 60 * 60);
   const verticalClip = order.assets?.verticalClip;
-  const [audioSigned, verticalSigned, ...sceneSigned] = await Promise.all([
+  const [audioSigned, verticalSigned, entranceImageSigned, verticalEntranceImageSigned, ...sceneSigned] = await Promise.all([
     sign(sourceAudio),
     verticalClip ? sign(verticalClip) : Promise.resolve(null),
+    order.performance && order.assets?.baseImage ? sign(order.assets.baseImage) : Promise.resolve(null),
+    order.performance && verticalClip && order.assets?.verticalImage ? sign(order.assets.verticalImage) : Promise.resolve(null),
     ...scenes.map(sign),
   ]);
-  if (!audioSigned || sceneSigned.some((u) => !u)) throw new Error("Nie udało się podpisać adresów plików.");
+  if (!audioSigned || sceneSigned.some((u) => !u)
+    || (order.performance && (!entranceImageSigned || (verticalClip && !verticalEntranceImageSigned)))) {
+    throw new Error("Nie udało się podpisać adresów plików.");
+  }
 
   // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
   // Only when the typography failed verification does the worker draw the name.
@@ -436,6 +462,8 @@ async function stepRender(order: OrderRecord) {
       brandLabel: "StoLatCi.pl",
       // YouTube Short: the 9:16 clip looped over the opening chorus.
       verticalSceneUrl: verticalSigned ?? undefined,
+      entranceImageUrl: entranceImageSigned ?? undefined,
+      verticalEntranceImageUrl: verticalEntranceImageSigned ?? undefined,
       shortSeconds: Number(process.env.SHORT_SECONDS || 30),
       allowShorts: false,
     }),

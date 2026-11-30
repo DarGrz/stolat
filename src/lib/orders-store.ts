@@ -53,6 +53,7 @@ type DbProductionRow = {
     emailSentAt?: string;
     accessTokenEnc?: string;
     recipientType?: OrderRecord["recipientType"];
+    performance?: OrderRecord["performance"];
     assets?: OrderRecord["assets"];
     costs?: OrderRecord["costs"];
     jobIds?: OrderRecord["jobIds"];
@@ -91,6 +92,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     emailSentAt: extra.emailSentAt,
     accessTokenEnc: extra.accessTokenEnc,
     recipientType: extra.recipientType,
+    performance: extra.performance,
     assets: extra.assets,
     costs: extra.costs,
     jobIds: extra.jobIds,
@@ -179,6 +181,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             emailSentAt: order.emailSentAt,
             accessTokenEnc: order.accessTokenEnc,
             recipientType: order.recipientType,
+            performance: order.performance,
             assets: order.assets,
             costs: order.costs,
             jobIds: order.jobIds,
@@ -190,7 +193,10 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
         { onConflict: "order_id" }
       );
       if (prodErr) {
-        // Non-fatal if migration 0005 hasn't been applied yet
+        if (order.performance) {
+          console.error("[orderStore] Supabase production upsert error:", prodErr.message);
+          throw new Error(`Production persist failed: ${prodErr.message}`);
+        }
         console.warn("[orderStore] Supabase productions upsert skipped:", prodErr.message);
       }
     }
