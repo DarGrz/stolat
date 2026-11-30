@@ -28,6 +28,8 @@ export const SCENE_MOTION: Record<SceneRole, Motion> = {
 
 /** Shortest time a scene or the card stays on screen. */
 const MIN_SEGMENT = 3.5;
+/** How long before the last sung word the finale comes in. */
+const FINALE_LEAD = 5;
 /** Fallback rhythm when the timing has no section marks. */
 const FALLBACK_CARD_INTRO = 18;
 const FALLBACK_BLOCK = 8;
@@ -118,8 +120,10 @@ export function buildStoryTimeline(params: {
         if (section.end - start >= MIN_SEGMENT * 2) push({ ...take(), start: mid });
       }
     });
-    const lastWordEnd = sections.at(-1)!.end;
-    if (finale >= 0) push({ start: lastWordEnd, kind: "scene", scene: finale, motion: SCENE_MOTION.finale });
+    // The finale comes in over the last words, so it is not just a flash after the song ends.
+    const lastSection = sections.at(-1)!;
+    const finaleStart = Math.max(lastSection.start + MIN_SEGMENT, lastSection.end - FINALE_LEAD);
+    if (finale >= 0) push({ start: finaleStart, kind: "scene", scene: finale, motion: SCENE_MOTION.finale });
   } else {
     // No usable section marks: card first, then alternate scenes and the card.
     const end = until ?? Math.max(60, words.at(-1)?.endS ?? 120);

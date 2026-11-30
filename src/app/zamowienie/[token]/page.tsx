@@ -13,6 +13,9 @@ import { signedStorageUrl } from "@/lib/storage";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 
+// Returning from Stripe can confirm the payment and start production inside this request.
+export const maxDuration = 300;
+
 export const metadata: Metadata = {
   title: "Status zamówienia",
   robots: { index: false, follow: false },

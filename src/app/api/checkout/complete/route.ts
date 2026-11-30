@@ -13,6 +13,8 @@ import { getStripe, markOrderPaid } from "@/lib/payments";
 import { hashToken } from "@/lib/security/tokens";
 
 export const runtime = "nodejs";
+// Payment confirmation starts production inside this request (see startProduction).
+export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
   const sessionId = new URL(request.url).searchParams.get("session_id");

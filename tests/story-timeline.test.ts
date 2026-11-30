@@ -33,7 +33,7 @@ describe("story timeline", () => {
       [56, "card"],
       [70, "performers"],
       [84, "card"],
-      [112, "finale"],
+      [107, "finale"],
     ]);
   });
 

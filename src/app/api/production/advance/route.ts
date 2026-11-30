@@ -1,12 +1,10 @@
 import { NextResponse, after } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { internalSecret, kickProduction, runProductionSteps } from "@/workflows/production/pipeline";
+import { IN_PROCESS_DEADLINE_MS, internalSecret, kickProduction, runProductionSteps } from "@/workflows/production/pipeline";
 
 export const runtime = "nodejs";
 // Scenes, rendering and YouTube upload can take a few minutes.
 export const maxDuration = 300;
-// Leave a margin before maxDuration for saving state and the hand-off request.
-const DEADLINE_MS = 285_000;
 
 function authorized(req: Request): boolean {
   const header = req.headers.get("authorization") || "";
@@ -26,7 +24,7 @@ export async function POST(req: Request) {
 
   const startedAt = Date.now();
   after(async () => {
-    const result = await runProductionSteps(orderId, startedAt + DEADLINE_MS);
+    const result = await runProductionSteps(orderId, startedAt + IN_PROCESS_DEADLINE_MS);
     if (result === "out_of_time") await kickProduction(orderId);
   });
 

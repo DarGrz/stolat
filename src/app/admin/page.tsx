@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { kickStalledStarts } from "@/workflows/production/pipeline";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG, formatPricePln } from "@/lib/config";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
@@ -25,6 +27,11 @@ export default async function AdminDashboardPage() {
   }
 
   const orders = await orderStore.listAllAsync();
+  // Safety net: paid orders whose start was lost (e.g. during a deploy) get a new start.
+  after(async () => {
+    const kicked = await kickStalledStarts(orders);
+    if (kicked) console.warn(`[admin] restarted ${kicked} stalled production start(s)`);
+  });
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid" && !o.createdByAdmin);
   let facebookNotice: string | null = null;
   try {

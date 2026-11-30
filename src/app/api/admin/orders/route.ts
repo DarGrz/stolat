@@ -6,10 +6,12 @@ import { orderStore } from "@/lib/orders-store";
 import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { adminOrderSchema } from "@/lib/validation/admin-order";
-import { kickProduction } from "@/workflows/production/pipeline";
+import { startProduction } from "@/workflows/production/pipeline";
 import { RECIPIENT_PROFILES, resolveRecipientType } from "@/workflows/production/profiles";
 
 export const runtime = "nodejs";
+// Production starts inside this request (see startProduction).
+export const maxDuration = 300;
 
 /** Creates a film without payment and starts the automatic production right away. */
 export async function POST(req: Request) {
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
       updatedAt: now,
     });
 
-    await kickProduction(order.id);
+    startProduction(order.id);
     console.info("[admin] film created without payment:", order.id, "by", admin.id);
     return NextResponse.json({ order, orderUrl: `/zamowienie/${rawToken}` }, { status: 201 });
   } catch (error) {

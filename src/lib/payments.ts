@@ -3,7 +3,7 @@ import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { sendOrderConfirmationEmail } from "@/services/email/email-service";
 import { encryptSecret } from "@/lib/security/crypto";
-import { kickProduction } from "@/workflows/production/pipeline";
+import { startProduction } from "@/workflows/production/pipeline";
 import type { OrderRecord } from "@/types/order";
 
 export function getStripe(): Stripe | null {
@@ -25,8 +25,8 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
   order.updatedAt = new Date().toISOString();
   await orderStore.saveAsync(order);
 
-  // Start the fully automatic production right away.
-  await kickProduction(order.id);
+  // Start the fully automatic production right away, inside this request.
+  startProduction(order.id);
 
   if (rawToken) {
     const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");

@@ -3,6 +3,9 @@ import Stripe from "stripe";
 import { orderStore } from "@/lib/orders-store";
 import { markOrderPaid } from "@/lib/payments";
 
+// A paid order starts production inside this request (see startProduction).
+export const maxDuration = 300;
+
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;

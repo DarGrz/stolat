@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import Stripe from "stripe";
 import { createHash } from "crypto";
 import { orderStore } from "@/lib/orders-store";
@@ -18,6 +19,7 @@ import {
 import {
   generateLyricsWithOpenAI,
   generateYouTubeMetaWithOpenAI,
+  inflectCardLinesWithOpenAI,
   getOpenAI,
 } from "@/services/openai/openai-service";
 import {
@@ -335,6 +337,7 @@ async function produceGraphic(
       : occasionLabel(order).toLocaleLowerCase("pl"),
     birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
     sender: order.senderName?.trim() || undefined,
+    lines: order.cardLines,
   };
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
   const customScene = order.customPrompts?.graphic;
@@ -505,7 +508,28 @@ async function ensureStoryScenes(order: OrderRecord, orientation: Orientation) {
   await orderStore.saveAsync(order);
 }
 
+/** Inflects the dedication once for both formats (best effort: without it the models inflect). */
+async function ensureCardLines(order: OrderRecord) {
+  if (order.cardLines || !getOpenAI()) return;
+  try {
+    const { lines, usage } = await inflectCardLinesWithOpenAI({
+      recipient: order.recipientName.trim(),
+      occasion: order.occasionType === "custom"
+        ? order.customOccasion || undefined
+        : occasionLabel(order).toLocaleLowerCase("pl"),
+      birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
+      sender: order.senderName?.trim() || undefined,
+    });
+    logUsage(order, "card-lines", usage);
+    order.cardLines = lines;
+    await orderStore.saveAsync(order);
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} card lines inflection failed (models will inflect):`, err);
+  }
+}
+
 async function stepVisuals(order: OrderRecord) {
+  await ensureCardLines(order);
   // Scenes are generated only when the worker can montage them (otherwise they would be wasted).
   const story = (await workerFeatures()).storyScenes === true;
   await Promise.all([
@@ -964,6 +988,45 @@ export async function runProductionSteps(orderId: string, deadline: number): Pro
     if (Date.now() + budget > deadline) return "out_of_time";
   }
   return "idle";
+}
+
+/** Time a request may spend running production steps before handing off (maxDuration 300 s). */
+export const IN_PROCESS_DEADLINE_MS = 285_000;
+
+/**
+ * Starts production inside the current request instead of calling our own endpoint: a
+ * request that hits a deployment while it is being replaced lost the start trigger.
+ * Needs the calling route to allow `maxDuration = 300`. Outside a request (scripts, tests)
+ * it falls back to the HTTP trigger.
+ */
+export function startProduction(orderId: string): void {
+  const startedAt = Date.now();
+  const run = async () => {
+    try {
+      const result = await runProductionSteps(orderId, startedAt + IN_PROCESS_DEADLINE_MS);
+      if (result === "out_of_time") await kickProduction(orderId);
+    } catch (err) {
+      console.error("[pipeline] in-process start failed, handing off:", orderId, err);
+      await kickProduction(orderId);
+    }
+  };
+  try {
+    after(run);
+  } catch {
+    void kickProduction(orderId);
+  }
+}
+
+/** Orders paid but not picked up for this long get a new start (e.g. lost during a deploy). */
+const STALLED_START_MS = 2 * 60 * 1000;
+
+/** Re-triggers paid orders whose production never started. Returns how many were kicked. */
+export async function kickStalledStarts(orders: OrderRecord[]): Promise<number> {
+  const stalled = orders.filter((o) => o.paymentStatus === "paid"
+    && (o.productionState === "paid" || o.productionState === "queued")
+    && Date.now() - new Date(o.updatedAt).getTime() > STALLED_START_MS).slice(0, 5);
+  await Promise.all(stalled.map((o) => kickProduction(o.id)));
+  return stalled.length;
 }
 
 /** Triggers production for every unfinished order (watchdog / cron). */

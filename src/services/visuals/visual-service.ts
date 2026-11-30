@@ -99,10 +99,10 @@ export async function verifyGraphicText(
     "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
     dedicationInstructions(dedication),
     "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
-    "The occasion after \"z okazji\" must be lowercase unless it is a proper name (\"z okazji imienin\", not \"z okazji Imienin\"). Do not fail for other capitalisation, line breaks, or whether the signature comes before or after the wish. Read decorative script generously: a letter that plausibly matches the specification (for example a cursive ł) counts as correct. Fail only for clearly wrong, missing, garbled or extra words.",
+    "The occasion after \"z okazji\" must be lowercase unless it is a proper name (\"z okazji imienin\", not \"z okazji Imienin\"). Compare every word letter by letter with the specification, including Polish diacritics, and fail on any missing, extra or different letter in a name or word (for example \"Grzesieka\" or \"Grzesika\" instead of \"Grześka\"); a decorative cursive letter whose shape matches (such as ł drawn with a flourish) counts as correct. Do not fail for other capitalisation, line breaks, flourishes, or whether the signature comes before or after the wish.",
     "The dedication panel or badge and all of its lettering must lie entirely above the bottom fifth of the image (karaoke subtitles go there); fail if any part of the badge or lettering reaches into the bottom fifth.",
     performance
-      ? `The visible performers must match this lineup, be elegantly dressed and never cover any lettering; they may stand beside, above or behind the dedication badge: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone.`
+      ? `The visible performers must match this lineup, be elegantly dressed and never cover any lettering; they may stand beside, above or behind the dedication badge: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone, or if a body ends unnaturally in mid-air with background visible directly below it.`
       : peopleAllowed ? "" : "There must be no people.",
     "Reply with exactly PASS if all checks pass. Otherwise reply FAIL: followed by the failed rules, one short reason each.",
   ].filter(Boolean).join(" "));
@@ -131,7 +131,7 @@ export async function generateSceneImage(
 export async function verifySceneAnatomy(image: Buffer): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
   const { text: read, usage } = await inspectCard(image, [
     "Inspect this picture of performers.",
-    "Fail if any person has an extra or missing arm or hand, a detached hand, distorted fingers or face, or holds more than one microphone, or if any text or lettering is visible.",
+    "Fail if any person has an extra or missing arm or hand, a detached hand, distorted fingers or face, or holds more than one microphone, if a body ends unnaturally in mid-air with background visible directly below it, or if any text or lettering is visible.",
     "Reply with exactly PASS if everything looks natural. Otherwise reply FAIL: followed by a short reason.",
   ].join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
