@@ -34,7 +34,7 @@ export function OrderForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           occasionType, customOccasion: occasionType === "custom" ? custom : undefined,
-          recipientName: name, hobbies: notes, senderName: sender || undefined,
+          recipientName: name, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
           age: data.get("age") ? Number(data.get("age")) : null,
           mood: data.get("mood"), musicStyle: "biesiadna", email: data.get("email"),
           acceptTerms: data.has("terms"), acceptImmediateDelivery: data.has("terms"),
@@ -68,16 +68,19 @@ export function OrderForm() {
     <label>2. Dla kogo? *
       <input name="recipientName" required minLength={2} maxLength={60} value={name} onChange={e => setName(capitalizeName(e.target.value))} autoCapitalize="words" placeholder="Wpisz imię, np. Anna" />
     </label>
-    <label>3. Kilka słów o tej osobie *
-      <span className="notes"><textarea required name="hobbies" maxLength={400} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Np. pasje, cechy, wspólne wspomnienia, za co ją cenisz…" /><small>{notes.length} / 400</small></span>
+    <label>3. Dedykacja: od kogo? (opcjonalnie)
+      <input name="senderName" maxLength={80} value={sender} onChange={e => setSender(capitalizeFirst(e.target.value))} placeholder="Np. Od Pawła lub Od całej rodziny" aria-describedby="sender-hint" />
+      <small id="sender-hint" className="font-normal">Ten podpis pojawi się na kartce i w teledysku.</small>
     </label>
     <label>4. Twój adres e-mail *
       <input type="email" name="email" autoComplete="email" required maxLength={160} placeholder="Tu wyślemy link do teledysku" />
     </label>
     <details><summary>Opcje dodatkowe</summary>
+      <label>Kilka słów o tej osobie (opcjonalnie)
+        <span className="notes"><textarea name="hobbies" maxLength={400} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Np. pasje, cechy, wspólne wspomnienia, za co ją cenisz…" /><small>{notes.length} / 400</small></span>
+      </label>
       <label>Wiek<input name="age" type="number" min={1} max={120} /></label>
       <label>Charakter utworu<select name="mood" defaultValue="wesola"><option value="wesola">Wesoła</option><option value="zabawna">Zabawna</option><option value="wzruszajaca">Wzruszająca</option><option value="uroczysta">Uroczysta</option></select></label>
-      <label>Dedykacja<input maxLength={80} value={sender} onChange={e => setSender(capitalizeFirst(e.target.value))} placeholder="Np. Od całej rodziny" /></label>
     </details>
     <label className="consent"><input type="checkbox" name="terms" required /><span>Akceptuję <Link href="/regulamin">regulamin</Link> i <Link href="/polityka-prywatnosci">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publikację teledysku z imieniem, bez nazwiska, na YouTube StoLatCi.pl oraz fragmentów na Instagramie i Facebooku. *</span></label>
     {error && <p role="alert">{error}</p>}

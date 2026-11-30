@@ -44,7 +44,7 @@ export function LandingPage() {
       <section className="gift-hero"><div className="gift-wrap hero-pitch">
           <div className="hero-art" aria-hidden="true" />
           <div className="hero-copy"><p className="eyebrow">Personalizowane piosenki na prezent</p>
-            <h1>Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</h1>
+            <h1><span className="hero-title-wide">Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</span><span className="hero-title-short">Podaruj muzyczne życzenia</span></h1>
             <p className="intro">Podaruj piosenkę z animowanym teledyskiem. Napisz kilka słów o bliskiej osobie, a otrzymasz gotowy klip na YouTube. Wystarczy wysłać link.</p>
             <OrderLink />
           </div>
