@@ -33,3 +33,5 @@ Nowe miniatury i animacje przedstawiają kompozycje bez postaci: na urodziny tor
 - **Strona główna**: responsywna kompozycja z grafikami WebP. Przycisk w sekcji powitalnej prowadzi do formularza bezpośrednio pod nią. Imię odbiorcy wpisuje się ręcznie; formularz wymaga adresu e-mail i zgód przed płatnością.
 - **Checkout / Webhook Stripe / Fakturownia / Gemini / Muzyka / Veo / FFmpeg / Social Publisher**: przygotowane kontrakty API, walidacja serwerowa, hashowanie tokenów, idempotencja webhooków i tryb `mock` do czasu konfiguracji kluczy produkcyjnych w `.env.local`.
 Po renderowaniu zamówienia worker zapisuje również pierwsze 30 sekund utworu jako osobny plik MP3. Klient może odtworzyć fragment na prywatnej stronie zamówienia; link w wiadomości o gotowym utworze prowadzi do tego odtwarzacza. Odsłuch nie zmienia zasad zwrotów.
+
+Wybór okazji jest opcjonalny. Gdy klient jej nie poda, zamówienie jest zapisywane jako `custom` bez nazwy okazji, a piosenka i kartka zawierają uniwersalne życzenia.

@@ -30,7 +30,7 @@ export interface Usage {
 
 // ─── Lyrics ─────────────────────────────────────────────────────────────────
 
-export const LYRICS_SYSTEM_PROMPT = `Jesteś doświadczonym polskim tekściarzem komercyjnych piosenek urodzinowych. Tworzysz chwytliwe, melodyjne, emocjonalne utwory skierowane przede wszystkim do odbiorców w wieku 30–65 lat.
+export const LYRICS_SYSTEM_PROMPT = `Jesteś doświadczonym polskim tekściarzem komercyjnych piosenek okolicznościowych. Tworzysz chwytliwe, melodyjne, emocjonalne utwory skierowane przede wszystkim do odbiorców w wieku 30–65 lat.
 Pisz spersonalizowane teksty piosenek na podstawie imienia solenizanta, okazji oraz dodatkowych informacji i dedykacji przekazanych przez klienta.
 
 Struktura utworu (dokładnie w tej kolejności):
@@ -59,6 +59,7 @@ Zasady pisania:
 - Wprowadzaj konkretne obrazy zamiast pustych ogólników.
 - Unikaj wymuszonych rymów i nienaturalnego szyku zdań.
 - Nie wymyślaj faktów dotyczących solenizanta.
+- Gdy okazji nie podano, napisz uniwersalne życzenia bez sugerowania urodzin, imienin ani innej konkretnej okazji.
 - Nie sugeruj relacji romantycznej, jeśli nie wynika ona z dedykacji lub z relacji podanej przez klienta.
 - Jeśli podano dedykację, wykorzystaj ją naturalnie w tekście.
 
@@ -101,7 +102,7 @@ export function validateOpenAILyrics(lyrics: string, recipientName: string): str
 
 export async function generateLyricsWithOpenAI(input: {
   recipientName: string;
-  occasion: string;
+  occasion?: string;
   relation: string;
   age?: number | null;
   hobbies?: string;
@@ -115,7 +116,7 @@ export async function generateLyricsWithOpenAI(input: {
   const usage: Usage[] = [];
   const data = JSON.stringify({
     imie_solenizanta: input.recipientName,
-    okazja: input.occasion,
+    okazja: input.occasion ?? null,
     relacja: input.relation,
     wiek: input.age ?? null,
     zainteresowania: input.hobbies ?? null,
@@ -231,7 +232,7 @@ export interface YouTubeMeta {
 
 export async function generateYouTubeMetaWithOpenAI(input: {
   recipientName: string;
-  occasion: string;
+  occasion?: string;
   songTitle: string;
   siteUrl: string;
 }): Promise<{ meta: YouTubeMeta; usage: Usage }> {
@@ -242,6 +243,7 @@ export async function generateYouTubeMetaWithOpenAI(input: {
     model,
     instructions: [
       "Przygotuj po polsku metadane filmu YouTube dla spersonalizowanej piosenki okolicznościowej.",
+      ...(!input.occasion ? ["Nie podano okazji: używaj uniwersalnych określeń i nie sugeruj urodzin ani innego konkretnego święta."] : []),
       "Tytuł (maks. 95 znaków) zoptymalizowany pod wyszukiwanie, naturalny, z imieniem w mianowniku i wołaczu, np.: 'Anna ❤️ Piękna piosenka urodzinowa dla Anny | Sto lat, Aniu!'.",
       `Opis: 3–5 krótkich, ciepłych zdań o piosence; naturalnie wpleć link ${input.siteUrl} i informację, że na tej stronie można zamówić własną, spersonalizowaną piosenkę dla bliskiej osoby. Na końcu krótka informacja: 'Muzyka, wokal i obraz zostały wygenerowane z pomocą AI.' Bez nazwisk i danych prywatnych.`,
       "Tagi: 8–12 trafnych fraz (bez upychania słów kluczowych). Hashtagi: 3–5, każdy zaczyna się od #, bez spacji.",

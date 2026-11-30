@@ -27,9 +27,9 @@ export const songMoodSchema = z.enum([
 
 export const createOrderSchema = z
   .object({
-    occasionType: occasionSchema.default("urodziny"),
+    occasionType: occasionSchema.default("custom"),
     recipientType: recipientTypeSchema.optional(),
-    customOccasion: z.string().trim().max(100).optional(),
+    customOccasion: z.string().trim().max(100).transform((value) => value || undefined).optional(),
     recipientName: z
       .string()
       .trim()
@@ -66,10 +66,7 @@ export const createOrderSchema = z
     allowPublicDistribution: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
-    if (
-      data.occasionType === "custom" &&
-      (!data.customOccasion || data.customOccasion.trim().length < 2)
-    ) {
+    if (data.occasionType === "custom" && data.customOccasion && data.customOccasion.length < 2) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["customOccasion"],

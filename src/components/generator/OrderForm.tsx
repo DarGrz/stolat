@@ -11,10 +11,11 @@ const occasions = [
   { label: "Imieniny", Icon: GiftIcon },
   { label: "Ślub", Icon: SparklesIcon },
   { label: "Inna okazja", Icon: EllipsisHorizontalIcon },
+  { label: "Bez okazji", Icon: MusicalNoteIcon },
 ] as const;
 
 export function OrderForm() {
-  const [occasion, setOccasion] = useState<string>("Urodziny");
+  const [occasion, setOccasion] = useState<string>("");
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [sender, setSender] = useState("");
@@ -24,7 +25,7 @@ export function OrderForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const custom = occasion === "Inna okazja" ? String(data.get("customOccasion")).trim() : occasion;
+    const custom = occasion === "Inna okazja" ? String(data.get("customOccasion") ?? "").trim() : occasion === "Bez okazji" ? "" : occasion;
     const occasionType = occasion === "Urodziny" ? "urodziny" : custom.toLowerCase() === "imieniny" ? "imieniny" : "custom";
     setBusy(true);
     setError("");
@@ -33,7 +34,7 @@ export function OrderForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          occasionType, customOccasion: occasionType === "custom" ? custom : undefined,
+          occasionType, customOccasion: occasionType === "custom" ? custom || undefined : undefined,
           recipientName: name, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
           age: data.get("age") ? Number(data.get("age")) : null,
           mood: data.get("mood"), musicStyle: "biesiadna", email: data.get("email"),
@@ -56,14 +57,14 @@ export function OrderForm() {
 
   return <form className="song-form" id="zamow" onSubmit={submit}>
     <h2><GiftIcon /> Zamów swoją piosenkę</h2>
-    <fieldset><legend>1. Wybierz okazję:</legend><div className="occasions">
+    <fieldset><legend>1. Wybierz okazję (opcjonalnie):</legend><div className="occasions">
       {occasions.map(({label, Icon}) => <label key={label}>
         <input className="sr-only" type="radio" name="occasion" checked={occasion === label} onChange={() => setOccasion(label)} />
         <span><Icon />{label}</span>
       </label>)}
-    </div></fieldset>
-    {occasion === "Inna okazja" && <label>Nazwa okazji *
-      <input name="customOccasion" list="inne-okazje" placeholder="Np. rocznica, przejście na emeryturę" required minLength={2} maxLength={100} />
+    </div><small className="font-normal">Bez wyboru przygotujemy uniwersalne muzyczne życzenia.</small></fieldset>
+    {occasion === "Inna okazja" && <label>Nazwa okazji (opcjonalnie)
+      <input name="customOccasion" list="inne-okazje" placeholder="Np. rocznica, przejście na emeryturę" minLength={2} maxLength={100} />
       <datalist id="inne-okazje"><option value="Rocznica" /></datalist>
     </label>}
     <label>2. Dla kogo? *

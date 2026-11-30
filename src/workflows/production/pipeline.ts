@@ -72,10 +72,10 @@ function internalBaseUrl(): string {
 
 /** Triggers the next pipeline step in a fresh serverless invocation (returns quickly). */
 export async function kickProduction(orderId: string): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    await fetch(`${internalBaseUrl()}/api/production/advance`, {
+    const response = await fetch(`${internalBaseUrl()}/api/production/advance`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -83,15 +83,18 @@ export async function kickProduction(orderId: string): Promise<void> {
       },
       body: JSON.stringify({ orderId }),
       signal: controller.signal,
+      redirect: "error",
     });
-    clearTimeout(timer);
+    if (!response.ok) throw new Error(`Production trigger returned HTTP ${response.status}`);
   } catch (err) {
     console.error("[pipeline] kick failed:", orderId, err);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 function occasionLabel(order: OrderRecord): string {
-  if (order.occasionType === "custom") return order.customOccasion || "Wyjątkowa okazja";
+  if (order.occasionType === "custom") return order.customOccasion || "Bez szczególnej okazji";
   return order.occasionType === "imieniny" ? "Imieniny" : "Urodziny";
 }
 
@@ -159,7 +162,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
     if (getOpenAI()) {
       const res = await generateLyricsWithOpenAI({
         recipientName: order.recipientName,
-        occasion: occasionLabel(order),
+        occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
         relation: profile.relation,
         age: order.age,
         hobbies: order.hobbies,
@@ -199,7 +202,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
   }
 
   // 2. Music — one consistent style, voice by recipient gender.
-  const music = buildMusicStyle(profile);
+  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion);
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -236,7 +239,7 @@ async function produceGraphic(
 ): Promise<{ image: Buffer; textOk: boolean }> {
   const dedication: CardDedication = {
     recipient: order.recipientName.trim(),
-    occasion: occasionLabel(order),
+    occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
     birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
     sender: order.senderName?.trim() || undefined,
   };
@@ -440,12 +443,13 @@ async function stepRender(order: OrderRecord) {
 /** SEO title, description, tags and hashtags (OpenAI), with a template fallback. */
 async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; description: string; tags: string[] }> {
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
-  const songTitle = order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`;
+  const general = order.occasionType === "custom" && !order.customOccasion;
+  const songTitle = order.lyricsResult?.title || (general ? `Piosenka dla: ${order.recipientName}` : `Sto lat, ${order.recipientName}!`);
   if (getOpenAI()) {
     try {
       const { meta, usage } = await generateYouTubeMetaWithOpenAI({
         recipientName: order.recipientName,
-        occasion: occasionLabel(order),
+        occasion: general ? undefined : occasionLabel(order),
         songTitle,
         siteUrl,
       });
@@ -463,8 +467,8 @@ async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; de
   const occ = occasionLabel(order).toLowerCase();
   return {
     title: `${order.recipientName} ❤️ ${songTitle} | Piosenka – ${occ}`.slice(0, 100),
-    description: `Spersonalizowana piosenka z życzeniami — ${occ} dla: ${order.recipientName}.\n\nChcesz podarować bliskiej osobie własną piosenkę? Zamów ją na ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#StoLat #PiosenkaUrodzinowa #StoLatCi`,
-    tags: ["piosenka urodzinowa", "sto lat", "życzenia urodzinowe", order.recipientName, "StoLatCi"],
+    description: `Spersonalizowana piosenka z życzeniami — ${occ} dla: ${order.recipientName}.\n\nChcesz podarować bliskiej osobie własną piosenkę? Zamów ją na ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n${general ? "#PiosenkaNaPrezent #StoLatCi" : "#StoLat #PiosenkaUrodzinowa #StoLatCi"}`,
+    tags: general ? ["piosenka na prezent", "życzenia", order.recipientName, "StoLatCi"] : ["piosenka urodzinowa", "sto lat", "życzenia urodzinowe", order.recipientName, "StoLatCi"],
   };
 }
 
@@ -517,11 +521,12 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
     const video = await downloadFromStorage(order.assets.short9x16);
     const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
     const occ = occasionLabel(order).toLowerCase();
+    const general = order.occasionType === "custom" && !order.customOccasion;
     const full = order.youtubeResult?.url ? `\n\nCała piosenka: ${order.youtubeResult.url}` : "";
     const result = await uploadYouTubeVideo({
-      title: `${order.recipientName} ❤️ ${order.lyricsResult?.title || "Sto lat!"} #Shorts`.slice(0, 100),
-      description: `Fragment spersonalizowanej piosenki — ${occ} dla: ${order.recipientName}.${full}\n\nZamów własną piosenkę dla bliskiej osoby: ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#Shorts #StoLat #PiosenkaUrodzinowa`,
-      tags: ["shorts", "piosenka urodzinowa", "sto lat", order.recipientName, "StoLatCi"],
+      title: `${order.recipientName} ❤️ ${order.lyricsResult?.title || (general ? "Piosenka na prezent" : "Sto lat!")} #Shorts`.slice(0, 100),
+      description: `Fragment spersonalizowanej piosenki — ${occ} dla: ${order.recipientName}.${full}\n\nZamów własną piosenkę dla bliskiej osoby: ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n${general ? "#Shorts #PiosenkaNaPrezent" : "#Shorts #StoLat #PiosenkaUrodzinowa"}`,
+      tags: general ? ["shorts", "piosenka na prezent", order.recipientName, "StoLatCi"] : ["shorts", "piosenka urodzinowa", "sto lat", order.recipientName, "StoLatCi"],
       privacyStatus: "public",
       videoBuffer: video,
     });

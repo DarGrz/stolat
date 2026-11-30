@@ -12,7 +12,9 @@ function resolveSiteUrl(): string {
     console.error(`[config] NEXT_PUBLIC_SITE_URL=${fromEnv} on production — using ${PRODUCTION_SITE_URL}.`);
     return PRODUCTION_SITE_URL;
   }
-  return fromEnv.replace(/\/$/, "");
+  return fromEnv
+    .replace(/^(https?:\/\/)stolatci\.pl(?=[:/]|$)/i, "$1www.stolatci.pl")
+    .replace(/\/$/, "");
 }
 
 export const APP_CONFIG = {

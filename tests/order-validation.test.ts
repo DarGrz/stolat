@@ -1,9 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createOrderSchema } from "@/lib/validation/order";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret, decryptSecret } from "@/lib/security/crypto";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
 import { getMusicProvider } from "@/services/music/music-service";
+import { buildGraphicPrompt, buildMusicStyle, RECIPIENT_PROFILES } from "@/workflows/production/profiles";
+
+describe("orders without an occasion", () => {
+  it("uses general wishes without birthday assumptions in text and visual prompts", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    try {
+      const song = await generateSongLyrics({ occasionType: "custom", recipientName: "Anna", mood: "wesola" });
+      expect(song.lyrics).not.toMatch(/urodzin|imienin|sto lat/i);
+      expect(song.musicPrompt).not.toMatch(/birthday/i);
+      expect(buildMusicStyle(RECIPIENT_PROFILES.przyjaciolka, true).style).not.toMatch(/birthday|romantic/i);
+      const prompt = buildGraphicPrompt({ dedication: { recipient: "Anna" }, seed: "test" });
+      expect(prompt).toContain("without a specific occasion");
+      expect(prompt).toContain("do not mention or invent any occasion");
+      expect(prompt).toContain("Wszystkiego, co daje radość!");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
 
 describe("createOrderSchema", () => {
   it("accepts a manually entered name without a relationship and up to 400 description characters", () => {
@@ -31,7 +50,7 @@ describe("createOrderSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("requires customOccasion when occasionType is custom", () => {
+  it("accepts a missing occasion and rejects a one-character custom occasion", () => {
     const result = createOrderSchema.safeParse({
       occasionType: "custom",
       recipientName: "Anna",
@@ -40,7 +59,18 @@ describe("createOrderSchema", () => {
       acceptImmediateDelivery: true,
       recipientType: "mama",
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.customOccasion).toBeUndefined();
+    expect(createOrderSchema.safeParse({
+      occasionType: "custom", customOccasion: "x", recipientName: "Anna",
+      email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true,
+    }).success).toBe(false);
+    const empty = createOrderSchema.parse({
+      recipientName: "Anna", email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true,
+      customOccasion: "   ",
+    });
+    expect(empty.occasionType).toBe("custom");
+    expect(empty.customOccasion).toBeUndefined();
   });
 
   it("requires valid 10-digit NIP for B2B invoice", () => {

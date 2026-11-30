@@ -107,7 +107,7 @@ export async function letterFallbackCard(image: Buffer, data: CardDedication): P
   const rows = [
     { text: "Piosenka • Dla kogo?", y: 0.12, size: 0.045 },
     { text: data.recipient, y: 0.21, size: 0.15 },
-    { text: data.birthdayAge ? `${data.birthdayAge}. urodziny` : data.occasion, y: 0.42, size: 0.07 },
+    ...(data.occasion ? [{ text: data.birthdayAge ? `${data.birthdayAge}. urodziny` : data.occasion, y: 0.42, size: 0.07 }] : []),
     ...(data.sender ? [{ text: /^od\s/i.test(data.sender) ? data.sender : `Od kogo? ${data.sender}`, y: 0.54, size: 0.055 }] : []),
     { text: shortCardWish(data.occasion), y: data.sender ? 0.65 : 0.55, size: 0.05 },
   ];
