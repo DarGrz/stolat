@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { eligibleForFacebook, type SocialKind } from "@/lib/facebook-publication";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { visibleSocialPublications } from "@/services/facebook/instagram-service";
 import type { OrderRecord } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -63,7 +64,7 @@ export async function GET() {
     return NextResponse.json({ error: "Nie udało się pobrać statusów produkcji." }, { status: 503 });
   }
   const productions = new Map((productionsResult.data as ProductionRow[]).map((row) => [row.order_id, row]));
-  const facebook = facebookResult.data as FacebookRow[];
+  const facebook = visibleSocialPublications(facebookResult.data as FacebookRow[]);
   return NextResponse.json({
     orders: orders.map((row) => {
       const production = productions.get(row.id);

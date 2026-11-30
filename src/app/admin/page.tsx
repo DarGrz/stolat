@@ -9,7 +9,7 @@ import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
-import { instagramConfig } from "@/services/facebook/instagram-service";
+import { instagramConfig, instagramEnabled, visibleSocialPublications } from "@/services/facebook/instagram-service";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +34,13 @@ export default async function AdminDashboardPage() {
   }
   let instagramNotice: string | null = null;
   try {
-    if (!instagramConfig()) instagramNotice = "Publikacja na Instagramie jest wyłączona.";
+    // While Instagram is switched off it is simply not shown; only a broken configuration is reported.
+    instagramConfig();
   } catch (error) {
     instagramNotice = error instanceof Error ? error.message : "Błędna konfiguracja Instagrama.";
   }
-  if (!facebookNotice || !instagramNotice) await markStaleFacebookPublications();
-  const facebookPublications = await facebookPublicationsForOrders(orders.map((order) => order.id));
+  if (!facebookNotice || (instagramEnabled() && !instagramNotice)) await markStaleFacebookPublications();
+  const facebookPublications = visibleSocialPublications(await facebookPublicationsForOrders(orders.map((order) => order.id)));
 
   return (
     <div className="p-4 sm:p-10">

@@ -10,8 +10,17 @@ export interface InstagramConfig {
   accessToken: string;
 }
 
+export function instagramEnabled(): boolean {
+  return process.env.INSTAGRAM_PUBLISH_ENABLED === "true";
+}
+
+/** Drops Instagram queue entries from admin views while Instagram publishing is switched off. */
+export function visibleSocialPublications<T extends { kind: string }>(items: T[]): T[] {
+  return instagramEnabled() ? items : items.filter((item) => item.kind !== "instagram");
+}
+
 export function instagramConfig(): InstagramConfig | null {
-  if (process.env.INSTAGRAM_PUBLISH_ENABLED !== "true") return null;
+  if (!instagramEnabled()) return null;
   const accountId = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
   const accessToken = (process.env.INSTAGRAM_ACCESS_TOKEN || process.env.FACEBOOK_PAGE_ACCESS_TOKEN)?.trim();
   if (!accountId || !/^\d+$/.test(accountId) || !accessToken) {

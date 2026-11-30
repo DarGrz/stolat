@@ -85,3 +85,13 @@ describe("eligibleForFacebook(instagram)", () => {
     expect(eligibleForFacebook({ ...base, youtubeShortResult: { status: "failed" } }, "instagram")).toBe(false);
   });
 });
+
+describe("visibleSocialPublications", () => {
+  const items = [{ kind: "video" }, { kind: "reel" }, { kind: "instagram" }];
+  it("hides Instagram entries while Instagram is switched off", async () => {
+    const { visibleSocialPublications } = await import("@/services/facebook/instagram-service");
+    expect(visibleSocialPublications(items).map((i) => i.kind)).toEqual(["video", "reel"]);
+    vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "true");
+    expect(visibleSocialPublications(items)).toHaveLength(3);
+  });
+});
