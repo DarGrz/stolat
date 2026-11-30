@@ -4,9 +4,10 @@ import { PRICES } from "@/lib/costs";
 import {
   generateImageWithOpenAI,
   getOpenAI,
-  readImageTextWithOpenAI,
+  inspectGraphicWithOpenAI,
   type Usage,
 } from "@/services/openai/openai-service";
+import { dedicationInstructions, type CardDedication } from "@/workflows/production/profiles";
 
 /**
  * One graphic per order (GPT Image, typography included) → used as the YouTube thumbnail
@@ -67,9 +68,9 @@ export async function generateGraphic(
   };
 }
 
-async function readText(image: Buffer): Promise<{ text: string; usage: ProviderUsage }> {
+async function inspectCard(image: Buffer, instruction: string): Promise<{ text: string; usage: ProviderUsage }> {
   if (getOpenAI()) {
-    const { text, usage } = await readImageTextWithOpenAI(image);
+    const { text, usage } = await inspectGraphicWithOpenAI(image, instruction);
     return { text, usage: { ...usage, provider: "openai" } };
   }
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
@@ -78,28 +79,47 @@ async function readText(image: Buffer): Promise<{ text: string; usage: ProviderU
     contents: [
       { inlineData: { mimeType: "image/png", data: image.toString("base64") } },
       {
-        text: "Transcribe every word of text visible in this image exactly as written, letter by letter, including Polish diacritics. Ignore musical symbols. Reply with the text only.",
+        text: instruction,
       },
     ],
   });
   return { text: res.text ?? "", usage: { provider: "gemini", model, inputTokens: 0, outputTokens: 0, usd: PRICES.geminiTextFlat() } };
 }
 
-function normalize(text: string): string {
-  return text.toLocaleUpperCase("pl-PL").replace(/[^\p{L}\s]/gu, " ").replace(/\s+/g, " ").trim();
-}
-
-/** Checks that the graphic shows the name and subtitle spelled exactly. */
 export async function verifyGraphicText(
   image: Buffer,
-  name: string,
-  subtitle: string
+  dedication: CardDedication
 ): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
-  const { text, usage } = await readText(image);
-  const read = normalize(text);
-  const ok = read.split(" ").includes(normalize(name)) && read.includes(normalize(subtitle));
-  if (!ok) console.warn(`[visuals] text check failed: expected "${name}" / "${subtitle}", read "${read}"`);
+  const { text: read, usage } = await inspectCard(image, [
+    "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
+    dedicationInstructions(dedication),
+    "Accept only if every required detail is visible, spelled correctly in Polish (including inflections and digits), no extra age, sender or words appear, and there are no people. Reply exactly PASS if all checks pass, otherwise FAIL.",
+  ].join(" "));
+  const ok = read.trim() === "PASS";
+  if (!ok) console.warn("[visuals] Dedication card failed visual verification.");
   return { ok, read, usage };
+}
+
+/** On the text-free fallback use labels rather than guessing inflections of Polish names. */
+export async function letterFallbackCard(image: Buffer, data: CardDedication): Promise<Buffer> {
+  const { width, height } = await sharp(image).metadata();
+  if (!width || !height) throw new Error("Nie można ustalić wymiarów kartki.");
+  const rows = [
+    { text: "Piosenka • Dla kogo?", y: 0.12, size: 0.045 },
+    { text: data.recipient, y: 0.21, size: 0.15 },
+    { text: data.birthdayAge ? `${data.birthdayAge}. urodziny` : data.occasion, y: 0.42, size: 0.07 },
+    ...(data.sender ? [{ text: /^od\s/i.test(data.sender) ? data.sender : `Od kogo? ${data.sender}`, y: 0.54, size: 0.055 }] : []),
+  ];
+  const overlays = await Promise.all(rows.map(async ({ text, y, size }) => {
+    const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const { data: input, info } = await sharp({ text: {
+      text: `<span foreground="#66102a">${escaped}</span>`, rgba: true,
+      font: "DejaVu Serif Italic 64", align: "center",
+      width: Math.round(width * 0.8), height: Math.round(Math.min(width, height) * size),
+    } }).png().toBuffer({ resolveWithObject: true });
+    return { input, top: Math.round(height * y), left: Math.floor((width - info.width) / 2) };
+  }));
+  return sharp(image).composite(overlays).png().toBuffer();
 }
 
 /** Animates the graphic into an ~8 s clip (MP4 bytes; any audio track is dropped at render). */

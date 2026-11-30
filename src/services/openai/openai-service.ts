@@ -196,7 +196,7 @@ export async function generateImageWithOpenAI(
 }
 
 /** Reads all text from an image (vision) — used to verify the typography. */
-export async function readImageTextWithOpenAI(image: Buffer): Promise<{ text: string; usage: Usage }> {
+export async function inspectGraphicWithOpenAI(image: Buffer, instruction: string): Promise<{ text: string; usage: Usage }> {
   const client = getOpenAI();
   if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
   const model = OPENAI_TEXT_MODEL();
@@ -208,7 +208,7 @@ export async function readImageTextWithOpenAI(image: Buffer): Promise<{ text: st
         content: [
           {
             type: "input_text",
-            text: "Transcribe every word of text visible in this image exactly as written, letter by letter, including Polish diacritics. Ignore musical symbols and decorations. Reply with the text only.",
+            text: instruction,
           },
           { type: "input_image", image_url: `data:image/png;base64,${image.toString("base64")}`, detail: "high" },
         ],

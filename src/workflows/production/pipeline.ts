@@ -9,6 +9,7 @@ import { getMusicProvider, getAlignedWords } from "@/services/music/music-servic
 import {
   animateGraphic,
   generateGraphic,
+  letterFallbackCard,
   toThumbnailJpeg,
   verifyGraphicText,
   type ProviderUsage,
@@ -24,7 +25,7 @@ import {
   buildGraphicPrompt,
   buildMusicStyle,
   resolveRecipientType,
-  titleSubtitle,
+  type CardDedication,
 } from "@/workflows/production/profiles";
 import { PRICES, addCost } from "@/lib/costs";
 import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
@@ -233,34 +234,35 @@ async function produceGraphic(
   order: OrderRecord,
   orientation: "horizontal" | "vertical"
 ): Promise<{ image: Buffer; textOk: boolean }> {
-  const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
-  const name = order.recipientName.trim().toLocaleUpperCase("pl-PL");
-  const subtitle = titleSubtitle(order.occasionType);
-  const occasion = occasionLabel(order);
+  const dedication: CardDedication = {
+    recipient: order.recipientName.trim(),
+    occasion: occasionLabel(order),
+    birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
+    sender: order.senderName?.trim() || undefined,
+  };
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
   let image: Buffer | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await generateGraphic(
-      buildGraphicPrompt({ profile, name, subtitle, occasion, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
+      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
       orientation
     );
     logUsage(order, step, res.usage);
-    const check = await verifyGraphicText(res.image, name, subtitle);
+    const check = await verifyGraphicText(res.image, dedication);
     logUsage(order, `${step}-check`, check.usage);
     image = res.image;
     if (check.ok) return { image, textOk: true };
   }
   const clean = await generateGraphic(
-    buildGraphicPrompt({ profile, name, subtitle, occasion, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
+    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
     orientation
   );
   logUsage(order, step, clean.usage);
-  return { image: clean.image, textOk: false };
+  return { image: await letterFallbackCard(clean.image, dedication), textOk: true };
 }
 
 function animationPromptFor(order: OrderRecord, seconds: number): string {
-  const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
-  return buildAnimationPrompt(occasionLabel(order), profile, seconds);
+  return buildAnimationPrompt(occasionLabel(order), seconds);
 }
 
 /** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */

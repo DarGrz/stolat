@@ -28,7 +28,7 @@ npm run build
 
 ## Status integracji
 
-Nowe miniatury teledysków i kartki korzystają ze wspólnej palety strony: kremowe tło, bordo i drobne złote akcenty. Prompty przewidują osobne miejsce na imię i podpis, również w pionowych klipach. Zmiana stylu nie regeneruje wcześniej zapisanych grafik.
+Nowe miniatury i animacje przedstawiają kompozycje bez postaci: na urodziny tort, róże, balony i świece, na inne okazje odpowiednio dobrane dekoracje. Układ zmienia się między zamówieniami. Na kremowym tle dominuje bordowa, kaligrafowana dedykacja z okazją, numerem urodzin i nadawcą (jeśli podano). W animacji poruszają się dekoracje, a napis pozostaje nieruchomy ponad strefą karaoke. Zmiana nie regeneruje wcześniej zapisanych grafik ani nie zmienia wokalu.
 
 - **Strona główna**: responsywna kompozycja z grafikami WebP. Przycisk w sekcji powitalnej prowadzi do formularza bezpośrednio pod nią. Imię odbiorcy wpisuje się ręcznie; formularz wymaga adresu e-mail i zgód przed płatnością.
 - **Checkout / Webhook Stripe / Fakturownia / Gemini / Muzyka / Veo / FFmpeg / Social Publisher**: przygotowane kontrakty API, walidacja serwerowa, hashowanie tokenów, idempotencja webhooków i tryb `mock` do czasu konfiguracji kluczy produkcyjnych w `.env.local`.
