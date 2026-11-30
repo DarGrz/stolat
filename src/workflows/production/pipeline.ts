@@ -5,7 +5,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
-import { getMusicProvider, getVocalStartSeconds } from "@/services/music/music-service";
+import { getMusicProvider, getAlignedWords } from "@/services/music/music-service";
 import {
   animateGraphic,
   generateGraphic,
@@ -19,7 +19,7 @@ import {
   getOpenAI,
 } from "@/services/openai/openai-service";
 import {
-  ANIMATION_PROMPT,
+  buildAnimationPrompt,
   RECIPIENT_PROFILES,
   buildGraphicPrompt,
   buildMusicStyle,
@@ -236,11 +236,12 @@ async function produceGraphic(
   const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
   const name = order.recipientName.trim().toLocaleUpperCase("pl-PL");
   const subtitle = titleSubtitle(order.occasionType);
+  const occasion = occasionLabel(order);
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
   let image: Buffer | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await generateGraphic(
-      buildGraphicPrompt({ profile, name, subtitle, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
+      buildGraphicPrompt({ profile, name, subtitle, occasion, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation }),
       orientation
     );
     logUsage(order, step, res.usage);
@@ -250,7 +251,7 @@ async function produceGraphic(
     if (check.ok) return { image, textOk: true };
   }
   const clean = await generateGraphic(
-    buildGraphicPrompt({ profile, name, subtitle, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
+    buildGraphicPrompt({ profile, name, subtitle, occasion, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation }),
     orientation
   );
   logUsage(order, step, clean.usage);
@@ -259,8 +260,7 @@ async function produceGraphic(
 
 function animationPromptFor(order: OrderRecord, seconds: number): string {
   const profile = RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)];
-  const base = profile.romance === "romantic" ? ANIMATION_PROMPT : ANIMATION_PROMPT.replace("romantic atmosphere", "warm, joyful atmosphere");
-  return base.replace("8 seconds long", `${seconds} seconds long`);
+  return buildAnimationPrompt(occasionLabel(order), profile, seconds);
 }
 
 /** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */
@@ -340,8 +340,9 @@ async function musicReady(order: OrderRecord): Promise<boolean> {
   const tracks = status.tracks ?? [];
   await Promise.all(
     tracks.map(async (t) => {
-      const start = await getVocalStartSeconds(job.providerJobId, t.providerTrackId);
-      if (start !== null) t.vocalStartSeconds = Math.round(start * 100) / 100;
+      if (job.provider !== "kie") return;
+      t.alignedWords = await getAlignedWords(job.providerJobId, t.providerTrackId);
+      if (t.alignedWords) t.vocalStartSeconds = Math.round(t.alignedWords[0].startS * 100) / 100;
     })
   );
   let selected = status.recommendedTrackIndex ?? 0;
@@ -403,6 +404,7 @@ async function stepRender(order: OrderRecord) {
       orderId: order.id,
       sceneUrls: sceneSigned,
       audioUrl: audioSigned,
+      alignedWords: order.musicJob?.tracks?.[idx]?.alignedWords,
       recipientName: nameInGraphic ? undefined : order.recipientName,
       occasionLabel: occasionLabel(order),
       ageLabel: order.age ? `${order.age}.` : undefined,

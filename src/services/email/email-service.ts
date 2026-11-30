@@ -143,7 +143,7 @@ function contractConfirmationText(): string {
     "POTWIERDZENIE ZAWARCIA UMOWY",
     `Sprzedawca: ${LEGAL_ENTITY.name}, ${LEGAL_ADDRESS}, NIP ${LEGAL_ENTITY.nip}, ${LEGAL_ENTITY.email}.`,
     `Przedmiot: ${APP_CONFIG.productName} (treść cyfrowa), cena ${formatPricePln()} brutto.`,
-    "Składając zamówienie, zażądałeś/aś natychmiastowej realizacji przed upływem terminu odstąpienia od umowy i przyjąłeś/ęłaś do wiadomości, że wraz z rozpoczęciem realizacji (zaraz po opłaceniu) tracisz prawo odstąpienia od umowy (art. 38 ust. 1 pkt 13 ustawy o prawach konsumenta).",
+    "Przy składaniu zamówienia potwierdzasz rozpoczęcie realizacji od razu po płatności, przed upływem terminu do odstąpienia od umowy, i przyjmujesz do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia (art. 38 ust. 1 pkt 13 ustawy o prawach konsumenta).",
     `Regulamin (wersja ${APP_CONFIG.termsVersion}): ${siteUrl}/regulamin`,
   ].join("\n");
 }

@@ -1,4 +1,5 @@
 import { APP_CONFIG } from "@/lib/config";
+import type { TimedWord } from "@/types/order";
 export interface MusicSubmitInput {
   orderId: string;
   title: string;
@@ -18,6 +19,7 @@ export interface AudioQcReport {
 }
 
 export interface MusicTrackVariant {
+  alignedWords?: TimedWord[];
   providerTrackId: string;
   audioUrl: string;
   durationSeconds?: number;
@@ -369,33 +371,38 @@ export function getMusicProvider(): MusicProviderAdapter {
   return new MockMusicProvider();
 }
 
-/**
- * Seconds until the first sung word of a Kie/Suno track, from Kie's timestamped-lyrics
- * endpoint (POST /api/v1/jobs/createTask, model "ai-music-api/timeStamped-lyrics").
- * Returns null when unavailable — callers then keep the provider's default choice.
- */
-export async function getVocalStartSeconds(taskId: string, audioId: string): Promise<number | null> {
+export async function getAlignedWords(taskId: string, audioId: string): Promise<TimedWord[] | undefined> {
   const key = process.env.KIE_API_KEY;
-  if (!key) return null;
+  if (!key) throw new Error("Brak klucza Kie do synchronizacji tekstu.");
   try {
-    const res = await fetch("https://api.kie.ai/api/v1/jobs/createTask", {
+    const res = await fetch("https://api.kie.ai/api/v1/generate/get-timestamped-lyrics", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: "ai-music-api/timeStamped-lyrics",
-        input: { task_id: taskId, audio_id: audioId },
-      }),
+      body: JSON.stringify({ taskId, audioId }),
+      signal: AbortSignal.timeout(30000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as {
-      data?: { data?: { alignedWords?: Array<{ word?: string; startS?: number; success?: boolean }> } };
+      code?: number;
+      data?: { alignedWords?: Array<Partial<TimedWord> & { success?: boolean }> };
     };
-    const words = body.data?.data?.alignedWords ?? [];
-    const first = words.find(
-      (w) => typeof w.startS === "number" && w.success !== false && /\p{L}/u.test(String(w.word ?? "").replace(/\[[^\]]*\]/g, ""))
-    );
-    return first ? Number(first.startS) : null;
-  } catch {
-    return null;
+    if (body.code !== 200 || !Array.isArray(body.data?.alignedWords)) throw new Error(`Kie status ${body.code}`);
+    const words: TimedWord[] = [];
+    for (const token of body.data.alignedWords) {
+      if (typeof token?.word !== "string") throw new Error("Niepełny tekst synchronizacji.");
+      const word = token.word.replace(/\[[^\]]*\]/g, "");
+      if (!/[\p{L}\p{N}]/u.test(word)) continue;
+      const { startS, endS } = token;
+      if (token.success === false || typeof startS !== "number" || typeof endS !== "number" ||
+          !Number.isFinite(startS) || !Number.isFinite(endS) || startS < (words.at(-1)?.startS ?? 0) || endS < startS) {
+        throw new Error("Niepełna synchronizacja słów.");
+      }
+      words.push({ word, startS, endS });
+    }
+    if (!words.length) throw new Error("Brak zsynchronizowanych słów.");
+    return words;
+  } catch (error) {
+    console.warn(`[music] Karaoke unavailable for track ${audioId}; rendering without subtitles.`, error);
+    return undefined;
   }
 }

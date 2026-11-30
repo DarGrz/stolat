@@ -23,7 +23,7 @@ export const APP_CONFIG = {
   productName: "Personalizowana piosenka z animowanym teledyskiem",
   priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 2900),
   currency: "PLN" as const,
-  termsVersion: "2026-11-29",
+  termsVersion: "2026-11-30",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 

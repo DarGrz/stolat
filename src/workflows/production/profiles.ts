@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import type { RecipientType } from "@/types/order";
+import { GIFT_VISUAL_STYLE } from "@/services/visuals/brand-style";
 
 /**
  * Creative rules per recipient (StoLatCi.pl production spec, 2026-11):
@@ -87,14 +88,9 @@ function pick<T>(items: readonly T[], seed: string, salt: string): T {
 }
 
 const SCENERIES = [
-  "an intimate candlelit concert",
-  "an elegant terrace at sunset",
-  "a garden full of red roses at golden hour",
-  "a luxurious concert hall with warm stage lights",
-  "a romantic restaurant with candles and crystal glasses",
-  "a lakeside evening with string lights reflected in the water",
-  "an Italian villa terrace with cypress trees and lanterns",
-  "an atmospheric music stage with golden spotlights",
+  "a sunlit ivory plaster studio with an ivory gift box tied in burgundy satin",
+  "a shaded garden terrace with cream linen and a ribbon-wrapped bouquet",
+  "a warm music room with champagne headphones beside a handwritten envelope turned face down",
 ];
 const FLOWERS = ["deep red roses", "red and blush roses", "red roses and peonies", "crimson roses with eucalyptus"];
 const INSTRUMENTS_MAN = ["a vintage microphone", "an acoustic guitar", "a classic microphone on a stand", "a violin resting on his shoulder"];
@@ -106,7 +102,7 @@ const MAN_LOOKS = [
   "dark slicked-back hair and a neat beard",
   "short greying hair and warm laugh lines",
 ];
-const MAN_OUTFITS = ["a black tuxedo with a bow tie", "a navy suit with an open white shirt", "a burgundy velvet jacket", "a charcoal suit and silk pocket square", "a white shirt with rolled sleeves and a dark waistcoat"];
+const MAN_OUTFITS = ["a burgundy velvet jacket", "a warm taupe suit with an ivory shirt", "a cream linen shirt with rolled sleeves"];
 const WOMAN_LOOKS = [
   "long glossy dark brown waves",
   "an elegant blonde updo",
@@ -114,28 +110,15 @@ const WOMAN_LOOKS = [
   "sleek black hair in soft waves",
   "honey-blonde hair in loose curls",
 ];
-const WOMAN_GOWNS = ["a red satin evening gown", "an emerald silk evening dress", "a champagne-gold sequin gown", "a navy velvet evening dress", "a burgundy off-shoulder gown"];
-const PALETTES = ["warm gold and deep red", "amber and burgundy", "champagne gold and soft rose", "golden hour orange and crimson"];
-const LIGHTING = ["warm golden candlelight", "soft golden spotlight with rim light", "glowing sunset backlight", "warm bokeh string lights"];
+const WOMAN_GOWNS = ["a burgundy satin dress", "a champagne silk dress", "a blush linen dress with a brushed gold brooch"];
 
-const ROMANCE_MOOD: Record<Romance, Record<"female" | "male", string>> = {
-  romantic: {
-    female:
-      "Create a powerful emotional impression of a personal birthday serenade performed especially for the recipient. Elegant romantic atmosphere, subtle sensuality.",
-    male:
-      "Create the feeling of a personal birthday performance especially for him: warm, celebratory, with subtle elegant flirtation.",
-  },
-  family: {
-    female:
-      "Warm, heartfelt and respectful birthday serenade for a beloved mother or grandmother — tender gratitude and celebration, no flirting, no romance.",
-    male:
-      "Warm, heartfelt and respectful birthday performance for a beloved father or grandfather — joyful gratitude and celebration, no flirting, no romance.",
-  },
-  festive: {
-    female: "Joyful, glamorous birthday celebration atmosphere for a dear friend — festive and fun, no romance.",
-    male: "Joyful, stylish birthday celebration atmosphere for a good friend — festive and fun, no romance.",
-  },
+const ROMANCE_MOOD: Record<Romance, string> = {
+  romantic: "An intimate, elegant serenade for a partner, with a warm romantic gaze.",
+  family: "A heartfelt family celebration, expressing gratitude and warmth without flirting.",
+  festive: "A joyful celebration for a friend, festive and playful without romance.",
 };
+
+const CAPTION_AREA = "Keep the bottom quarter of the frame visually quiet throughout: plain softly lit background, no faces, text, instruments or focal details. Karaoke is added later; do not draw captions.";
 
 export function titleSubtitle(occasionType: string): string {
   if (occasionType === "imieniny") return "Piosenka imieninowa";
@@ -151,6 +134,7 @@ export function buildGraphicPrompt(params: {
   profile: RecipientProfile;
   name: string;
   subtitle: string;
+  occasion: string;
   seed: string;
   hobbies?: string;
   withText?: boolean;
@@ -169,25 +153,32 @@ export function buildGraphicPrompt(params: {
   const text =
     params.withText === false
       ? "No text, no letters anywhere in the image."
-      : `Include large, beautiful, perfectly readable decorative typography displaying the recipient's first name exactly as provided: "${name}". Below the name include the exact Polish text: "${subtitle}". Elegant decorative typography matching the scenery, ${vertical ? "placed in the upper third of the frame, above the singer's head" : "placed on the side opposite the singer"} so it never covers the face. No additional text.`;
+      : `Set the name exactly as provided in large deep burgundy editorial serif type: "${name}". Below it set the exact Polish subtitle in a simple dark sans serif: "${subtitle}". Use a plain ivory area with generous safe margins, ${vertical ? "in the upper third above the singer" : "on the left, with the singer on the right"}. Keep faces, ribbons and flowers outside the lettering. Both lines must read at thumbnail size; retain Polish diacritics. No additional text.`;
 
   return [
-    `Create an exceptionally beautiful, luxurious, photorealistic cinematic birthday music video thumbnail ${audience}.`,
+    `Create a personalized musical gift card that doubles as a music video thumbnail ${audience}.`,
+    GIFT_VISUAL_STYLE,
+    `The occasion is ${JSON.stringify(params.occasion)}. Choose one subtle prop specific to this occasion, not to an unrelated celebration. Do not print the occasion as extra text.`,
     singer,
-    `Setting: ${s(SCENERIES, "scenery")}, with ${s(FLOWERS, "flowers")}, floating petals, elegant decorations, glowing golden musical notes and soft bokeh. Color palette: ${s(PALETTES, "palette")}; lighting: ${s(LIGHTING, "lighting")}.${hobby}`,
-    ROMANCE_MOOD[profile.romance][profile.recipientGender],
+    `Setting: ${s(SCENERIES, "scenery")}, with a small arrangement of ${s(FLOWERS, "flowers")} at the edge of the frame.${hobby}`,
+    ROMANCE_MOOD[profile.romance],
     "Premium cinematic photography, realistic skin texture, rich colors, sophisticated composition, highly detailed, high-quality image. Original, non-celebrity face.",
     text,
-    `No watermarks. No logos. No artificial-looking faces. No cartoon aesthetic. ${vertical ? "Vertical 9:16 portrait composition for a phone screen: the singer in the lower two thirds, centered." : "Widescreen 16:9 composition."}`,
+    CAPTION_AREA,
+    `No watermarks. No logos. No artificial-looking faces. No cartoon aesthetic. ${vertical ? "Vertical 9:16 portrait composition: center the singer's face in the middle third." : "Widescreen 16:9 composition."}`,
   ].join(" ");
 }
 
-export const ANIMATION_PROMPT = [
-  "Transform the provided image into a luxurious cinematic animated birthday greeting, 8 seconds long.",
+export function buildAnimationPrompt(occasion: string, profile: RecipientProfile, seconds: number) {
+  return [
+  `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
+  ROMANCE_MOOD[profile.romance],
+  CAPTION_AREA,
   "Preserve the original composition, character identity, facial features, clothing, colors and typography.",
-  "Animate the scene with subtle natural movements: gently falling rose petals, softly flickering candles, shimmering golden lights, delicate background movement, natural blinking, subtle breathing and gentle head movement.",
+  "Keep the original soft ivory light and burgundy accents stable. Animate only details already present: a slight movement of a satin ribbon or flower, natural blinking and subtle breathing. Do not introduce stage lights, confetti or color shifts.",
   "Keep all existing text perfectly static, sharp, readable and unchanged throughout the entire video.",
   "Keep the camera mostly static. No scene transitions, no cuts, no sudden movement, no camera shaking, no facial distortion, no exaggerated mouth movement, no lip synchronization.",
-  "Create a calm, emotionally captivating, romantic atmosphere suitable for seamless looping: the last frame should match the first frame.",
+  "Create a seamless loop: the last frame should match the first frame.",
   "Do not add new objects or text.",
 ].join(" ");
+}

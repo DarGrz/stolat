@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { createHash } from "crypto";
 import { z } from "zod";
+import { GIFT_VISUAL_STYLE } from "@/services/visuals/brand-style";
 import type { MusicStyle, OccasionType, SongMood } from "@/types/order";
 
 export const LYRICS_PROMPT_VERSION = "v2-folkpop-2026-11";
@@ -266,12 +267,12 @@ export function validateLyricsStructure(params: {
 
 function buildScenePrompts(input: LyricsInput): string[] {
   const brand =
-    "Consistent StoLatCi.pl Pixar 3D animation style, deep navy blue (#0F2238) and warm gold (#D8B06A / #FFE0A2) accents with soft golden bokeh lighting, central composition, stable camera, STRICTLY NO people, NO humans, NO faces, NO hands, NO silhouettes, NO text, NO watermarks.";
+    `${GIFT_VISUAL_STYLE} Central composition, stable camera. No people, faces, hands, silhouettes, text or watermarks.`;
   const hobby = input.hobbies ? `, subtle decorative motif inspired by ${input.hobbies}` : "";
   return [
-    `Close-up of an elegant white and gold birthday cake with glowing lit candles, surrounded by fresh pink and cream roses and navy-gold balloons in warm candlelight${hobby}. ${brand}`,
-    `Two crystal champagne flutes with rising golden bubbles beside a bouquet of flowers, golden confetti and soft warm bokeh lights on a celebratory table${hobby}. ${brand}`,
-    `Luxury celebratory still life with golden and navy balloons, glowing candles, flowers and warm festive golden sparkles floating gently in the air. ${brand}`,
+    `An ivory gift box on cream linen; a burgundy bow shifts gently in the window light${hobby}. ${brand}`,
+    `Two crystal glasses beside blush roses on a pale stone table, tiny bubbles rising in the glasses${hobby}. ${brand}`,
+    `Champagne headphones beside a burgundy rose and an ivory envelope, with a soft reflection on the brushed metal${hobby}. ${brand}`,
   ];
 }
 

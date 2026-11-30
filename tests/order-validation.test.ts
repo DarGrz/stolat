@@ -6,6 +6,16 @@ import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
 import { getMusicProvider } from "@/services/music/music-service";
 
 describe("createOrderSchema", () => {
+  it("accepts a manually entered name without a relationship and up to 400 description characters", () => {
+    const input = {
+      recipientName: "łucja", hobbies: "x".repeat(400), email: "klient@example.com",
+      acceptTerms: true, acceptImmediateDelivery: true,
+    };
+    expect(createOrderSchema.parse(input).recipientName).toBe("Łucja");
+    expect(createOrderSchema.safeParse({ ...input, hobbies: "x".repeat(401) }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, email: "" }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, acceptTerms: false }).success).toBe(false);
+  });
   it("accepts valid birthday order", () => {
     const result = createOrderSchema.safeParse({
       occasionType: "urodziny",

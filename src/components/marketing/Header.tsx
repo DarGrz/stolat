@@ -14,13 +14,13 @@ export function Header() {
           <Link href="/#jak" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
             Jak to działa?
           </Link>
-          <Link href="/#przyklady" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
+          <Link href="/przyklady" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
             Przykłady
           </Link>
           <Link href="/#dla-kogo" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
             Dla kogo?
           </Link>
-          <Link href="/#faq" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
+          <Link href="/faq" className="hover:text-[#e8c98b] transition-colors whitespace-nowrap">
             Pytania i odpowiedzi
           </Link>
         </div>

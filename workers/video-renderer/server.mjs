@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm, readFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
+import { buildKaraokeAss } from "./karaoke.mjs";
 
 function escapeXml(str) {
   return String(str || "")
@@ -227,6 +228,7 @@ async function handleRender(body) {
     senderLabel,
     brandLabel,
     verticalSceneUrl,
+    alignedWords,
     shortSeconds = 30,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -255,6 +257,13 @@ async function handleRender(body) {
     const loopPath = await chainScenesAndMakeLoop(scenePaths, workDir);
     const full16x9Path = path.join(workDir, `${orderId}-16x9.mp4`);
     const audioDur = await probeDuration(audioPath);
+    const karaoke = Array.isArray(alignedWords) && alignedWords.length > 0;
+    if (karaoke) {
+      await writeFile(path.join(workDir, "song.ass"), buildKaraokeAss(alignedWords));
+      if (verticalSceneUrl) await writeFile(path.join(workDir, "short.ass"), buildKaraokeAss(alignedWords, true));
+    }
+    const fullOutput = karaoke ? "[karaoke]" : "[vout]";
+    const fullCaptions = karaoke ? ";[vout]ass=song.ass[karaoke]" : "";
 
     let overlay16x9 = recipientName && !titlePath
       ? await buildOverlayPng({
@@ -294,12 +303,12 @@ async function handleRender(body) {
           "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=gbrp[v]",
           "[2:v]scale=1920:1080,format=gbrp,curves=all='0/0 0.06/0 1/1'[t]",
           "[v][t]blend=all_mode=screen,format=yuv420p[vout]",
-        ].join(";"),
-        "-map", "[vout]", "-map", "1:a:0",
+        ].join(";") + fullCaptions,
+        "-map", fullOutput, "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
-      ]);
+      ], { cwd: workDir });
     } else if (card16x9Path) {
       const introDur = 3.5;
       const outroDur = 3.5;
@@ -329,12 +338,12 @@ async function handleRender(body) {
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
         ...inputs,
-        "-filter_complex", filterChain,
-        "-map", "[vout]", "-map", "3:a:0",
+        "-filter_complex", filterChain + fullCaptions,
+        "-map", fullOutput, "-map", "3:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
-      ]);
+      ], { cwd: workDir });
     } else {
       const inputs = ["-stream_loop", "-1", "-i", loopPath, "-i", audioPath];
       if (overlay16x9) inputs.push("-i", overlay16x9);
@@ -346,12 +355,12 @@ async function handleRender(body) {
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
         ...inputs,
-        "-filter_complex", vf,
-        "-map", "[vout]", "-map", "1:a:0",
+        "-filter_complex", vf + fullCaptions,
+        "-map", fullOutput, "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
-      ]);
+      ], { cwd: workDir });
     }
 
     // 2. YouTube Short / Reels from a dedicated 9:16 clip (its own vertical graphic + title):
@@ -380,13 +389,13 @@ async function handleRender(body) {
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
         ...vInputs,
-        "-filter_complex", vFilter,
-        "-map", "[vo]", "-map", "1:a:0",
+        "-filter_complex", vFilter + (karaoke ? ";[vo]ass=short.ass[karaoke]" : ""),
+        "-map", karaoke ? "[karaoke]" : "[vo]", "-map", "1:a:0",
         "-af", `afade=t=out:st=${Math.max(0, dur - 1.5).toFixed(2)}:d=1.5`,
         "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-t", String(dur),
         reelsPath,
-      ]);
+      ], { cwd: workDir });
     }
 
     // 3. Legacy: crop 9:16 and 1:1 directly from the 16:9 loop.

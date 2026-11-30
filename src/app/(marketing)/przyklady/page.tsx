@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { MarketingSubpage } from "@/components/marketing/MarketingSubpage";
 import { DEMO_SONGS } from "@/lib/demo-data";
 
@@ -21,13 +20,7 @@ export default function ExamplesPage() {
             className="rounded-2xl overflow-hidden bg-[#fffaf2] border border-[#e6d6bd] shadow-sm"
           >
             <div className="relative aspect-video w-full">
-              <Image
-                src={song.image}
-                alt={song.title}
-                fill
-                className="object-cover"
-                sizes="(max-width: 768px) 100vw, 33vw"
-              />
+              <video controls playsInline preload="none" poster={song.image} src={song.videoUrl} aria-label={song.title} className="h-full w-full object-cover" />
             </div>
             <div className="p-4">
               <h2 className="font-extrabold text-base">{song.title}</h2>

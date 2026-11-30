@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Script from "next/script";
 import {
   CONSENT_CHANGED_EVENT,
@@ -14,6 +15,7 @@ import {
 
 const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID;
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
+const decisionClass = "rounded-full bg-gradient-to-b from-[#923047] to-[#66102a] px-4 py-2 text-xs font-bold text-[#fff9f3] hover:brightness-110 transition";
 
 function Toggle({
   checked,
@@ -35,7 +37,7 @@ function Toggle({
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-        checked ? "bg-[#d8b06a]" : "bg-white/20"
+        checked ? "bg-[#781932]" : "bg-[#947f77]"
       } ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
     >
       <span
@@ -65,6 +67,7 @@ function getSnapshot(): string | null {
 }
 
 export function CookieConsent() {
+  const isHome = usePathname() === "/";
   // undefined on the server / before hydration → render nothing (no hydration mismatch)
   const raw = useSyncExternalStore(subscribe, getSnapshot, () => undefined);
   const consent = useMemo<ConsentState | null>(
@@ -124,11 +127,13 @@ export function CookieConsent() {
           aria-label="Ustawienia plików cookies"
           className="fixed inset-x-0 bottom-0 z-[60] p-3 sm:p-4 pointer-events-none"
         >
-          <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border border-[#d8b06a]/35 bg-[#081725]/95 px-4 py-3.5 sm:px-5 text-white shadow-2xl backdrop-blur-md">
+          <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border border-[#dfc6b3] bg-[#fff9f3] px-4 py-3.5 sm:px-5 text-[#66102a] shadow-[0_6px_26px_#5721232b]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-              <p className="flex-1 text-xs sm:text-[13px] leading-relaxed text-white/80">
-                Używamy cookies, żeby strona działała i — za Twoją zgodą — żeby mierzyć ruch i skuteczność reklam.{" "}
-                <Link href="/polityka-prywatnosci#cookies" className="underline text-[#e8c98b] hover:text-white">
+              <p className="flex-1 text-xs sm:text-[13px] leading-relaxed text-[#503b3c]">
+                {isHome
+                  ? "Używamy cookies, żeby strona działała. Za Twoją zgodą mierzymy też ruch i skuteczność reklam."
+                  : "Używamy cookies, żeby strona działała i — za Twoją zgodą — żeby mierzyć ruch i skuteczność reklam."}{" "}
+                <Link href="/polityka-prywatnosci#cookies" className="underline text-[#66102a] hover:text-[#873b22]">
                   Więcej
                 </Link>
               </p>
@@ -136,7 +141,7 @@ export function CookieConsent() {
                 <button
                   type="button"
                   onClick={() => setShowSettings((v) => !v)}
-                  className="px-2 py-2 text-xs font-semibold text-white/70 hover:text-white underline-offset-2 hover:underline"
+                  className="px-2 py-2 text-xs font-semibold underline-offset-2 hover:underline"
                   aria-expanded={showSettings}
                 >
                   Ustawienia
@@ -144,14 +149,14 @@ export function CookieConsent() {
                 <button
                   type="button"
                   onClick={() => decide({ analytics: false, marketing: false })}
-                  className="rounded-full border border-white/30 px-4 py-2 text-xs font-bold text-white hover:border-white/60 hover:bg-white/5 transition-colors"
+                  className={decisionClass}
                 >
                   Odrzuć
                 </button>
                 <button
                   type="button"
                   onClick={() => decide({ analytics: true, marketing: true })}
-                  className="rounded-full border border-[#f6d18b] bg-gradient-to-b from-[#ffe0a2] via-[#e8b465] to-[#bc792d] px-4 py-2 text-xs font-extrabold text-[#111b25] hover:brightness-105 transition"
+                  className={decisionClass}
                 >
                   Akceptuję
                 </button>
@@ -159,25 +164,25 @@ export function CookieConsent() {
             </div>
 
             {showSettings && (
-              <div className="mt-3 border-t border-white/10 pt-3 space-y-2.5">
+              <div className="mt-3 border-t border-[#e8d4c6] pt-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-bold">Niezbędne</p>
-                    <p className="text-[11px] text-white/60">Działanie strony, płatności i bezpieczeństwo. Zawsze aktywne.</p>
+                    <p className="text-[11px] text-[#645052]">Działanie strony, płatności i bezpieczeństwo. Zawsze aktywne.</p>
                   </div>
                   <Toggle checked disabled label="Niezbędne cookies" />
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-bold">Analityczne</p>
-                    <p className="text-[11px] text-white/60">Anonimowe statystyki odwiedzin (np. Google Analytics).</p>
+                    <p className="text-[11px] text-[#645052]">Anonimowe statystyki odwiedzin (np. Google Analytics).</p>
                   </div>
                   <Toggle checked={analytics} onChange={setAnalytics} label="Analityczne cookies" />
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-bold">Marketingowe</p>
-                    <p className="text-[11px] text-white/60">Pomiar i personalizacja reklam (Google, Meta).</p>
+                    <p className="text-[11px] text-[#645052]">Pomiar i personalizacja reklam (Google, Meta).</p>
                   </div>
                   <Toggle checked={marketing} onChange={setMarketing} label="Marketingowe cookies" />
                 </div>
@@ -185,7 +190,7 @@ export function CookieConsent() {
                   <button
                     type="button"
                     onClick={() => decide({ analytics, marketing })}
-                    className="rounded-full border border-[#d8b06a]/60 px-4 py-2 text-xs font-bold text-[#ffe0a2] hover:bg-[#d8b06a]/10 transition-colors"
+                    className={decisionClass}
                   >
                     Zapisz wybór
                   </button>

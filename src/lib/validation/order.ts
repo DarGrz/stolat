@@ -28,7 +28,7 @@ export const songMoodSchema = z.enum([
 export const createOrderSchema = z
   .object({
     occasionType: occasionSchema.default("urodziny"),
-    recipientType: recipientTypeSchema,
+    recipientType: recipientTypeSchema.optional(),
     customOccasion: z.string().trim().max(100).optional(),
     recipientName: z
       .string()
@@ -40,7 +40,7 @@ export const createOrderSchema = z
     age: z
       .union([z.number().int().min(1).max(120), z.null(), z.undefined()])
       .optional(),
-    hobbies: z.string().trim().max(200).optional(),
+    hobbies: z.string().trim().min(1).max(400).optional(),
     musicStyle: musicStyleSchema.default("auto"),
     mood: songMoodSchema.default("wesola"),
     email: z

@@ -108,6 +108,7 @@ export interface OrderRecord {
       durationSeconds?: number;
       /** Seconds until the first sung word (Kie timestamped lyrics). */
       vocalStartSeconds?: number;
+      alignedWords?: TimedWord[];
       qc: {
         ok: boolean;
         score: number;
@@ -188,6 +189,12 @@ export interface OrderRecord {
   };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TimedWord {
+  word: string;
+  startS: number;
+  endS: number;
 }
 
 export interface DemoSong {

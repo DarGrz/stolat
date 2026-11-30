@@ -28,5 +28,7 @@ npm run build
 
 ## Status integracji
 
-- **UI / Landing / Formularz / Podstrony SEO i prawne**: zaimplementowane z grafikami wysokiej rozdzielczości (`1376×768`) oraz wektorowym logo SVG.
+Nowe miniatury teledysków i kartki korzystają ze wspólnej palety strony: kremowe tło, bordo i drobne złote akcenty. Prompty przewidują osobne miejsce na imię i podpis, również w pionowych klipach. Zmiana stylu nie regeneruje wcześniej zapisanych grafik.
+
+- **Strona główna**: responsywna kompozycja z grafikami WebP. Przycisk w sekcji powitalnej prowadzi do formularza bezpośrednio pod nią. Imię odbiorcy wpisuje się ręcznie; formularz wymaga adresu e-mail i zgód przed płatnością.
 - **Checkout / Webhook Stripe / Fakturownia / Gemini / Muzyka / Veo / FFmpeg / Social Publisher**: przygotowane kontrakty API, walidacja serwerowa, hashowanie tokenów, idempotencja webhooków i tryb `mock` do czasu konfiguracji kluczy produkcyjnych w `.env.local`.

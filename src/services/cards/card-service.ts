@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
+import { GIFT_VISUAL_STYLE } from "@/services/visuals/brand-style";
 
 export interface CardGenerationInput {
   recipientName: string;
@@ -12,11 +13,9 @@ export interface CardGenerationInput {
 }
 
 const CARD_COMPOSITIONS = [
-  "On the left: a white frosted celebration cake with intricate gold filigree and lit golden candles; in the center foreground: two crystal champagne flutes clinking; on the right: navy-and-gold gift boxes with satin ribbons and metallic navy-and-gold balloons.",
-  "On the left: a lush bouquet of cream and blush roses in a crystal vase with golden fairy lights; on the right: an elegant celebratory cake with glowing candles and two crystal champagne flutes on a dark wood table, framed by navy and gold balloons.",
-  "A grand festive table centerpiece in the lower foreground with a golden champagne bucket, two sparkling flutes, scattered golden star confetti, warm glowing pillar candles, and deep navy-and-gold silk gift boxes under a soft arch of gold and navy balloons.",
-  "Cozy luxury evening terrace aesthetic in deep navy and gold: warm glowing lanterns on the left, a delicate floral cake with golden sparklers on the right, fresh white roses in the lower center, and floating golden bokeh lights in the upper background.",
-  "Festive celebratory arrangement featuring a sparkling golden cake stand in the lower right, a bouquet of golden-lit roses and navy gift boxes on the left, golden confetti ribbons across a navy table runner, and clear confetti balloons framing the top corners.",
+  "An ivory gift box with a burgundy satin bow and a blank gold music-note charm in the lower right corner.",
+  "A single burgundy rose beside champagne headphones on cream linen, arranged along the lower edge.",
+  "A record sleeve in ivory paper tied with a wine-red ribbon, a sliver of vinyl visible, set off to one side.",
 ] as const;
 
 const ASPECT_DIMENSIONS: Record<"16:9" | "9:16" | "1:1", { width: number; height: number }> = {
@@ -51,10 +50,10 @@ export function buildCelebrationCardPrompt(input: CardGenerationInput): string {
     : "";
 
   return [
-    `A luxury celebratory Pixar 3D background in ${aspectRatio} on a deep navy blue (#0F2238) background with warm golden bokeh lights and subtle golden sparkles.`,
+    `Create a ${aspectRatio} greeting card background. ${GIFT_VISUAL_STYLE}`,
     composition,
     hobbyHint,
-    `Leave the upper-middle area clean and softly darkened for centered typography.`,
+    "Keep the middle and upper middle plain ivory for a centered title added later.",
     `STRICTLY NO text, NO letters, NO numbers, NO words, NO people, NO humans, NO hands, NO faces, NO hanging banners, NO real-world brand logos, NO watermarks.`,
   ]
     .filter(Boolean)
@@ -116,9 +115,8 @@ export async function generateCelebrationCard(
   const svg = `<svg width="${dims.width}" height="${dims.height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="boxFill" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#091829" stop-opacity="0.82"/>
-        <stop offset="50%" stop-color="#0f2238" stop-opacity="0.78"/>
-        <stop offset="100%" stop-color="#091829" stop-opacity="0.82"/>
+        <stop offset="0%" stop-color="#fffaf5" stop-opacity="0.97"/>
+        <stop offset="100%" stop-color="#f8eee5" stop-opacity="0.95"/>
       </linearGradient>
       <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#d8b06a"/>
@@ -147,7 +145,7 @@ export async function generateCelebrationCard(
       </filter>
     </defs>
 
-    <!-- Frosted navy frame with shiny gold border -->
+    <!-- Ivory panel with a gold edge -->
     <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="26" fill="url(#boxFill)" stroke="url(#goldBorder)" stroke-width="2.5"/>
     <!-- Top & bottom shiny gold edge flares -->
     <ellipse cx="${cx}" cy="${boxY}" rx="${Math.round(boxW * 0.14)}" ry="5" fill="url(#edgeFlare)"/>
@@ -155,11 +153,10 @@ export async function generateCelebrationCard(
 
     <!-- Occasion label with flanking thin lines -->
     <line x1="${cx - Math.round(boxW * 0.24)}" y1="${subY - Math.round(subFont * 0.35)}" x2="${cx - Math.round(boxW * 0.13)}" y2="${subY - Math.round(subFont * 0.35)}" stroke="#d8b06a" stroke-opacity="0.65" stroke-width="1.2"/>
-    <text x="${cx}" y="${subY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${subFont}" font-weight="600" letter-spacing="5" fill="#ffe0a2" filter="url(#luxuryShadow)">${escapeXml(topLabel.toUpperCase())}</text>
+    <text x="${cx}" y="${subY}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${subFont}" font-weight="600" letter-spacing="5" fill="#503b3c">${escapeXml(topLabel.toUpperCase())}</text>
     <line x1="${cx + Math.round(boxW * 0.13)}" y1="${subY - Math.round(subFont * 0.35)}" x2="${cx + Math.round(boxW * 0.24)}" y2="${subY - Math.round(subFont * 0.35)}" stroke="#d8b06a" stroke-opacity="0.65" stroke-width="1.2"/>
 
-    <!-- Main metallic gold title -->
-    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${titleFont}" font-weight="700" fill="url(#goldMetallic)" filter="url(#luxuryShadow)">${mainTitle}</text>
+    <text x="${cx}" y="${titleY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${titleFont}" font-weight="700" fill="#66102a">${mainTitle}</text>
 
     <!-- Ornamental gold divider with golden fireworks & balloons -->
     <line x1="${cx - lineHalf}" y1="${ornamentY}" x2="${cx - 46}" y2="${ornamentY}" stroke="url(#goldLine)" stroke-width="1.5"/>
@@ -185,7 +182,7 @@ export async function generateCelebrationCard(
 
     ${
       senderText
-        ? `<text x="${cx}" y="${senderY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${senderFont}" font-weight="500" fill="#f8f6f2" filter="url(#luxuryShadow)">${senderText}</text>`
+        ? `<text x="${cx}" y="${senderY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${senderFont}" font-weight="500" fill="#503b3c">${senderText}</text>`
         : ""
     }
   </svg>`;
