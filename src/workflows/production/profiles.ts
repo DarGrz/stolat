@@ -128,7 +128,7 @@ export function selectPerformance(seed: string, lead: Performance["lead"]): Perf
   return { kind: pick(["solo", "duet", "orchestra"] as const, seed, "performers"), lead };
 }
 
-function performerDescription(performance: Performance): string {
+export function performerDescription(performance: Performance): string {
   if (performance.kind === "duet") {
     return "Exactly two adult singers, one man and one woman, performing as a duet; no other performers.";
   }
@@ -167,7 +167,7 @@ export function buildGraphicPrompt(params: {
   seed: string;
   hobbies?: string;
   withText?: boolean;
-  performerStage?: boolean;
+  performance?: Performance;
   /** "vertical" = 9:16 graphic for YouTube Shorts. */
   orientation?: "horizontal" | "vertical";
 }): string {
@@ -179,8 +179,8 @@ export function buildGraphicPrompt(params: {
       .replace("as the dominant background", "for the dedication panel and decorative details")
       .replace("Soft window light", "Soft natural light suited to the scene"),
     "Keep the palette burgundy, gold and cream with deep navy accents. Use a calm scenic background behind the decorations; keep a clear, light cream area behind the large dedication for strong contrast and readability.",
-    params.performerStage
-      ? "Show an empty small stage beside the dedication, without covering its text or the karaoke area. No people, performers, portraits, faces, hands, silhouettes or human reflections."
+    params.performance
+      ? `Show the following performers already present near the side edges of the card: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire, visibly ready to sing or play. Keep the entire dedication and wish completely unobstructed and readable at thumbnail size, and leave the karaoke area clear.`
       : "Still life and scenery only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
     pick(BACKGROUNDS, seed, "background"), pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
     "Always include clearly visible wrapped presents and champagne as decorative still-life objects, arranged around the dedication without obscuring it or the karaoke area.",
@@ -216,12 +216,13 @@ export function buildAnimationPrompt(occasion: string, seconds: number, performa
   return [
   `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
   CAPTION_AREA,
-  "Begin with the empty stage in the supplied image. Immediately after the opening frame, the following performers enter the stage and start their performance:",
+  "Begin with the performers already visible at the sides of the supplied card. If an older supplied card has no performers, introduce them at the sides at the start of the animation:",
   performerDescription(performance),
-  "Performers are attractive adults, tastefully styled and dressed in elegant formal attire. Keep them beside the dedication, without covering its text or the karaoke area. Preserve their identity and number once they appear.",
+  "Performers are attractive adults, tastefully styled and dressed in elegant formal attire. The singer or singers perform while any instrumental musicians play without singing. Preserve their identity and number throughout.",
+  "They gradually move closer to the centre while performing. For the first two seconds of this animation keep all dedication text and the wish unobstructed; after that they may slightly overlap the outer edges of the lettering, without hiding the names or making the dedication unreadable. Keep the karaoke area unobstructed.",
   "Preserve the original composition, colors and typography.",
   "Gently animate objects already present: flickering candles, softly bobbing balloons, a rose petal or satin ribbon moving in the air.",
-  "Keep all existing text perfectly static, sharp, readable and unchanged throughout the entire video.",
+  "Keep the original text static, sharp and unchanged, even when its outer edges are slightly overlapped by performers.",
   "Lock the camera. No scene transitions, cuts, sudden movements or camera shake.",
   "By the final seconds, the performers have settled into a gentle, continuous performance suitable for looping.",
   "Do not add new text.",

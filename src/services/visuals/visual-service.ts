@@ -7,7 +7,8 @@ import {
   inspectGraphicWithOpenAI,
   type Usage,
 } from "@/services/openai/openai-service";
-import { dedicationInstructions, shortCardWish, type CardDedication } from "@/workflows/production/profiles";
+import { dedicationInstructions, performerDescription, shortCardWish, type CardDedication } from "@/workflows/production/profiles";
+import type { Performance } from "@/types/order";
 
 /**
  * One graphic per order (GPT Image, typography included) → used as the YouTube thumbnail
@@ -88,12 +89,17 @@ async function inspectCard(image: Buffer, instruction: string): Promise<{ text: 
 
 export async function verifyGraphicText(
   image: Buffer,
-  dedication: CardDedication
+  dedication: CardDedication,
+  performance?: Performance,
 ): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
   const { text: read, usage } = await inspectCard(image, [
     "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
     dedicationInstructions(dedication),
-    "Accept only if every required detail is visible, spelled correctly in Polish (including inflections and digits), no extra age, sender or words appear, and there are no people. Reply exactly PASS if all checks pass, otherwise FAIL.",
+    "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
+    performance
+      ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)}`
+      : "There must be no people.",
+    "Reply exactly PASS if all checks pass, otherwise FAIL.",
   ].join(" "));
   const ok = read.trim() === "PASS";
   if (!ok) console.warn("[visuals] Dedication card failed visual verification.");

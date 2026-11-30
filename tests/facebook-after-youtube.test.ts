@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   upload: vi.fn(),
   fetch: vi.fn(),
+  facebook: vi.fn(),
   events: [] as string[],
 }));
 
@@ -16,8 +17,9 @@ vi.mock("@/lib/orders-store", () => ({
 vi.mock("@/lib/storage", () => ({ downloadFromStorage: vi.fn().mockResolvedValue(Buffer.from("video")) }));
 vi.mock("@/services/openai/openai-service", () => ({ getOpenAI: () => null }));
 vi.mock("@/services/youtube/youtube-service", () => ({ uploadYouTubeVideo: mocks.upload }));
+vi.mock("@/workflows/production/facebook", () => ({ publishFacebookOrder: mocks.facebook }));
 
-import { advanceProduction } from "@/workflows/production/pipeline";
+import { advanceProduction, kickProduction } from "@/workflows/production/pipeline";
 
 const order: OrderRecord = {
   id: "order", tokenHash: "hash", occasionType: "custom", recipientName: "Anna",
@@ -39,11 +41,11 @@ beforeEach(() => {
   mocks.save.mockImplementation(async (saved: OrderRecord) => {
     mocks.events.push(`save:${saved.productionState}`);
   });
-  mocks.fetch.mockImplementation(async (_url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as { kind: string };
-    mocks.events.push(`facebook:${body.kind}`);
-    return { ok: true, status: 202 };
+  // Facebook runs in the same invocation: a self-call chain is rejected by Vercel (HTTP 508).
+  mocks.facebook.mockImplementation(async (_orderId: string, kind: string) => {
+    mocks.events.push(`facebook:${kind}`);
   });
+  mocks.fetch.mockResolvedValue({ ok: true, status: 202 });
   vi.stubGlobal("fetch", mocks.fetch);
   vi.stubEnv("FACEBOOK_PUBLISH_ENABLED", "true");
 });
@@ -77,7 +79,26 @@ describe("Facebook follows YouTube", () => {
     mocks.upload.mockResolvedValue({ status: "failed", error: "Upload failed" });
     await advanceProduction(order.id);
     expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.facebook).not.toHaveBeenCalled();
+  });
+
+  it("publishes to Facebook without calling our own endpoint", async () => {
+    mocks.upload.mockResolvedValue({ status: "uploaded", videoId: "id" });
+    await advanceProduction(order.id);
+    expect(mocks.facebook).toHaveBeenCalledTimes(2);
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps delivering when Facebook publication throws", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.upload.mockResolvedValue({ status: "uploaded", videoId: "id" });
+    mocks.facebook.mockRejectedValue(new Error("Graph API down"));
+    try {
+      await expect(advanceProduction(order.id)).resolves.toBe(true);
+      expect(mocks.events).toContain("save:published");
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("retries a failed Short without uploading the full video again", async () => {
@@ -90,5 +111,27 @@ describe("Facebook follows YouTube", () => {
     await advanceProduction(order.id);
     expect(mocks.upload).toHaveBeenCalledTimes(1);
     expect(mocks.events).toContain("facebook:reel");
+  });
+
+  it("logs the Vercel error code without logging the response body", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.fetch.mockResolvedValue(new Response("INFINITE_LOOP_DETECTED private@example.com", {
+      status: 508,
+      headers: { "x-vercel-error": "INFINITE_LOOP_DETECTED" },
+    }));
+    try {
+      await kickProduction(order.id);
+      expect(log).toHaveBeenCalledWith("[production-trigger]", {
+        endpoint: "/api/production/advance",
+        orderId: order.id,
+        stage: "Production",
+        status: 508,
+        vercelError: "INFINITE_LOOP_DETECTED",
+        responseCode: "INFINITE_LOOP_DETECTED",
+      });
+      expect(JSON.stringify(log.mock.calls)).not.toContain("private@example.com");
+    } finally {
+      log.mockRestore();
+    }
   });
 });

@@ -34,6 +34,41 @@ interface OrderStatusClientProps {
   media: OrderMedia | null;
 }
 
+export function pollOrderStatus(
+  token: string,
+  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">) => void,
+): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout>;
+  const controller = new AbortController();
+
+  async function poll() {
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(token)}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        console.error("[order-status] Status request failed:", res.status);
+      } else {
+        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">;
+        if (!stopped) onStatus(data);
+      }
+    } catch {
+      if (!stopped) console.error("[order-status] Status request or response failed");
+    } finally {
+      if (!stopped) timer = setTimeout(poll, 6000);
+    }
+  }
+
+  timer = setTimeout(poll, 6000);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    controller.abort();
+  };
+}
+
 export function OrderStatusClient({ token, initialOrder, media }: OrderStatusClientProps) {
   const [order, setOrder] = useState(initialOrder);
 
@@ -43,26 +78,17 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
   );
   useEffect(() => {
     if (isFinal) return;
-    const id = window.setInterval(async () => {
-      try {
-        const res = await fetch(`/api/orders/${encodeURIComponent(token)}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">;
-        if (data.fulfillmentStatus === "completed") {
-          // Reload so the server renders fresh download links and the thumbnail.
-          window.location.reload();
-          return;
-        }
-        setOrder((prev) =>
-          prev.paymentStatus === data.paymentStatus && prev.fulfillmentStatus === data.fulfillmentStatus
-            ? prev
-            : { ...prev, paymentStatus: data.paymentStatus, fulfillmentStatus: data.fulfillmentStatus }
-        );
-      } catch {
-        // network hiccup — try again on the next tick
+    return pollOrderStatus(token, (data) => {
+      if (data.fulfillmentStatus === "completed") {
+        window.location.reload();
+        return;
       }
-    }, 6000);
-    return () => window.clearInterval(id);
+      setOrder((prev) =>
+        prev.paymentStatus === data.paymentStatus && prev.fulfillmentStatus === data.fulfillmentStatus
+          ? prev
+          : { ...prev, paymentStatus: data.paymentStatus, fulfillmentStatus: data.fulfillmentStatus }
+      );
+    });
   }, [token, isFinal]);
 
   return (

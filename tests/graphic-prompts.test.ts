@@ -45,11 +45,13 @@ describe("dedication card prompts", () => {
     expect(kinds).toEqual(new Set(["solo", "duet", "orchestra"]));
   });
 
-  it("requests an empty stage only for the new performer animation", () => {
-    const stage = buildGraphicPrompt({ dedication, seed: "order-1", performerStage: true });
+  it("places the selected performers beside unobstructed text on the initial card", () => {
+    const stage = buildGraphicPrompt({ dedication, seed: "order-1", performance: { kind: "duet", lead: "male" } });
     const legacy = buildGraphicPrompt({ dedication, seed: "order-1" });
-    expect(stage).toContain("empty small stage");
-    expect(stage).toContain("No people");
+    expect(stage).toContain("already present near the side edges");
+    expect(stage).toContain("one man and one woman");
+    expect(stage).toContain("completely unobstructed and readable at thumbnail size");
+    expect(stage).not.toContain("No people");
     expect(legacy).toContain("Still life and scenery only");
   });
 
@@ -61,9 +63,13 @@ describe("dedication card prompts", () => {
     [{ kind: "duet", lead: "male" }, "one man and one woman", "one male and one female singer", null],
   ] as const)("matches animation performers and music for %o", (performance, visual, vocal, excluded) => {
     const animation = buildAnimationPrompt("Urodziny", 8, performance);
+    const graphic = buildGraphicPrompt({ dedication, seed: "order-1", performance });
     const music = buildMusicStyle(RECIPIENT_PROFILES.przyjaciolka, false, performance);
-    expect(animation).toContain("Begin with the empty stage");
+    expect(animation).toContain("performers already visible at the sides");
+    expect(animation).toContain("first two seconds of this animation");
+    expect(animation).toContain("slightly overlap the outer edges");
     expect(animation).toContain(visual);
+    expect(graphic).toContain(visual);
     expect(animation).toContain("elegant formal attire");
     expect(music.style).toContain(vocal);
     if (excluded) expect(music.exclude).toContain(excluded);

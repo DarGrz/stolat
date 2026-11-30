@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OrderStatusClient, type OrderMedia } from "@/components/order/OrderStatusClient";
+import { OrderStatusClient, pollOrderStatus, type OrderMedia } from "@/components/order/OrderStatusClient";
 import type { OrderRecord } from "@/types/order";
 
 const order: Omit<OrderRecord, "email" | "tokenHash"> = {
@@ -30,6 +30,12 @@ const media: OrderMedia = {
   youtubeUrl: "https://youtube.com/watch?v=test",
 };
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 describe("order status", () => {
   it("shows an approximate time while a paid order is in progress", () => {
     const html = renderToStaticMarkup(createElement(OrderStatusClient, { token: "test", initialOrder: order, media: null }));
@@ -52,5 +58,28 @@ describe("order status", () => {
     expect(html).toContain("Coś poszło nie tak");
     expect(html).not.toContain("Twoja piosenka powstaje");
     expect(html).not.toContain("Przybliżony czas realizacji:");
+  });
+
+  it("waits for a status request to finish before scheduling the next one", async () => {
+    vi.useFakeTimers();
+    let resolveRequest!: (response: Response) => void;
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      () => new Promise<Response>((resolve) => { resolveRequest = resolve; }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onStatus = vi.fn();
+    const stop = pollOrderStatus("token", onStatus);
+
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveRequest(new Response(JSON.stringify({ paymentStatus: "paid", fulfillmentStatus: "generating_assets" })));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onStatus).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    stop();
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

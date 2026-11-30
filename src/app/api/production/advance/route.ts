@@ -1,10 +1,12 @@
 import { NextResponse, after } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { advanceProduction, internalSecret, kickProduction } from "@/workflows/production/pipeline";
+import { internalSecret, kickProduction, runProductionSteps } from "@/workflows/production/pipeline";
 
 export const runtime = "nodejs";
 // Scenes, rendering and YouTube upload can take a few minutes.
 export const maxDuration = 300;
+// Leave a margin before maxDuration for saving state and the hand-off request.
+const DEADLINE_MS = 285_000;
 
 function authorized(req: Request): boolean {
   const header = req.headers.get("authorization") || "";
@@ -12,7 +14,7 @@ function authorized(req: Request): boolean {
   return header.length === expected.length && timingSafeEqual(Buffer.from(header), Buffer.from(expected));
 }
 
-/** Internal: runs one production step in this invocation, then chains the next one. */
+/** Internal: runs as many production steps as fit in this invocation, then hands off. */
 export async function POST(req: Request) {
   if (!authorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -22,9 +24,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid orderId" }, { status: 400 });
   }
 
+  const startedAt = Date.now();
   after(async () => {
-    const progressed = await advanceProduction(orderId);
-    if (progressed) await kickProduction(orderId);
+    const result = await runProductionSteps(orderId, startedAt + DEADLINE_MS);
+    if (result === "out_of_time") await kickProduction(orderId);
   });
 
   return NextResponse.json({ accepted: true }, { status: 202 });

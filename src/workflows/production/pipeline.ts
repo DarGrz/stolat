@@ -31,6 +31,7 @@ import {
 import { PRICES, addCost } from "@/lib/costs";
 import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
+import { publishFacebookOrder } from "@/workflows/production/facebook";
 import type { OrderRecord } from "@/types/order";
 
 /**
@@ -71,6 +72,27 @@ function internalBaseUrl(): string {
   return APP_CONFIG.siteUrl.replace(/\/$/, "");
 }
 
+async function triggerFailure(response: Response, endpoint: string, orderId: string, stage: string): Promise<Error> {
+  const vercelError = response.headers.get("x-vercel-error");
+  const safeVercelError = vercelError && /^[A-Z0-9_]{1,80}$/.test(vercelError) ? vercelError : null;
+  let knownBodyCode: string | null = null;
+  try {
+    const body = await response.text();
+    if (body.includes("INFINITE_LOOP_DETECTED")) knownBodyCode = "INFINITE_LOOP_DETECTED";
+  } catch {
+    console.error("[production-trigger] Failed to read response body:", endpoint, orderId, stage);
+  }
+  console.error("[production-trigger]", {
+    endpoint,
+    orderId,
+    stage,
+    status: response.status,
+    vercelError: safeVercelError,
+    responseCode: knownBodyCode,
+  });
+  return new Error(`${stage} trigger returned HTTP ${response.status}`);
+}
+
 /** Triggers the next pipeline step in a fresh serverless invocation (returns quickly). */
 export async function kickProduction(orderId: string): Promise<void> {
   const controller = new AbortController();
@@ -86,7 +108,7 @@ export async function kickProduction(orderId: string): Promise<void> {
       signal: controller.signal,
       redirect: "error",
     });
-    if (!response.ok) throw new Error(`Production trigger returned HTTP ${response.status}`);
+    if (!response.ok) throw await triggerFailure(response, "/api/production/advance", orderId, "Production");
   } catch (err) {
     console.error("[pipeline] kick failed:", orderId, err);
   } finally {
@@ -106,11 +128,24 @@ export async function kickFacebookPublication(orderId: string, kind: "video" | "
       signal: controller.signal,
       redirect: "error",
     });
-    if (!response.ok) throw new Error(`Facebook trigger returned HTTP ${response.status}`);
+    if (!response.ok) throw await triggerFailure(response, "/api/production/facebook", orderId, `Facebook ${kind}`);
   } catch (error) {
     console.error("[facebook] trigger failed:", orderId, kind, error);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Publishes to Facebook inside the current invocation. Calling our own endpoint from a
+ * pipeline step chains too many self-invocations and Vercel rejects it (HTTP 508).
+ */
+async function publishFacebookInProcess(orderId: string, kind: "video" | "reel"): Promise<void> {
+  if (process.env.FACEBOOK_PUBLISH_ENABLED !== "true") return;
+  try {
+    await publishFacebookOrder(orderId, kind);
+  } catch (error) {
+    console.error("[facebook] publication failed:", orderId, kind, error);
   }
 }
 
@@ -280,17 +315,17 @@ async function produceGraphic(
   let image: Buffer | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await generateGraphic(
-      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation, performerStage: Boolean(order.performance) }),
+      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation, performance: order.performance }),
       orientation
     );
     logUsage(order, step, res.usage);
-    const check = await verifyGraphicText(res.image, dedication);
+    const check = await verifyGraphicText(res.image, dedication, order.performance);
     logUsage(order, `${step}-check`, check.usage);
     image = res.image;
     if (check.ok) return { image, textOk: true };
   }
   const clean = await generateGraphic(
-    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation, performerStage: Boolean(order.performance) }),
+    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation, performance: order.performance }),
     orientation
   );
   logUsage(order, step, clean.usage);
@@ -610,11 +645,11 @@ async function stepYouTube(order: OrderRecord) {
   }
   await save(order, "published", { lastError: undefined });
   if (order.youtubeResult?.status === "uploaded" && order.youtubeResult.videoId) {
-    await kickFacebookPublication(order.id, "video");
+    await publishFacebookInProcess(order.id, "video");
   }
   if (order.youtubeResult?.status === "uploaded" && order.youtubeResult.videoId
     && order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
-    await kickFacebookPublication(order.id, "reel");
+    await publishFacebookInProcess(order.id, "reel");
   }
 }
 
@@ -645,9 +680,9 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
     }
     await save(order, "completed", { youtubeResult });
     if (youtubeResult.status === "uploaded") {
-      await kickFacebookPublication(order.id, "video");
+      await publishFacebookInProcess(order.id, "video");
       if (order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
-        await kickFacebookPublication(order.id, "reel");
+        await publishFacebookInProcess(order.id, "reel");
       }
       uploaded++;
     } else {
@@ -760,6 +795,31 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   } catch (err) {
     return fail(order, step.retry, err);
   }
+}
+
+/** Worst-case duration of the step that starts from each state (incl. waiting for providers). */
+const STEP_BUDGET_MS: Partial<Record<State, number>> = {
+  paid: 90_000,
+  queued: 90_000,
+  lyrics_ready: 200_000,
+  audio_review: 240_000,
+  video_review: 90_000,
+  published: 30_000,
+};
+
+/**
+ * Runs consecutive steps in this invocation while the next one still fits before `deadline`.
+ * Vercel rejects deep chains of a function calling itself (HTTP 508 INFINITE_LOOP_DETECTED),
+ * so a hop to a fresh invocation is the exception, not one per step.
+ * Returns "out_of_time" when a step is due but has to run in a new invocation.
+ */
+export async function runProductionSteps(orderId: string, deadline: number): Promise<"idle" | "out_of_time"> {
+  while (await advanceProduction(orderId)) {
+    const order = await orderStore.findByIdAsync(orderId);
+    const budget = STEP_BUDGET_MS[(order?.productionState ?? "") as State] ?? 0;
+    if (Date.now() + budget > deadline) return "out_of_time";
+  }
+  return "idle";
 }
 
 /** Triggers production for every unfinished order (watchdog / cron). */
