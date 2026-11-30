@@ -145,7 +145,8 @@ export function performerDescription(performance: Performance): string {
     ? `One adult ${singer} performing with an orchestra of adult instrumental musicians; no other singers.`
     : `One adult ${singer} performing alone; no other performers.`;
 }
-const CAPTION_AREA = "Keep the bottom quarter quiet and free of lettering and focal details for karaoke added later.";
+/** The picture fills the whole frame; karaoke is drawn on its own cream backing on top (both formats). */
+const CAPTION_AREA = "Extend the scene and decorations all the way to the bottom edge of the frame, with no empty, plain or faded band at the bottom. Keep the lowest fifth free of lettering and faces, because karaoke subtitles on their own backing will be overlaid there later.";
 
 export interface CardDedication {
   recipient: string;
@@ -170,6 +171,25 @@ export function dedicationInstructions(data: CardDedication) {
  * One high-quality 16:9 graphic with typography: YouTube thumbnail and video source at once.
  * `withText: false` makes a text-free card (not used by the pipeline any more).
  */
+/**
+ * 16:9 with performers: a central dedication badge with the performers standing just behind
+ * its side edges (seen from the waist up), so the card has depth as in the 9:16 version.
+ */
+function horizontalPerformerLayout(performance: Performance): string {
+  const placement = performance.kind === "duet"
+    ? "One singer stands just behind the left edge of the badge and the other just behind the right edge, turned slightly towards each other and towards the badge."
+    : performance.kind === "orchestra"
+      ? "The lead singer stands just behind one side edge of the badge; the instrumental musicians play softly in the background behind the badge, smaller and partly hidden by it. Flowers, champagne and gifts balance the other side."
+      : "The singer stands just behind the left edge of the badge, turned slightly towards it; flowers, champagne and gifts balance the right side.";
+  return [
+    `Show the following performers: ${performerDescription(performance)}`,
+    "They are attractive adults in elegant formal attire, seen from the waist up, singing into microphones with joyful expressions.",
+    "A large ornate dedication badge in the centre of the frame sits in front of them and overlaps their lower bodies and inner arms, giving the card depth.",
+    placement,
+    "Their faces, hands and microphones stay fully visible beside the badge and never cover any lettering. The badge carries the whole dedication and wish, completely unobstructed and readable at thumbnail size.",
+  ].join(" ");
+}
+
 export function buildGraphicPrompt(params: {
   dedication: CardDedication;
   seed: string;
@@ -190,10 +210,13 @@ export function buildGraphicPrompt(params: {
       .replace("Soft window light", "Soft natural light suited to the scene"),
     "Keep the palette burgundy, gold and cream with deep navy accents. Use a calm scenic background behind the decorations; keep a clear, light cream area behind the large dedication for strong contrast and readability.",
     params.customScene
-      ? `Art direction for this card, which takes priority over the default palette, background, decorations and people rules below where they conflict: ${JSON.stringify(params.customScene)}. Never let it change the required lettering, its readability or the quiet karaoke area.`
+      ? `Art direction for this card, which takes priority over the default palette, background, decorations and people rules below where they conflict: ${JSON.stringify(params.customScene)}. Never let it change the required lettering, its readability or the karaoke area.`
       : "",
-    params.performance
-      ? `Show the following performers already present near the side edges of the card: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire, visibly ready to sing or play. Keep the entire dedication and wish completely unobstructed and readable at thumbnail size, and leave the karaoke area clear.`
+    params.performance && vertical
+      // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
+      ? `Show the following performers in the upper part of the frame, seen from the waist up, singing into microphones with joyful expressions: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire. They stand behind a large ornate oval or arched dedication badge in the centre, which sits in front of them and overlaps their lower bodies; their faces, hands and microphones stay fully visible above and beside the badge. The badge carries the whole dedication and wish, completely unobstructed and readable at thumbnail size. Decorations (flowers, champagne, gifts) frame the lower corners of the badge, and the lowest fifth stays free of lettering and faces.`
+      : params.performance
+      ? horizontalPerformerLayout(params.performance)
       : params.customScene
         ? ""
         : "Still life and scenery only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
@@ -210,7 +233,7 @@ export function buildGraphicPrompt(params: {
     CAPTION_AREA,
     vertical
       ? "Portrait 9:16, recompose rather than crop."
-      : "Widescreen 16:9, composed specifically for a full YouTube frame, not a narrow portrait card on an empty background. Give the dedication a balanced central presence, surrounded on multiple sides by rich, dimensional decorations like an elegant portrait greeting card. Fill the wide frame with a cohesive arrangement, while keeping the karaoke area quiet. Avoid a large empty side or an isolated strip of decorations.",
+      : "Widescreen 16:9, composed specifically for a full YouTube frame, not a narrow portrait card on an empty background. Give the dedication a balanced central presence, surrounded on multiple sides by rich, dimensional decorations like an elegant portrait greeting card. Fill the wide frame with a cohesive arrangement that continues all the way to the bottom edge. Avoid a large empty side or an isolated strip of decorations.",
     "No logos or watermarks.",
   ].filter(Boolean).join(" ");
 }

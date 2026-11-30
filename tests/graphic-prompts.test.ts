@@ -8,7 +8,7 @@ describe("dedication card prompts", () => {
     const prompt = buildGraphicPrompt({ dedication, seed: "order-1", orientation: "horizontal" });
     expect(prompt).toContain("composed specifically for a full YouTube frame");
     expect(prompt).toContain("surrounded on multiple sides by rich, dimensional decorations");
-    expect(prompt).toContain("Keep the bottom quarter quiet");
+    expect(prompt).toContain("all the way to the bottom edge of the frame");
     expect(prompt).toContain("No people");
     expect(prompt).toContain("Niech spełniają się marzenia!");
   });
@@ -34,7 +34,7 @@ describe("dedication card prompts", () => {
       expect(prompt).toContain("burgundy, gold and cream with deep navy accents");
       expect(prompt).toContain("clear, light cream area behind the large dedication");
       expect(prompt).toContain("No people");
-      expect(prompt).toContain("Keep the bottom quarter quiet");
+      expect(prompt).toContain("all the way to the bottom edge of the frame");
     }
   });
 
@@ -48,7 +48,7 @@ describe("dedication card prompts", () => {
   it("places the selected performers beside unobstructed text on the initial card", () => {
     const stage = buildGraphicPrompt({ dedication, seed: "order-1", performance: { kind: "duet", lead: "male" } });
     const legacy = buildGraphicPrompt({ dedication, seed: "order-1" });
-    expect(stage).toContain("already present near the side edges");
+    expect(stage).toContain("just behind the left edge of the badge");
     expect(stage).toContain("one man and one woman");
     expect(stage).toContain("completely unobstructed and readable at thumbnail size");
     expect(stage).not.toContain("No people");
@@ -96,4 +96,37 @@ describe("dedication card prompts", () => {
     expect(prompt).toContain("wrapped presents and champagne");
     expect(prompt).not.toContain("Niech spełniają się marzenia!");
   });
+
+  it("puts the performers on top, behind the dedication badge, in the 9:16 card", () => {
+    const performance = { kind: "duet", lead: "male" } as const;
+    const vertical = buildGraphicPrompt({ dedication, seed: "order-4", orientation: "vertical", performance });
+    expect(vertical).toContain("upper part of the frame");
+    expect(vertical).toContain("stand behind a large ornate oval or arched dedication badge");
+    expect(vertical).toContain("one man and one woman");
+    const horizontal = buildGraphicPrompt({ dedication, seed: "order-4", orientation: "horizontal", performance });
+    expect(horizontal).not.toContain("upper part of the frame");
+  });
+
+  it.each([
+    [{ kind: "duet", lead: "male" }, "behind the left edge of the badge and the other just behind the right edge"],
+    [{ kind: "solo", lead: "female" }, "singer stands just behind the left edge of the badge"],
+    [{ kind: "orchestra", lead: "male" }, "musicians play softly in the background behind the badge"],
+  ] as const)("puts 16:9 performers just behind the badge edges for %o", (performance, placement) => {
+    const prompt = buildGraphicPrompt({ dedication, seed: "order-6", orientation: "horizontal", performance });
+    expect(prompt).toContain("sits in front of them and overlaps their lower bodies");
+    expect(prompt).toContain(placement);
+    expect(prompt).toContain("never cover any lettering");
+    expect(prompt).toContain("all the way to the bottom edge of the frame");
+  });
+
+  it("fills both formats and their clips to the bottom edge", () => {
+    for (const orientation of ["horizontal", "vertical"] as const) {
+      const prompt = buildGraphicPrompt({ dedication, seed: "order-5", orientation });
+      expect(prompt).toContain("all the way to the bottom edge");
+      expect(prompt).not.toMatch(/bottom quarter quiet|karaoke area quiet/);
+    }
+    expect(buildAnimationPrompt("Urodziny", 8)).toContain("all the way to the bottom edge");
+    expect(buildAnimationPrompt("Urodziny", 8, { kind: "duet", lead: "male" })).toContain("all the way to the bottom edge");
+  });
+
 });
