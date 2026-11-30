@@ -88,11 +88,25 @@ function pick<T>(items: readonly T[], seed: string, salt: string): T {
 }
 
 const COMPOSITIONS = [
-  "An asymmetric arrangement of flowers and gifts to the right, with a broad ivory lettering field on the left.",
-  "An open wreath of roses framing a luminous central dedication, with ribbons sweeping towards the outer corners.",
-  "Decorations cascading diagonally from the upper left; reserve the upper right and centre for the dedication.",
+  "An open floral wreath around a luminous central dedication, with ribbon flowing towards the outer corners.",
+  "A lavish floral cascade from the upper left balanced by a small gift at the right, framing the central dedication.",
+  "A graceful arch of flowers and satin above the dedication, with delicate decorations on both sides.",
+  "A sweeping diagonal ribbon connecting two distinct clusters of flowers and gifts on opposite sides of the dedication.",
+  "An elegant bouquet on the right and a smaller arrangement on the left, framing a central dedication with depth.",
+  "A garland of flowers across the top and along one side, with a small gift on the opposite side of the dedication.",
+  "A delicate oval floral frame around the dedication, with silk folds and subtle decorative accents at the edges.",
+  "A layered arrangement of flowers, ribbon and gift objects around the upper corners, with an open central dedication.",
 ];
-const FINISHES = ["sculpted sugar roses and garnet satin", "blush peonies and brushed champagne gold", "velvety burgundy roses and pearl ivory silk"];
+const FINISHES = [
+  "Velvety burgundy roses, pearl ivory silk and fine antique gold.",
+  "Blush peonies, ivory roses and delicate champagne-gold accents.",
+  "Cream garden roses, burgundy velvet ribbon and warm gold details.",
+  "Ivory hydrangeas, soft blush blossoms and wine-coloured satin.",
+  "Deep red roses, trailing greenery and translucent ivory ribbon.",
+  "Cream peonies, burgundy floral accents and soft pearl details.",
+  "Ivory and blush ranunculus, wine satin and brushed gold accents.",
+  "Burgundy dahlias, ivory roses and flowing champagne-coloured silk.",
+];
 const STILL_LIFE = "Objects only. No people, performers, portraits, faces, hands, silhouettes or human reflections.";
 const CAPTION_AREA = "Keep the bottom quarter quiet and free of lettering and focal details for karaoke added later.";
 
@@ -141,7 +155,11 @@ export function buildGraphicPrompt(params: {
       dedicationInstructions(dedication),
       "The recipient line is the hero: enormous bespoke burgundy calligraphy, an expressive capital, sweeping flourishes and a fine gold edge. Keep the letterforms legible at thumbnail size. Set the occasion in a contrasting editorial serif and the optional signature beneath it. No other writing.",
     ].join(" "),
-    CAPTION_AREA, vertical ? "Portrait 9:16, recompose rather than crop." : "Widescreen 16:9.", "No logos or watermarks.",
+    CAPTION_AREA,
+    vertical
+      ? "Portrait 9:16, recompose rather than crop."
+      : "Widescreen 16:9, composed specifically for a full YouTube frame, not a narrow portrait card on an empty background. Give the dedication a balanced central presence, surrounded on multiple sides by rich, dimensional decorations like an elegant portrait greeting card. Fill the wide frame with a cohesive arrangement, while keeping the karaoke area quiet. Avoid a large empty side or an isolated strip of decorations.",
+    "No logos or watermarks.",
   ].join(" ");
 }
 

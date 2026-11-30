@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Header } from "@/components/marketing/Header";
-import { Footer } from "@/components/marketing/Footer";
+import { GiftIcon } from "@heroicons/react/24/outline";
+import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 import { OrderStatusClient } from "@/components/order/OrderStatusClient";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
-import { formatPricePln } from "@/lib/config";
+import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
@@ -94,34 +94,44 @@ export default async function OrderStatusPage({
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      <main className="flex-1 bg-navy-bokeh py-12 text-white">
-        <div className="max-w-3xl w-[92%] mx-auto rounded-2xl border border-[#d8b06a]/50 bg-[#081725]/90 p-6 sm:p-8 shadow-2xl">
+    <div className="min-h-screen flex flex-col bg-[#fcf6f0] text-[#38282a]">
+      <header className="bg-[#fcf6f0] shadow-[0_2px_12px_#752b1712]">
+        <nav className="mx-auto flex min-h-16 w-[91%] max-w-[1300px] items-center justify-between gap-3">
+          <Link href="/" aria-label="Strona główna StoLatCi.pl" className="flex items-center gap-1 font-serif text-2xl font-semibold tracking-tight text-[#66102a] sm:text-4xl">
+            <GiftIcon className="h-9 w-9 shrink-0 text-[#b66a19]" />
+            <span>StoLatCi.pl</span>
+          </Link>
+          <Link href="/#zamow" className="rounded-full bg-gradient-to-b from-[#a53d50] via-[#74162d] to-[#510c21] px-4 py-2.5 text-center text-xs font-bold text-[#fffaf3] shadow-md hover:brightness-110 sm:px-6 sm:text-sm">
+            Zamów piosenkę
+          </Link>
+        </nav>
+      </header>
+      <main className="flex-1 bg-[radial-gradient(ellipse_at_50%_30%,#fffdfa_0%,#fcf6f0_75%)] py-8 sm:py-12">
+        <div className="mx-auto w-[92%] max-w-3xl rounded-[22px] border border-[#e8d4c6] bg-gradient-to-br from-[#fffaf5] to-[#f8eee5] p-5 shadow-[0_9px_24px_#69351624] sm:p-8">
           {!safeOrder ? (
             <div className="text-center space-y-4">
-              <h1 className="text-2xl font-extrabold text-[#ffe0a2]">
+              <h1 className="font-serif text-3xl font-semibold text-[#66102a]">
                 Nie znaleziono zamówienia
               </h1>
-              <p className="text-sm text-white/80">
+              <p className="text-sm text-[#6a5459]">
                 Link może być nieprawidłowy lub zamówienie wygasło.
               </p>
-              <Link href="/" className="btn-gold px-6 py-2.5 text-sm">
+              <Link href="/" className="inline-flex rounded-full bg-[#74162d] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#66102a]">
                 Wróć na stronę główną
               </Link>
             </div>
           ) : (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8d4c6] pb-5">
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-[#d8b06a] font-bold">
+                  <p className="text-xs uppercase tracking-wider text-[#9a5922] font-bold">
                     Prywatna strona zamówienia
                   </p>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
+                  <h1 className="mt-2 font-serif text-3xl font-semibold text-[#66102a] sm:text-4xl">
                     Piosenka dla: {safeOrder.recipientName}
                   </h1>
                 </div>
-                <span className="rounded-full bg-[#122a45] border border-[#d8b06a]/50 px-3.5 py-1 text-xs font-bold text-[#ffe0a2]">
+                <span className="rounded-full border border-[#e8d4c6] bg-[#fffaf5] px-4 py-1.5 text-sm font-bold text-[#66102a]">
                   {formatPricePln(safeOrder.amountGrosze)}
                 </span>
               </div>
@@ -131,7 +141,17 @@ export default async function OrderStatusPage({
           )}
         </div>
       </main>
-      <Footer />
+      <footer className="px-5 py-6 text-center text-xs text-[#6a5459]">
+        <div className="mb-2 flex flex-wrap justify-center gap-x-5 gap-y-2">
+          <Link href="/przyklady" className="hover:underline">Przykładowe teledyski</Link>
+          <Link href="/faq" className="hover:underline">FAQ</Link>
+          <Link href="/kontakt" className="hover:underline">Kontakt</Link>
+          <Link href="/regulamin" className="hover:underline">Regulamin</Link>
+          <Link href="/polityka-prywatnosci" className="hover:underline">Polityka prywatności</Link>
+          <CookieSettingsLink className="hover:underline" />
+        </div>
+        <small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}</small>
+      </footer>
     </div>
   );
 }

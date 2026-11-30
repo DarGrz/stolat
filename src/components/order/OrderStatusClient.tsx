@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { SparklesIcon, MusicalNoteIcon, CheckCircleIcon, PlayIcon, ArrowDownTrayIcon } from "@heroicons/react/24/solid";
+import { SparklesIcon, MusicalNoteIcon, CheckCircleIcon, PlayIcon, ArrowDownTrayIcon, ClockIcon } from "@heroicons/react/24/solid";
 import type { OrderRecord } from "@/types/order";
 
 const STAGES = [
@@ -67,14 +67,14 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl bg-[#0b1b2b] border border-white/10 p-4 text-sm text-white/85 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e8d4c6] bg-[#fffaf5] p-4 text-sm">
         <div className="space-y-1">
           <p>
-            <span className="text-white/60">Status płatności:</span>{" "}
-            <strong className="text-[#ffe0a2]">{PAYMENT_LABELS[order.paymentStatus]}</strong>
+            <span className="text-[#6a5459]">Status płatności:</span>{" "}
+            <strong className="text-[#66102a]">{PAYMENT_LABELS[order.paymentStatus]}</strong>
           </p>
           <p>
-            <span className="text-white/60">Publikacja:</span>{" "}
+            <span className="text-[#6a5459]">Publikacja:</span>{" "}
             <strong>
               {order.allowPublicDistribution
                 ? "Publiczny teledysk na kanale StoLatCi.pl"
@@ -85,18 +85,24 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
 
       </div>
 
-      {order.paymentStatus === "paid" && order.fulfillmentStatus !== "completed" && (
-        <p className="flex items-start gap-2.5 rounded-xl border border-[#d8b06a]/40 bg-[#122a45]/60 px-4 py-3 text-sm text-white/90">
-          <SparklesIcon className="h-5 w-5 shrink-0 text-[#ffe0a2]" />
-          <span>
-            Dziękujemy! Płatność przyjęta — tworzymy Twoją piosenkę. Nie musisz nic więcej robić: gdy
-            teledysk będzie gotowy, wyślemy link na Twój adres e-mail. Ta strona odświeża się sama.
-          </span>
-        </p>
+      {order.paymentStatus === "paid" && !isFinal && (
+        <div className="space-y-3 rounded-xl border border-[#e8d4c6] bg-[#f7e9dc] px-4 py-4 text-sm leading-relaxed">
+          <p className="flex items-start gap-2.5">
+            <SparklesIcon className="h-5 w-5 shrink-0 text-[#b66a19]" />
+            <span>
+              Dziękujemy! Płatność przyjęta, a Twoja piosenka powstaje. Gdy teledysk będzie gotowy,
+              wyślemy link na Twój adres e-mail. Ta strona odświeża się sama.
+            </span>
+          </p>
+          <p className="flex items-start gap-2.5">
+            <ClockIcon className="h-5 w-5 shrink-0 text-[#b66a19]" />
+            <span><strong>Przybliżony czas realizacji:</strong> zazwyczaj kilka minut. W przypadku problemów technicznych realizacja może potrwać do 48 godzin.</span>
+          </p>
+        </div>
       )}
 
       <div>
-        <h2 className="text-sm font-bold uppercase tracking-wider text-[#d8b06a] mb-3">
+        <h2 className="mb-3 font-serif text-2xl font-semibold text-[#66102a]">
           Etapy realizacji
         </h2>
         <ol className="space-y-2">
@@ -107,8 +113,8 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
                 key={stage.key}
                 className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm ${
                   active
-                    ? "border-[#d8b06a] bg-[#122a45] text-[#ffe0a2] font-bold"
-                    : "border-white/10 bg-white/5 text-white/70"
+                    ? "border-[#b66a19] bg-[#f8eadd] text-[#66102a] font-bold"
+                    : "border-[#e8d4c6] bg-[#fffaf5] text-[#6a5459]"
                 }`}
               >
                 <span className="grid place-items-center h-6 w-6 rounded-full border border-current text-xs shrink-0">
@@ -126,11 +132,11 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
       </div>
 
       {order.fulfillmentStatus === "completed" && media && (
-        <section className="rounded-2xl border border-[#d8b06a]/50 bg-[#0b1b2b] p-5 sm:p-6 space-y-5">
+        <section className="space-y-5 rounded-2xl border border-[#e8d4c6] bg-[#fffaf5] p-5 sm:p-6">
           <div>
-            <p className="text-xs uppercase tracking-wider text-[#d8b06a] font-bold">Twoja piosenka jest gotowa 🎉</p>
+            <p className="text-xs uppercase tracking-wider text-[#9a5922] font-bold">Twoja piosenka jest gotowa 🎉</p>
             {order.lyricsResult?.title && (
-              <h2 className="text-xl font-extrabold text-[#ffe0a2] flex items-center gap-2 mt-1">
+              <h2 className="mt-2 flex items-center gap-2 font-serif text-2xl font-semibold text-[#66102a]">
                 <MusicalNoteIcon className="h-5 w-5" />
                 <span>{order.lyricsResult.title}</span>
               </h2>
@@ -149,12 +155,12 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
               href={media.youtubeUrl ?? media.videoUrl ?? "#"}
               target="_blank"
               rel="noreferrer"
-              className="group relative block overflow-hidden rounded-xl border-2 border-[#d8b06a]/70"
+              className="group relative block overflow-hidden rounded-xl border border-[#e8d4c6]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
               <img src={media.thumbnailUrl} alt={`Teledysk dla: ${order.recipientName}`} className="w-full aspect-video object-cover" />
               <span className="absolute inset-0 grid place-items-center bg-black/20 group-hover:bg-black/10 transition-colors">
-                <span className="grid place-items-center h-16 w-16 rounded-full bg-gradient-to-b from-[#ffe0a2] via-[#e8b465] to-[#bc792d] text-[#111b25] shadow-xl">
+                <span className="grid place-items-center h-16 w-16 rounded-full bg-[#74162d] text-white shadow-xl">
                   <PlayIcon className="h-8 w-8 translate-x-0.5" />
                 </span>
               </span>
@@ -163,32 +169,32 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
 
           <div className="grid gap-2.5 sm:grid-cols-3">
             {media.youtubeUrl && (
-              <a href={media.youtubeUrl} target="_blank" rel="noreferrer" className="btn-gold justify-center px-4 py-2.5 text-sm">
+              <a href={media.youtubeUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#a53d50] via-[#74162d] to-[#510c21] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">
                 <PlayIcon className="h-4 w-4" />
                 <span>Obejrzyj na YouTube</span>
               </a>
             )}
             {media.videoUrl && (
-              <a href={media.videoUrl} className="flex items-center justify-center gap-2 rounded-full border border-[#d8b06a]/60 px-4 py-2.5 text-sm font-bold text-[#ffe0a2] hover:bg-[#d8b06a]/10 transition-colors">
+              <a href={media.videoUrl} className="flex items-center justify-center gap-2 rounded-full border border-[#c99978] px-4 py-2.5 text-sm font-bold text-[#66102a] transition-colors hover:bg-[#f7e9dc]">
                 <ArrowDownTrayIcon className="h-4 w-4" />
                 <span>Pobierz teledysk (MP4)</span>
               </a>
             )}
             {media.mp3Url && (
-              <a href={media.mp3Url} className="flex items-center justify-center gap-2 rounded-full border border-[#d8b06a]/60 px-4 py-2.5 text-sm font-bold text-[#ffe0a2] hover:bg-[#d8b06a]/10 transition-colors">
+              <a href={media.mp3Url} className="flex items-center justify-center gap-2 rounded-full border border-[#c99978] px-4 py-2.5 text-sm font-bold text-[#66102a] transition-colors hover:bg-[#f7e9dc]">
                 <ArrowDownTrayIcon className="h-4 w-4" />
                 <span>Pobierz piosenkę (MP3)</span>
               </a>
             )}
           </div>
-          <p className="text-xs text-white/60">
+          <p className="text-xs text-[#6a5459]">
             Pliki są dostępne do pobrania przez co najmniej 10 dni — zapisz je na swoim urządzeniu.
           </p>
         </section>
       )}
 
       {order.fulfillmentStatus === "failed" && (
-        <p className="rounded-xl border border-red-400/40 bg-red-950/50 px-4 py-3 text-sm text-red-100">
+        <p className="rounded-xl border border-[#d9a1a1] bg-[#fff0ef] px-4 py-3 text-sm text-[#7b2030]">
           Coś poszło nie tak przy tworzeniu piosenki. Już się tym zajmujemy — dostaniesz od nas wiadomość
           e-mail. W razie pytań napisz na spiewam@stolatci.pl.
         </p>

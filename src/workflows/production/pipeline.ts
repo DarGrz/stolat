@@ -441,7 +441,7 @@ async function stepRender(order: OrderRecord) {
 }
 
 /** SEO title, description, tags and hashtags (OpenAI), with a template fallback. */
-async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; description: string; tags: string[] }> {
+export async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; description: string; tags: string[] }> {
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
   const general = order.occasionType === "custom" && !order.customOccasion;
   const songTitle = order.lyricsResult?.title || (general ? `Piosenka dla: ${order.recipientName}` : `Sto lat, ${order.recipientName}!`);
@@ -454,7 +454,7 @@ async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; de
         siteUrl,
       });
       logUsage(order, "youtube-meta", usage);
-      const hashtags = meta.hashtags.filter((h) => /^#\S+$/.test(h)).slice(0, 5).join(" ");
+      const hashtags = meta.hashtags.filter((h) => /^#[\p{L}\p{N}_]+$/u.test(h)).slice(0, 10).join(" ");
       return {
         title: meta.title.slice(0, 100),
         description: `${meta.description}\n\n${hashtags}`.slice(0, 5000),
@@ -464,11 +464,21 @@ async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; de
       console.error(`[pipeline] ${order.id} YouTube metadata failed, using template:`, err);
     }
   }
-  const occ = occasionLabel(order).toLowerCase();
+  const birthday = order.occasionType === "urodziny";
+  const nameDay = order.occasionType === "imieniny";
+  const occasion = general ? "" : ` Okazja: ${occasionLabel(order)}.`;
+  const greeting = birthday ? "Sto lat!" : nameDay ? "Wszystkiego najlepszego z okazji imienin!" : "Wszystkiego najlepszego!";
+  const song = birthday ? "Piosenka z życzeniami urodzinowymi" : nameDay ? "Piosenka z życzeniami imieninowymi" : "Wyjątkowa piosenka z życzeniami";
+  const nameHashtag = order.recipientName.replace(/[^\p{L}\p{N}_]/gu, "");
+  const hashtags = birthday
+    ? "#Urodziny #ŻyczeniaUrodzinowe #PiosenkaUrodzinowa #StoLat #WszystkiegoNajlepszego #PiosenkaNaPrezent #Życzenia #StoLatCi"
+    : nameDay
+      ? "#Imieniny #ŻyczeniaImieninowe #PiosenkaNaImieniny #StoLat #WszystkiegoNajlepszego #PiosenkaNaPrezent #Życzenia #StoLatCi"
+      : "#Życzenia #PiosenkaNaPrezent #WszystkiegoNajlepszego #PiosenkaZŻyczeniami #MuzycznyPrezent #ŻyczeniaDlaBliskich #Prezent #StoLatCi";
   return {
-    title: `${order.recipientName} ❤️ ${songTitle} | Piosenka – ${occ}`.slice(0, 100),
-    description: `Spersonalizowana piosenka z życzeniami — ${occ} dla: ${order.recipientName}.\n\nChcesz podarować bliskiej osobie własną piosenkę? Zamów ją na ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n${general ? "#PiosenkaNaPrezent #StoLatCi" : "#StoLat #PiosenkaUrodzinowa #StoLatCi"}`,
-    tags: general ? ["piosenka na prezent", "życzenia", order.recipientName, "StoLatCi"] : ["piosenka urodzinowa", "sto lat", "życzenia urodzinowe", order.recipientName, "StoLatCi"],
+    title: `${birthday ? "🎂" : "🎁"} ${greeting} ❤️ ${song} 🎶 | ${order.recipientName}`.slice(0, 100),
+    description: `${greeting} 🎶❤️ ${song}. Dla: ${order.recipientName}.${occasion}\n\nDużo zdrowia, szczęścia, miłości, spełnienia marzeń i samych pięknych chwil. Niech każdy dzień przynosi radość i uśmiech! 🌹\n\nWyjątkowa piosenka pełna serdecznych życzeń i pozytywnych emocji.\n\nZamów własną piosenkę na ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n${nameHashtag ? `#${nameHashtag} ` : ""}${hashtags}`,
+    tags: birthday ? ["piosenka urodzinowa", "sto lat", "życzenia urodzinowe", order.recipientName, "StoLatCi"] : nameDay ? ["piosenka imieninowa", "życzenia imieninowe", order.recipientName, "StoLatCi"] : ["piosenka na prezent", "życzenia", order.recipientName, "StoLatCi"],
   };
 }
 
