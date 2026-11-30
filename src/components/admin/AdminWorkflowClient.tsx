@@ -58,7 +58,7 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
 
   if (orders.length === 0) {
     return (
-      <p className="text-sm text-white/65">
+      <p className="admin-muted text-sm">
         Brak zamówień w bieżącej sesji. Złóż testowe zamówienie na stronie głównej.
       </p>
     );
@@ -67,14 +67,14 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
   return (
     <div className="space-y-4">
       {feedback && (
-        <div className="rounded-xl border border-[#d8b06a]/40 bg-[#122a45] px-4 py-2.5 text-xs font-semibold text-[#ffe0a2]">
+        <div role="status" className="admin-notice rounded-xl px-4 py-2.5 text-sm font-semibold">
           {feedback}
         </div>
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-white/10 text-xs text-white/60">
+        <table className="w-full min-w-[48rem] text-left text-sm">
+          <thead className="text-sm">
             <tr>
               <th className="py-2 pr-4">Solenizant</th>
               <th className="py-2 pr-4">Okazja</th>
@@ -84,7 +84,7 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
               <th className="py-2">Wznów etap</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody>
             {orders.map((order) => {
               const isBusy = busyToken === order.tokenHash;
               const state = order.productionState || order.fulfillmentStatus;
@@ -93,39 +93,40 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
                   <td className="py-3 pr-4 font-semibold">
                     {order.recipientName}
                     {order.lyricsResult?.title && (
-                      <div className="text-xs font-normal text-[#ffe0a2]/80 mt-0.5">
+                      <div className="admin-muted font-normal mt-0.5">
                         {order.lyricsResult.title}
                       </div>
                     )}
                   </td>
                   <td className="py-3 pr-4">{order.occasionType}</td>
-                  <td className="py-3 pr-4 text-xs">
+                  <td className="py-3 pr-4">
                     <div>{order.paymentStatus}</div>
-                    <div className={order.allowPublicDistribution ? "text-emerald-300" : "text-amber-300"}>
+                    <div className={order.allowPublicDistribution ? "text-emerald-800" : "text-amber-900"}>
                       {order.allowPublicDistribution ? "Zgoda YT: TAK" : "Zgoda YT: BRAK"}
                     </div>
                   </td>
-                  <td className="py-3 pr-4 text-xs">
-                    <span className="inline-block rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-[#ffe0a2]">
+                  <td className="py-3 pr-4">
+                    <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">
                       {state}
                     </span>
                     {order.lastError && (
-                      <div className="mt-1 text-red-300 max-w-xs">{order.lastError}</div>
+                      <div className="mt-1 text-red-800 max-w-xs wrap-anywhere">{order.lastError}</div>
                     )}
                   </td>
-                  <td className="py-3 pr-4 text-xs">
+                  <td className="py-3 pr-4">
                     <div className="text-sm">{formatPricePln(order.amountGrosze)}</div>
-                    <div className="mt-1 font-semibold text-[#ffe0a2]">
+                    <div className="admin-accent mt-1 font-semibold">
                       {order.costs ? `$${order.costs.totalUsd.toFixed(3)}` : "—"}
                     </div>
-                    <div className="text-white/55 max-w-[14rem]">{costSummary(order)}</div>
+                    <div className="admin-muted max-w-[14rem]">{costSummary(order)}</div>
                   </td>
                   <td className="py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={stageByOrder[order.tokenHash] ?? "video"}
                         onChange={(e) => setStageByOrder((p) => ({ ...p, [order.tokenHash]: e.target.value }))}
-                        className="rounded-lg bg-[#0b1b2b] border border-[#d8b06a]/40 px-2 py-1.5 text-xs text-white"
+                        aria-label={`Etap do wznowienia: ${order.recipientName}`}
+                        className="admin-field px-2 py-2 text-sm"
                       >
                         {Object.entries(STAGE_LABELS).map(([value, label]) => (
                           <option key={value} value={value}>
@@ -137,13 +138,13 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
                         type="button"
                         disabled={isBusy || order.paymentStatus !== "paid"}
                         onClick={() => resumeFrom(order.tokenHash, stageByOrder[order.tokenHash] ?? "video")}
-                        className="rounded-lg bg-[#d8b06a] px-2.5 py-1.5 text-xs font-bold text-[#101a2b] hover:bg-[#ffe0a2] disabled:opacity-40"
+                        className="admin-primary px-3 py-2 text-sm"
                       >
                         Wznów
                       </button>
                     </div>
                     {order.youtubeResult?.url && (
-                      <a href={order.youtubeResult.url} target="_blank" rel="noreferrer" className="mt-1.5 block text-xs underline text-[#ffe0a2]">
+                      <a href={order.youtubeResult.url} target="_blank" rel="noreferrer" className="admin-accent mt-1.5 block underline">
                         YouTube ↗
                       </a>
                     )}

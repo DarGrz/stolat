@@ -24,21 +24,21 @@ export default async function AdminDashboardPage() {
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
 
   return (
-    <div className="min-h-screen bg-[#081725] text-white p-6 sm:p-10">
+    <div className="p-4 sm:p-10">
       <div className="max-w-6xl mx-auto space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[#d8b06a]">
+            <p className="admin-muted break-all text-sm font-semibold">
               StoLatCi.pl Admin · {adminUser.email}
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">
               Panel zarządzania
             </h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="rounded-lg border border-[#d8b06a]/50 px-4 py-2 text-sm font-semibold text-[#ffe0a2] hover:bg-white/5"
+              className="admin-secondary px-4 py-2 text-sm"
             >
               ← Podgląd strony głównej
             </Link>
@@ -47,28 +47,28 @@ export default async function AdminDashboardPage() {
         </header>
 
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-xl border border-white/10 bg-[#0b1b2b] p-5">
-            <p className="text-xs text-white/60">Zamówienia w sesji</p>
-            <p className="text-2xl font-extrabold text-[#ffe0a2] mt-1">{orders.length}</p>
+          <div className="admin-card rounded-xl p-5">
+            <p className="admin-muted text-sm">Zamówienia w sesji</p>
+            <p className="admin-accent text-2xl font-extrabold mt-1">{orders.length}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#0b1b2b] p-5">
-            <p className="text-xs text-white/60">Opłacone zamówienia</p>
-            <p className="text-2xl font-extrabold text-white mt-1">{paidOrders.length}</p>
+          <div className="admin-card rounded-xl p-5">
+            <p className="admin-muted text-sm">Opłacone zamówienia</p>
+            <p className="admin-accent text-2xl font-extrabold mt-1">{paidOrders.length}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#0b1b2b] p-5">
-            <p className="text-xs text-white/60">Cena produktu</p>
-            <p className="text-2xl font-extrabold text-white mt-1">{formatPricePln()}</p>
+          <div className="admin-card rounded-xl p-5">
+            <p className="admin-muted text-sm">Cena produktu</p>
+            <p className="admin-accent text-2xl font-extrabold mt-1">{formatPricePln()}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#0b1b2b] p-5">
-            <p className="text-xs text-white/60">Dostawca muzyki</p>
-            <p className="text-2xl font-extrabold text-[#d8b06a] mt-1 uppercase">
+          <div className="admin-card rounded-xl p-5">
+            <p className="admin-muted text-sm">Dostawca muzyki</p>
+            <p className="admin-accent text-2xl font-extrabold mt-1 uppercase">
               {APP_CONFIG.musicProvider}
             </p>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[#0b1b2b] p-6">
-          <h2 className="text-lg font-bold text-[#ffe0a2] mb-4">
+        <section className="admin-card rounded-2xl p-4 sm:p-6">
+          <h2 className="text-xl font-bold mb-4">
             Ostatnie zamówienia — produkcja automatyczna
           </h2>
           <AdminWorkflowClient initialOrders={orders} />

@@ -2,14 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CakeIcon, GiftIcon, HeartIcon, EllipsisHorizontalIcon, MusicalNoteIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import { CakeIcon, GiftIcon, EllipsisHorizontalIcon, MusicalNoteIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 
 const occasions = [
   { label: "Urodziny", Icon: CakeIcon },
   { label: "Imieniny", Icon: GiftIcon },
-  { label: "Rocznica", Icon: HeartIcon },
   { label: "Ślub", Icon: SparklesIcon },
   { label: "Inna okazja", Icon: EllipsisHorizontalIcon },
 ] as const;
@@ -64,7 +63,8 @@ export function OrderForm() {
       </label>)}
     </div></fieldset>
     {occasion === "Inna okazja" && <label>Nazwa okazji *
-      <input name="customOccasion" placeholder="Np. przejście na emeryturę" required minLength={2} maxLength={100} />
+      <input name="customOccasion" list="inne-okazje" placeholder="Np. rocznica, przejście na emeryturę" required minLength={2} maxLength={100} />
+      <datalist id="inne-okazje"><option value="Rocznica" /></datalist>
     </label>}
     <label>2. Dla kogo? *
       <input name="recipientName" required minLength={2} maxLength={60} value={name} onChange={e => setName(capitalizeName(e.target.value))} autoCapitalize="words" placeholder="Wpisz imię, np. Anna" />

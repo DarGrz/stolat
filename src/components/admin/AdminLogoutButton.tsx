@@ -23,7 +23,7 @@ export function AdminLogoutButton() {
       type="button"
       disabled={loading}
       onClick={handleLogout}
-      className="rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 disabled:opacity-50"
+      className="admin-secondary px-4 py-2 text-sm"
     >
       {loading ? "Wylogowywanie…" : "Wyloguj"}
     </button>
