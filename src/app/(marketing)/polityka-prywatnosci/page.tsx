@@ -56,7 +56,7 @@ export default function PrivacyPage() {
               </thead>
               <tbody className="divide-y divide-[#efe3cf]">
                 <tr><td className="py-2 pr-4">Przygotowanie i dostarczenie piosenki, obsługa płatności, kontakt w sprawie Zamówienia</td><td className="py-2">art. 6 ust. 1 lit. b — wykonanie umowy</td></tr>
-                <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. b — element usługi akceptowany w Regulaminie</td></tr>
+                <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i Facebooku oraz fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. b — element usługi akceptowany w Regulaminie</td></tr>
                 <tr><td className="py-2 pr-4">Wystawienie i przechowywanie dokumentów sprzedaży</td><td className="py-2">art. 6 ust. 1 lit. c — obowiązek prawny (przepisy podatkowe)</td></tr>
                 <tr><td className="py-2 pr-4">Rozpatrywanie reklamacji, ustalenie i dochodzenie roszczeń, bezpieczeństwo Serwisu</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
                 <tr><td className="py-2 pr-4">Statystyki i marketing (pliki cookies analityczne i marketingowe)</td><td className="py-2">art. 6 ust. 1 lit. a — zgoda</td></tr>
@@ -74,6 +74,7 @@ export default function PrivacyPage() {
             <li><strong>Stripe Payments Europe Ltd.</strong> — obsługa płatności (jako odrębny administrator w zakresie danych płatniczych),</li>
             <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu,</li>
             <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini) oraz publikacja na YouTube,</li>
+            <li><strong>Meta Platforms</strong> — publikacja teledysku i jego fragmentów na Facebooku oraz fragmentów na Instagramie,</li>
             <li><strong>Kie.ai</strong> — generowanie muzyki,</li>
             <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
             <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>
@@ -94,7 +95,7 @@ export default function PrivacyPage() {
             <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki.</li>
             <li>Dane Zamówienia — przez czas realizacji umowy, a następnie do upływu terminu przedawnienia roszczeń.</li>
             <li>Dokumenty sprzedaży — 5 lat od końca roku podatkowego, w którym je wystawiono.</li>
-            <li>Teledysk opublikowany na YouTube — do czasu zgłoszenia prośby o jego usunięcie.</li>
+            <li>Teledysk opublikowany na YouTube lub Facebooku — do czasu zgłoszenia prośby o jego usunięcie.</li>
             <li>Dane przetwarzane na podstawie zgody — do jej wycofania.</li>
           </LegalBullets>
         </LegalSection>

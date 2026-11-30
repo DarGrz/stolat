@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { createOrderSchema } from "@/lib/validation/order";
+import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
 describe("capitalizeName", () => {
   it.each([
@@ -42,6 +43,7 @@ describe("createOrderSchema name normalization", () => {
       email: "test@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
       recipientType: "mama",
     });
     expect(result.recipientName).toBe("Wiktor");

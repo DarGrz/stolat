@@ -33,6 +33,7 @@ type DbOrderRow = {
   invoice_status: OrderRecord["invoiceStatus"];
   allow_public_distribution: boolean;
   terms_version: string;
+  facebook_consent_version: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -82,6 +83,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     invoiceStatus: row.invoice_status,
     allowPublicDistribution: row.allow_public_distribution,
     termsVersion: row.terms_version,
+    facebookConsentVersion: row.facebook_consent_version ?? undefined,
     lyricsResult: extra.lyricsResult,
     musicJob: extra.musicJob,
     youtubeResult: extra.youtubeResult,
@@ -133,6 +135,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
       invoice_status: order.invoiceStatus,
       allow_public_distribution: order.allowPublicDistribution,
       terms_version: order.termsVersion,
+      facebook_consent_version: order.facebookConsentVersion ?? null,
       updated_at: order.updatedAt,
     };
 

@@ -6,6 +6,8 @@ import { APP_CONFIG, formatPricePln } from "@/lib/config";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
+import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
+import { facebookConfig } from "@/services/facebook/facebook-service";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,14 @@ export default async function AdminDashboardPage() {
 
   const orders = await orderStore.listAllAsync();
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
+  let facebookNotice: string | null = null;
+  try {
+    if (!facebookConfig()) facebookNotice = "Publikacja na Facebooku jest wyłączona.";
+  } catch (error) {
+    facebookNotice = error instanceof Error ? error.message : "Błędna konfiguracja Facebooka.";
+  }
+  if (!facebookNotice) await markStaleFacebookPublications();
+  const facebookPublications = await facebookPublicationsForOrders(orders.map((order) => order.id));
 
   return (
     <div className="p-4 sm:p-10">
@@ -71,7 +81,8 @@ export default async function AdminDashboardPage() {
           <h2 className="text-xl font-bold mb-4">
             Ostatnie zamówienia — produkcja automatyczna
           </h2>
-          <AdminWorkflowClient initialOrders={orders} />
+          {facebookNotice && <p className="mb-4 text-sm text-amber-900">{facebookNotice}</p>}
+          <AdminWorkflowClient initialOrders={orders} facebookPublications={facebookPublications} />
         </section>
       </div>
     </div>

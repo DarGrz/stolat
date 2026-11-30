@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
+import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
 import { RECIPIENT_TYPES } from "@/types/order";
 
@@ -62,6 +63,9 @@ export const createOrderSchema = z
     }),
     acceptImmediateDelivery: z.literal(true, {
       error: "Potwierdź zgodę na natychmiastową realizację zamówienia.",
+    }),
+    facebookConsentVersion: z.literal(FACEBOOK_CONSENT_VERSION, {
+      error: "Potwierdź zgodę na publikację teledysku i fragmentu na Facebooku.",
     }),
     allowPublicDistribution: z.boolean().default(false),
   })

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { formatPricePln } from "@/lib/config";
+import { eligibleForFacebook } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
+import type { FacebookPublication } from "@/workflows/production/facebook";
 
 const STAGE_LABELS: Record<string, string> = {
   lyrics: "Tekst i muzyka",
@@ -11,6 +13,7 @@ const STAGE_LABELS: Record<string, string> = {
   video: "Klip wideo",
   render: "Montaż",
   youtube: "YouTube",
+  youtube_short: "YouTube Short",
   email: "E-mail do klienta",
 };
 
@@ -24,12 +27,38 @@ function costSummary(order: OrderRecord): string {
     .join(" · ");
 }
 
-export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRecord[] }) {
+export function AdminWorkflowClient({ initialOrders, facebookPublications }: { initialOrders: OrderRecord[]; facebookPublications: FacebookPublication[] }) {
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
+  const [facebook, setFacebook] = useState(facebookPublications);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [stageByOrder, setStageByOrder] = useState<Record<string, string>>({});
+
+  async function retryFacebook(order: OrderRecord, kind: FacebookPublication["kind"]) {
+    setBusyToken(order.tokenHash);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.tokenHash)}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retry_facebook", kind }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback(`Błąd Facebooka: ${data.error || "Nie udało się wznowić publikacji."}`);
+        return;
+      }
+      setFacebook((items) => items.map((item) =>
+        item.order_id === order.id && item.kind === kind ? { ...item, state: "pending", last_error: null } : item,
+      ));
+      setFeedback("Publikacja na Facebooku została ponownie dodana do kolejki.");
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Błąd sieci");
+    } finally {
+      setBusyToken(null);
+    }
+  }
 
   async function resumeFrom(token: string, stage: string) {
     setBusyToken(token);
@@ -112,6 +141,30 @@ export function AdminWorkflowClient({ initialOrders }: { initialOrders: OrderRec
                     {order.lastError && (
                       <div className="mt-1 text-red-800 max-w-xs wrap-anywhere">{order.lastError}</div>
                     )}
+                    {order.youtubeShortResult?.status === "failed" && (
+                      <div className="mt-1 text-red-800 max-w-xs wrap-anywhere">
+                        YouTube Short: {order.youtubeShortResult.error || "Nie udało się przesłać."}
+                      </div>
+                    )}
+                    {facebook.filter((item) => item.order_id === order.id).map((item) => (
+                      <div key={item.kind} className="mt-1 text-xs">
+                        Facebook {item.kind === "video" ? "film" : "rolka"}: {
+                          {
+                            pending: "oczekuje",
+                            uploading: "wysyłanie",
+                            submitted: "przesłano do Facebooka",
+                            failed: "błąd",
+                            needs_review: "wymaga sprawdzenia",
+                          }[item.state]
+                        }
+                        {item.last_error && <div className="text-red-800 max-w-xs wrap-anywhere">{item.last_error}</div>}
+                        {(item.state === "pending" || item.state === "failed") && eligibleForFacebook(order, item.kind) && (
+                          <button type="button" disabled={isBusy} onClick={() => retryFacebook(order, item.kind)} className="admin-accent ml-1 underline">
+                            Ponów
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </td>
                   <td className="py-3 pr-4">
                     <div className="text-sm">{formatPricePln(order.amountGrosze)}</div>

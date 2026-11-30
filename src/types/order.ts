@@ -77,6 +77,7 @@ export interface OrderRecord {
   invoiceStatus: InvoiceStatus;
   allowPublicDistribution: boolean;
   termsVersion: string;
+  facebookConsentVersion?: string;
   lyricsResult?: {
     provider: "openai" | "gemini" | "mock";
     title: string;

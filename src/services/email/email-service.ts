@@ -134,23 +134,24 @@ export async function verifySmtpConnection(): Promise<{ ok: boolean; error?: str
 }
 
 /** Potwierdzenie zawarcia umowy + zgody na natychmiastową realizację (art. 21 ust. 1 i art. 38 ust. 1 pkt 13 u.p.k.). */
-function contractConfirmationText(): string {
+function contractConfirmationText(facebookConsentVersion?: string): string {
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
   return [
     "POTWIERDZENIE ZAWARCIA UMOWY",
     `Sprzedawca: ${LEGAL_ENTITY.name}, ${LEGAL_ADDRESS}, NIP ${LEGAL_ENTITY.nip}, ${LEGAL_ENTITY.email}.`,
     `Przedmiot: ${APP_CONFIG.productName} (treść cyfrowa), cena ${formatPricePln()} brutto.`,
     "Przy składaniu zamówienia potwierdzasz rozpoczęcie realizacji od razu po płatności, przed upływem terminu do odstąpienia od umowy, i przyjmujesz do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia (art. 38 ust. 1 pkt 13 ustawy o prawach konsumenta).",
+    ...(facebookConsentVersion ? [`Wyrażono zgodę na publikację teledysku i jego fragmentu na Facebooku StoLatCi.pl (wersja ${facebookConsentVersion}).`] : []),
     `Regulamin (wersja ${APP_CONFIG.termsVersion}): ${siteUrl}/regulamin`,
   ].join("\n");
 }
 
-function contractConfirmationHtml(): string {
+function contractConfirmationHtml(facebookConsentVersion?: string): string {
   return `
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:26px;border-top:1px solid #e6d3b3;">
         <tr>
           <td style="padding-top:14px;font-size:11px;line-height:1.55;color:#68544e;">
-            ${contractConfirmationText()
+            ${contractConfirmationText(facebookConsentVersion)
               .split("\n")
               .map((line, i) => (i === 0 ? `<strong style="color:#38282a;">${escapeHtml(line)}</strong>` : escapeHtml(line)))
               .join("<br>")}
@@ -163,6 +164,7 @@ export async function sendOrderConfirmationEmail(params: {
   to: string;
   recipientName: string;
   orderUrl: string;
+  facebookConsentVersion?: string;
 }): Promise<EmailSendResult> {
   const transporter = getTransporter();
   if (!transporter) {
@@ -204,7 +206,7 @@ export async function sendOrderConfirmationEmail(params: {
       <p style="margin:14px 0 0;text-align:center;font-size:12px;line-height:1.5;color:#68544e;word-break:break-all;">
         Lub skopiuj link: <a href="${safeOrderUrl}" style="color:#66102a;font-weight:600;text-decoration:underline;">${safeOrderUrl}</a>
       </p>
-  ${contractConfirmationHtml()}
+  ${contractConfirmationHtml(params.facebookConsentVersion)}
     `;
 
     const info = await transporter.sendMail({
@@ -213,7 +215,7 @@ export async function sendOrderConfirmationEmail(params: {
       to: params.to,
       subject: `Zamówienie piosenki dla: ${params.recipientName} – StoLatCi.pl`,
       attachments: [await brandLogoAttachment()],
-      text: `Cześć!\n\nPrzyjęliśmy Twoje zamówienie na spersonalizowaną piosenkę z teledyskiem dla: ${params.recipientName}.\n\nPostęp realizacji oraz gotowe pliki znajdziesz tutaj:\n${params.orderUrl}\n\nPozdrawiamy,\nStoLatCi.pl\n\n---\n${contractConfirmationText()}`,
+      text: `Cześć!\n\nPrzyjęliśmy Twoje zamówienie na spersonalizowaną piosenkę z teledyskiem dla: ${params.recipientName}.\n\nPostęp realizacji oraz gotowe pliki znajdziesz tutaj:\n${params.orderUrl}\n\nPozdrawiamy,\nStoLatCi.pl\n\n---\n${contractConfirmationText(params.facebookConsentVersion)}`,
       html: wrapBrandHtml({
         preheader: `Przyjęliśmy zamówienie na piosenkę dla ${params.recipientName}.`,
         heading: "Przyjęliśmy Twoje zamówienie! &#127925;",

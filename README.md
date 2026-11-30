@@ -35,3 +35,16 @@ Nowe miniatury i animacje przedstawiają kompozycje bez postaci: na urodziny tor
 Po renderowaniu zamówienia worker zapisuje również pierwsze 30 sekund utworu jako osobny plik MP3. Klient może odtworzyć fragment na prywatnej stronie zamówienia; link w wiadomości o gotowym utworze prowadzi do tego odtwarzacza. Odsłuch nie zmienia zasad zwrotów.
 
 Wybór okazji jest opcjonalny. Gdy klient jej nie poda, zamówienie jest zapisywane jako `custom` bez nazwy okazji, a piosenka i kartka zawierają uniwersalne życzenia.
+
+## Publikacja na Facebooku
+
+Integracja wysyła istniejący pełny film 16:9 jako film strony po przesłaniu go na YouTube oraz istniejący fragment 9:16 jako rolkę po przesłaniu go jako YouTube Short. Nie blokuje dostarczenia zamówienia. Osobna, zapisana przy zamówieniu wersja zgody dopuszcza wyłącznie nowe zamówienia: wcześniejsze nie są dodawane do kolejki, także po włączeniu integracji.
+
+1. Przed wdrożeniem kodu zastosuj migrację `supabase/migrations/0008_facebook_publications.sql`. Dodaje ona pole zgody i kolejkę bez modyfikowania istniejących zamówień. Bez migracji nowy checkout nie będzie mógł zapisywać zamówień.
+2. Utwórz aplikację Meta, połącz ją ze stroną Facebooka i uzyskaj Page Access Token od osoby z uprawnieniem `CREATE_CONTENT` oraz uprawnieniami `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`. Dostępność uprawnień i ewentualna weryfikacja aplikacji zależą od ustawień Meta.
+3. W zmiennych środowiskowych serwera ustaw `FACEBOOK_PAGE_ID` i `FACEBOOK_PAGE_ACCESS_TOKEN`, a po sprawdzeniu konfiguracji `FACEBOOK_PUBLISH_ENABLED=true`. Nie umieszczaj tokenu w kodzie ani w zmiennych `NEXT_PUBLIC_*`. Token wymaga monitorowania ważności i uprawnień.
+4. Po udanym przesłaniu na YouTube system wyzwala odpowiednią publikację Facebook bez osobnego harmonogramu. Jeśli wyzwolenie nie dotrze, oczekującą publikację można uruchomić w panelu. Nieudany YouTube Short można wznowić osobno, bez ponownego przesyłania pełnego filmu.
+
+Panel administratora pokazuje osobny stan filmu i rolki. „Przesłano do Facebooka” oznacza zaakceptowanie żądania przez Meta, a nie potwierdzenie zakończenia przetwarzania. Błędy oraz przerwane lub niejednoznaczne próby wymagają sprawdzenia; system nie ponawia ich automatycznie, żeby uniknąć duplikatów. W panelu można wyzwolić oczekujące lub ponowić jednoznacznie nieudane publikacje. Przed ręczną ponowną publikacją sprawdź stronę Facebooka; stan „wymaga sprawdzenia” jest celowo zablokowany przed ponowieniem. Rolka bez wygenerowanego pionowego pliku lub udanego YouTube Short pozostaje w kolejce.
+
+Oficjalne informacje: [publikacja filmów](https://developers.facebook.com/documentation/video-api/guides/publishing) i [publikacja rolek](https://developers.facebook.com/documentation/video-api/guides/reels-publishing).

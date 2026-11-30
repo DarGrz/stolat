@@ -93,6 +93,26 @@ export async function kickProduction(orderId: string): Promise<void> {
   }
 }
 
+export async function kickFacebookPublication(orderId: string, kind: "video" | "reel"): Promise<void> {
+  if (process.env.FACEBOOK_PUBLISH_ENABLED !== "true") return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${internalBaseUrl()}/api/production/facebook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${internalSecret()}` },
+      body: JSON.stringify({ orderId, kind }),
+      signal: controller.signal,
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error(`Facebook trigger returned HTTP ${response.status}`);
+  } catch (error) {
+    console.error("[facebook] trigger failed:", orderId, kind, error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function occasionLabel(order: OrderRecord): string {
   if (order.occasionType === "custom") return order.customOccasion || "Bez szczególnej okazji";
   return order.occasionType === "imieniny" ? "Imieniny" : "Urodziny";
@@ -561,6 +581,13 @@ async function stepYouTube(order: OrderRecord) {
     order.youtubeShortResult = await uploadShortToYouTube(order);
   }
   await save(order, "published", { lastError: undefined });
+  if (order.youtubeResult?.status === "uploaded" && order.youtubeResult.videoId) {
+    await kickFacebookPublication(order.id, "video");
+  }
+  if (order.youtubeResult?.status === "uploaded" && order.youtubeResult.videoId
+    && order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
+    await kickFacebookPublication(order.id, "reel");
+  }
 }
 
 const YOUTUBE_RETRY_AFTER_MS = 3 * 60 * 60 * 1000;
@@ -590,6 +617,10 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
     }
     await save(order, "completed", { youtubeResult });
     if (youtubeResult.status === "uploaded") {
+      await kickFacebookPublication(order.id, "video");
+      if (order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
+        await kickFacebookPublication(order.id, "reel");
+      }
       uploaded++;
     } else {
       failed++;

@@ -5,6 +5,7 @@ import { encryptSecret, decryptSecret } from "@/lib/security/crypto";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
 import { getMusicProvider } from "@/services/music/music-service";
 import { buildGraphicPrompt, buildMusicStyle, RECIPIENT_PROFILES } from "@/workflows/production/profiles";
+import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
 describe("orders without an occasion", () => {
   it("uses general wishes without birthday assumptions in text and visual prompts", async () => {
@@ -28,12 +29,14 @@ describe("createOrderSchema", () => {
   it("accepts a manually entered name without a relationship and up to 400 description characters", () => {
     const input = {
       recipientName: "łucja", hobbies: "x".repeat(400), email: "klient@example.com",
-      acceptTerms: true, acceptImmediateDelivery: true,
+      acceptTerms: true, acceptImmediateDelivery: true, facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
     };
     expect(createOrderSchema.parse(input).recipientName).toBe("Łucja");
     expect(createOrderSchema.safeParse({ ...input, hobbies: "x".repeat(401) }).success).toBe(false);
     expect(createOrderSchema.safeParse({ ...input, email: "" }).success).toBe(false);
     expect(createOrderSchema.safeParse({ ...input, acceptTerms: false }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, facebookConsentVersion: undefined }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, facebookConsentVersion: "older" }).success).toBe(false);
   });
   it("accepts valid birthday order", () => {
     const result = createOrderSchema.safeParse({
@@ -44,6 +47,7 @@ describe("createOrderSchema", () => {
       email: "klient@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
       recipientType: "mama",
       allowPublicDistribution: false,
     });
@@ -57,16 +61,17 @@ describe("createOrderSchema", () => {
       email: "klient@example.com",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
       recipientType: "mama",
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.customOccasion).toBeUndefined();
     expect(createOrderSchema.safeParse({
       occasionType: "custom", customOccasion: "x", recipientName: "Anna",
-      email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true,
+      email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true, facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
     }).success).toBe(false);
     const empty = createOrderSchema.parse({
-      recipientName: "Anna", email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true,
+      recipientName: "Anna", email: "klient@example.com", acceptTerms: true, acceptImmediateDelivery: true, facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
       customOccasion: "   ",
     });
     expect(empty.occasionType).toBe("custom");
@@ -84,6 +89,7 @@ describe("createOrderSchema", () => {
       nip: "123",
       acceptTerms: true,
       acceptImmediateDelivery: true,
+      facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
       recipientType: "mama",
     });
     expect(result.success).toBe(false);

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CakeIcon, GiftIcon, EllipsisHorizontalIcon, MusicalNoteIcon, SparklesIcon } from "@heroicons/react/24/outline";
-import { formatPricePln } from "@/lib/config";
+import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 
 const occasions = [
@@ -39,6 +39,7 @@ export function OrderForm() {
           age: data.get("age") ? Number(data.get("age")) : null,
           mood: data.get("mood"), musicStyle: "biesiadna", email: data.get("email"),
           acceptTerms: data.has("terms"), acceptImmediateDelivery: data.has("terms"),
+          facebookConsentVersion: data.has("terms") ? FACEBOOK_CONSENT_VERSION : undefined,
           allowPublicDistribution: data.has("terms"), wantsInvoice: false,
         }),
       });
@@ -84,7 +85,7 @@ export function OrderForm() {
       <label>Wiek<input name="age" type="number" min={1} max={120} /></label>
       <label>Charakter utworu<select name="mood" defaultValue="wesola"><option value="wesola">Wesoła</option><option value="zabawna">Zabawna</option><option value="wzruszajaca">Wzruszająca</option><option value="uroczysta">Uroczysta</option></select></label>
     </details>
-    <label className="consent"><input type="checkbox" name="terms" required /><span>Akceptuję <Link href="/regulamin">regulamin</Link> i <Link href="/polityka-prywatnosci">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publikację teledysku z imieniem, bez nazwiska, na YouTube StoLatCi.pl oraz fragmentów na Instagramie i Facebooku. *</span></label>
+    <label className="consent"><input type="checkbox" name="terms" required /><span>Akceptuję <Link href="/regulamin">regulamin</Link> i <Link href="/polityka-prywatnosci">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
     {error && <p role="alert">{error}</p>}
     <button className="wine-button" disabled={busy}><MusicalNoteIcon />{busy ? "Przekierowanie do płatności…" : `Stwórz piosenkę za ${formatPricePln()}`}</button>
   </form>;

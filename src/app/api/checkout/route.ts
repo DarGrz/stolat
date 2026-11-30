@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       invoiceStatus: "pending",
       allowPublicDistribution: input.allowPublicDistribution,
       termsVersion: APP_CONFIG.termsVersion,
+      facebookConsentVersion: input.allowPublicDistribution ? input.facebookConsentVersion : undefined,
       accessTokenEnc: encryptSecret(rawToken),
       createdAt: now,
       updatedAt: now,

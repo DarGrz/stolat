@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderStore } from "@/lib/orders-store";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
-import { kickProduction } from "@/workflows/production/pipeline";
+import { kickFacebookPublication, kickProduction } from "@/workflows/production/pipeline";
+import { retryFacebookPublication } from "@/workflows/production/facebook";
 import type { OrderRecord } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
  *   render  – re-render the final film    youtube – re-publish on YouTube
  *   email   – send the customer e-mail again
  */
-const STAGES = ["lyrics", "music", "graphic", "video", "render", "youtube", "email"] as const;
+const STAGES = ["lyrics", "music", "graphic", "video", "render", "youtube", "youtube_short", "email"] as const;
 type Stage = (typeof STAGES)[number];
 
 function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["productionState"]> {
@@ -51,6 +52,9 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
       order.youtubeResult = undefined;
       order.youtubeShortResult = undefined;
       return "video_review";
+    case "youtube_short":
+      order.youtubeShortResult = undefined;
+      return "video_review";
     case "email":
       order.emailSentAt = undefined;
       return "published";
@@ -72,9 +76,27 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     return NextResponse.json({ error: "Zamówienie nie jest opłacone." }, { status: 409 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string };
+  if (body.action === "retry_facebook" && (body.kind === "video" || body.kind === "reel")) {
+    try {
+      if (!(await retryFacebookPublication(order.id, body.kind))) {
+        return NextResponse.json({ error: "Publikacja wymaga zgody, gotowego pliku i wcześniejszego przesłania na YouTube." }, { status: 409 });
+      }
+      await kickFacebookPublication(order.id, body.kind);
+      return NextResponse.json({ ok: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Nie udało się wznowić publikacji Facebook.";
+      console.error("[facebook] admin retry failed:", order.id, message);
+      return NextResponse.json({ error: message }, { status: 503 });
+    }
+  }
   if (body.action !== "resume_from" || !STAGES.includes(body.stage as Stage)) {
     return NextResponse.json({ error: "Nieznana akcja lub etap." }, { status: 400 });
+  }
+  if (body.stage === "youtube_short" && (order.productionState !== "completed"
+    || order.youtubeResult?.status !== "uploaded" || !order.youtubeResult.videoId
+    || order.youtubeShortResult?.status !== "failed" || !order.assets?.short9x16)) {
+    return NextResponse.json({ error: "Można ponowić tylko nieudany Short po przesłaniu pełnego filmu na YouTube." }, { status: 409 });
   }
 
   const inProgress = ["lyrics_generating", "audio_generating", "video_rendering", "youtube_uploading", "email_sending"];

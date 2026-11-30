@@ -1,4 +1,5 @@
 const PRODUCTION_SITE_URL = "https://www.stolatci.pl";
+export const FACEBOOK_CONSENT_VERSION = "facebook-full-video-2026-11-30-v1";
 
 /**
  * Base URL used in e-mails, Stripe redirects and metadata.
