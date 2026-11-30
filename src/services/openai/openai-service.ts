@@ -54,6 +54,9 @@ Zasady pisania:
 - Poprawna odmiana imienia, szczególnie w wołaczu.
 - Imię solenizanta musi pojawiać się w refrenie.
 - Refren musi zawierać chwytliwą, powtarzalną frazę.
+- Pierwszy wers piosenki (pierwszy wers refrenu) to „hak” pod krótkie filmiki (TikTok, Reels, Shorts): imię w wołaczu i krótka, prosta fraza do wspólnego zaśpiewania, która brzmi dobrze także wyjęta z całości.
+- Refren ma być tak prosty i rytmiczny, żeby po jednym przesłuchaniu dało się go zanucić; bez zawiłych słów i długich zdań.
+- Przynajmniej jeden wers zwrotki to zabawna lub wzruszająca puenta, która może posłużyć jako podpis pod filmikiem.
 - Naturalna, potoczna i poprawna polszczyzna.
 - Tekst musi dobrze nadawać się do śpiewania.
 - Wprowadzaj konkretne obrazy zamiast pustych ogólników.

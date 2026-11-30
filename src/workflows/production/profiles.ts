@@ -63,8 +63,10 @@ export function resolveRecipientType(type: RecipientType | undefined, name: stri
 
 // ─── Music (one consistent style) ───────────────────────────────────────────
 
+// Built for short-video sharing (TikTok, Reels, Shorts): the chorus hook lands in the first
+// seconds over a danceable beat, so a 15–30 s clip already carries the song.
 const BASE_MUSIC_PROMPT =
-  "Polish romantic birthday folk-pop, melodic acoustic guitar, expressive violin, subtle accordion, warm emotional vocals, uplifting catchy chorus, elegant modern production, joyful and heartfelt celebration, memorable melody, natural Polish pronunciation, immediate vocal chorus opening, no long instrumental introduction, no spoken introduction.";
+  "Upbeat, danceable Polish romantic birthday pop, around 120 BPM, punchy beat and clap-along rhythm from the very first second, instantly catchy sing-along chorus hook, melodic acoustic guitar with violin accents, warm emotional vocals, modern radio-ready production, joyful celebration, memorable melody, natural Polish pronunciation, immediate vocal chorus opening, no long instrumental introduction, no spoken introduction.";
 
 export function buildMusicStyle(
   profile: RecipientProfile,
@@ -84,7 +86,7 @@ export function buildMusicStyle(
     : "";
   const genre = customStyle?.trim()
     ? customStyle.trim()
-    : `${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, melodic bass, light drums.`;
+    : `${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, bouncy bass, punchy drums.`;
   return {
     style: `Vocals start at 0:00 with the chorus — no instrumental intro. ${genre} ${voice} ${accompaniment}`.trim(),
     exclude: [
