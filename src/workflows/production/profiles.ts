@@ -146,7 +146,7 @@ export function performerDescription(performance: Performance): string {
     : `One adult ${singer} performing alone; no other performers.`;
 }
 /** The picture fills the whole frame; karaoke is drawn on its own cream backing on top (both formats). */
-const CAPTION_AREA = "Extend the scene and decorations all the way to the bottom edge of the frame, with no empty, plain or faded band at the bottom. The dedication badge, its frame and all lettering must end clearly above the lowest fifth of the frame, because karaoke subtitles on their own backing will be overlaid there later; the lowest fifth shows only scenery and decorations, with no badge, lettering or faces.";
+const CAPTION_AREA = "Extend the scene and decorations all the way to the bottom edge of the frame, with no empty, plain or faded band at the bottom. Keep the dedication badge compact in height: its bottom edge, frame and all lettering end no lower than three quarters of the image height, because karaoke subtitles on their own backing will be overlaid near the bottom later; the lowest quarter shows only scenery and decorations, with no badge, lettering or faces.";
 
 export interface CardDedication {
   recipient: string;
@@ -187,7 +187,7 @@ function horizontalPerformerLayout(performance: Performance): string {
   return [
     `Show the following performers: ${performerDescription(performance)}`,
     "They are attractive adults in elegant formal attire, seen from the waist up, singing into microphones with joyful expressions.",
-    "The large ornate dedication badge sits in the left and centre part of the frame; the performers occupy the right third, just behind the badge's right edge, which may hide only their bodies below the waist, giving the card depth. Their arms and hands are fully visible, never behind the badge.",
+    "A wide, landscape-shaped ornate dedication badge, compact in height, fills the left two thirds of the frame; the performers occupy the right third, just behind the badge's right edge, which may hide only their bodies below the waist, giving the card depth. Their arms and hands are fully visible, never behind the badge.",
     who,
     "Flowers, champagne and gifts decorate the left side and the foreground.",
     PERFORMER_ANATOMY,

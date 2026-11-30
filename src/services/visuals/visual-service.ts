@@ -101,7 +101,7 @@ export async function verifyGraphicText(
     "The occasion after \"z okazji\" must be lowercase unless it is a proper name (\"z okazji imienin\", not \"z okazji Imienin\"). Do not fail for other capitalisation, line breaks, or whether the signature comes before or after the wish. Read decorative script generously: a letter that plausibly matches the specification (for example a cursive ł) counts as correct. Fail only for clearly wrong, missing, garbled or extra words.",
     "The dedication panel or badge and all of its lettering must lie entirely above the bottom fifth of the image (karaoke subtitles go there); fail if any part of the badge or lettering reaches into the bottom fifth.",
     performance
-      ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone.`
+      ? `The visible performers must match this lineup, be elegantly dressed and never cover any lettering; they may stand beside, above or behind the dedication badge: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone.`
       : peopleAllowed ? "" : "There must be no people.",
     "Reply with exactly PASS if all checks pass. Otherwise reply FAIL: followed by the failed rules, one short reason each.",
   ].filter(Boolean).join(" "));

@@ -18,7 +18,9 @@ describe("card verification", () => {
     await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
     const instruction = mocks.inspect.mock.calls[0][1] as string;
     expect(instruction).toContain("one man and one woman");
-    expect(instruction).toContain("without covering any lettering");
+    expect(instruction).toContain("never cover any lettering");
+    expect(instruction).toContain("beside, above or behind the dedication badge");
+    expect(instruction).not.toContain("remain at the sides");
     expect(instruction).not.toContain("There must be no people");
   });
 
