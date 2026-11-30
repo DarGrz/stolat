@@ -9,6 +9,8 @@ import { getMusicProvider, getAlignedWords } from "@/services/music/music-servic
 import {
   animateGraphic,
   generateGraphic,
+  generateSceneImage,
+  verifySceneAnatomy,
   toThumbnailJpeg,
   verifyGraphicText,
   type ProviderUsage,
@@ -23,6 +25,7 @@ import {
   RECIPIENT_PROFILES,
   buildGraphicPrompt,
   buildMusicStyle,
+  buildScenePrompt,
   resolveRecipientType,
   selectPerformance,
   type CardDedication,
@@ -32,6 +35,7 @@ import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
 import type { SocialKind } from "@/lib/facebook-publication";
+import { buildStoryTimeline, type SceneRole } from "@/workflows/production/timeline";
 import type { OrderRecord } from "@/types/order";
 
 /**
@@ -430,8 +434,84 @@ async function ensureVerticalVisuals(order: OrderRecord) {
  * Runs while the music is being generated. Already-produced assets are reused, so a failed
  * video never regenerates the graphic (and the lyrics/music are never touched here).
  */
+const STORY_ROLES_16X9: SceneRole[] = ["occasion", "mood", "interest", "performers", "finale"];
+// The Short covers the first chorus and the start of the first verse.
+const STORY_ROLES_9X16: SceneRole[] = ["occasion", "mood"];
+
+async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntrance?: boolean }> {
+  const url = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
+  if (!url) return {};
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return {};
+    return ((await res.json()) as { features?: Record<string, boolean> }).features ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** One story scene; the performers scene uses the name card as a reference and an anatomy check. */
+async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation): Promise<Buffer> {
+  const step = orientation === "vertical" ? "scene-9x16" : "scene";
+  const cardWithPerformers = role === "performers"
+    ? (performanceFor(order, "horizontal") && order.assets?.baseImage) || (performanceFor(order, "vertical") && order.assets?.verticalImage)
+    : undefined;
+  const reference = cardWithPerformers ? await downloadFromStorage(cardWithPerformers) : undefined;
+  const prompt = (withPerformers: boolean) => buildScenePrompt({
+    role,
+    seed: `${order.id}:${orientation}:${role}`,
+    recipientType: resolveRecipientType(order.recipientType, order.recipientName),
+    occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
+    hobbies: order.hobbies,
+    performance: withPerformers ? order.performance : undefined,
+    customScene: order.customPrompts?.graphic,
+    orientation,
+  });
+  if (reference) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const res = await generateSceneImage(prompt(true), orientation, reference);
+      logUsage(order, step, res.usage);
+      const check = await verifySceneAnatomy(res.image);
+      logUsage(order, `${step}-check`, check.usage);
+      if (check.ok) return res.image;
+      console.warn(`[pipeline] ${order.id} performers scene rejected (${attempt}/2): ${(check.read || "").replace(/\s+/g, " ").slice(0, 300)}`);
+    }
+  }
+  const res = await generateSceneImage(prompt(false), orientation);
+  logUsage(order, step, res.usage);
+  return res.image;
+}
+
+/** Story scenes for one format. Best effort: a missing scene only makes the film simpler. */
+async function ensureStoryScenes(order: OrderRecord, orientation: Orientation) {
+  if (process.env.STORY_SCENES_ENABLED === "false") return;
+  const key = orientation === "vertical" ? "story9x16" : "story16x9";
+  if (order.assets?.[key]?.length) return;
+  if (orientation === "vertical" && (process.env.SHORTS_ENABLED === "false" || !order.assets?.verticalClip)) return;
+  const roles = orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
+  const dir = `video/${order.id}`;
+  const results = await Promise.all(roles.map(async (role) => {
+    try {
+      const image = await produceStoryScene(order, role, orientation);
+      const path = await uploadToStorage(`${dir}/scene-${orientation === "vertical" ? "9x16-" : ""}${role}.png`, image, "image/png");
+      return { role, path };
+    } catch (err) {
+      console.error(`[pipeline] ${order.id} story scene ${role} (${orientation}) failed:`, err);
+      return null;
+    }
+  }));
+  const scenes = results.filter((s): s is { role: SceneRole; path: string } => Boolean(s));
+  order.assets = { ...order.assets, [key]: scenes };
+  await orderStore.saveAsync(order);
+}
+
 async function stepVisuals(order: OrderRecord) {
-  await Promise.all([ensureHorizontalVisuals(order), ensureVerticalVisuals(order)]);
+  // Scenes are generated only when the worker can montage them (otherwise they would be wasted).
+  const story = (await workerFeatures()).storyScenes === true;
+  await Promise.all([
+    ensureHorizontalVisuals(order).then(() => (story ? ensureStoryScenes(order, "horizontal") : undefined)),
+    ensureVerticalVisuals(order).then(() => (story ? ensureStoryScenes(order, "vertical") : undefined)),
+  ]);
   await save(order, "audio_review", { lastError: undefined });
 }
 
@@ -520,6 +600,22 @@ async function stepRender(order: OrderRecord) {
     throw new Error("Nie udało się podpisać adresów plików.");
   }
 
+  // Story scenes during the verses, synced to the song sections (ignored by older workers).
+  const words = order.musicJob?.tracks?.[idx]?.alignedWords;
+  const storyFor = async (scenes: Array<{ role: SceneRole; path: string }> | undefined, until?: number) => {
+    if (!scenes?.length) return undefined;
+    const urls = await Promise.all(scenes.map((s) => sign(s.path)));
+    if (urls.some((u) => !u)) return undefined;
+    return {
+      sceneUrls: urls as string[],
+      timeline: buildStoryTimeline({ words, lyrics: order.lyricsResult?.lyrics, scenes: scenes.map((s) => s.role), until }),
+    };
+  };
+  const [story16x9, story9x16] = await Promise.all([
+    storyFor(order.assets?.story16x9),
+    verticalClip ? storyFor(order.assets?.story9x16, Number(process.env.SHORT_SECONDS || 30)) : Promise.resolve(undefined),
+  ]);
+
   // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
   // Only when the typography failed verification does the worker draw the name.
   const nameInGraphic = order.assets?.textInGraphic !== false;
@@ -539,6 +635,8 @@ async function stepRender(order: OrderRecord) {
       verticalSceneUrl: verticalSigned ?? undefined,
       entranceImageUrl: entranceImageSigned ?? undefined,
       verticalEntranceImageUrl: verticalEntranceImageSigned ?? undefined,
+      story: story16x9,
+      verticalStory: story9x16,
       shortSeconds: Number(process.env.SHORT_SECONDS || 30),
       allowShorts: false,
     }),
@@ -845,7 +943,8 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
 const STEP_BUDGET_MS: Partial<Record<State, number>> = {
   paid: 90_000,
   queued: 90_000,
-  lyrics_ready: 200_000,
+  // Two cards, two clips and up to seven story scenes (generated in parallel).
+  lyrics_ready: 240_000,
   audio_review: 240_000,
   // YouTube uploads plus Facebook and Instagram (which processes the Reel before publishing).
   video_review: 240_000,

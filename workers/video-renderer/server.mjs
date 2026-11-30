@@ -7,6 +7,7 @@ import path from "path";
 import sharp from "sharp";
 import { buildKaraokeAss } from "./karaoke.mjs";
 import { makeEntranceSequence } from "./entrance.mjs";
+import { buildStoryVideo } from "./story.mjs";
 
 function escapeXml(str) {
   return String(str || "")
@@ -216,6 +217,30 @@ async function uploadToSupabaseStorage({ supabaseUrl, serviceRoleKey, bucket, ob
   return `${bucket}/${objectPath}`;
 }
 
+/**
+ * Story scenes over the song (verses) with the animated card in the choruses. Returns null
+ * when there is no story; any failure falls back to the plain card loop.
+ */
+async function withStory({ story, basePath, duration, width, height, dir, name }) {
+  const urls = Array.isArray(story?.sceneUrls) ? story.sceneUrls.filter((u) => typeof u === "string") : [];
+  if (!urls.length || !Array.isArray(story?.timeline)) return null;
+  try {
+    const storyDir = path.join(dir, name);
+    await mkdir(storyDir, { recursive: true });
+    const sceneImagePaths = await Promise.all(urls.map((u, i) => downloadFile(u, path.join(storyDir, `scene-${i}.png`))));
+    // The card must cover the whole song so any card segment can be cut from it.
+    const fullBase = path.join(storyDir, "card-full.mp4");
+    await execFileAsync("ffmpeg", [
+      "-y", "-v", "error", "-stream_loop", "-1", "-i", basePath, "-t", duration.toFixed(3),
+      "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", fullBase,
+    ]);
+    return await buildStoryVideo({ basePath: fullBase, sceneImagePaths, timeline: story.timeline, duration, width, height, workDir: storyDir });
+  } catch (err) {
+    console.error(`[render] ${name} story failed, using the card loop:`, err);
+    return null;
+  }
+}
+
 async function handleRender(body) {
   const {
     orderId,
@@ -232,6 +257,8 @@ async function handleRender(body) {
     entranceImageUrl,
     verticalEntranceImageUrl,
     alignedWords,
+    story,
+    verticalStory,
     shortSeconds = 30,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -266,6 +293,8 @@ async function handleRender(body) {
           duration: audioDur, width: 1920, height: 1080, workDir,
         })
       : await chainScenesAndMakeLoop(scenePaths, workDir);
+    const storyLoopPath = await withStory({ story, basePath: loopPath, duration: audioDur, width: 1920, height: 1080, dir: workDir, name: "story16x9" });
+    const finalLoopPath = storyLoopPath ?? loopPath;
     const karaoke = Array.isArray(alignedWords) && alignedWords.length > 0;
     if (karaoke) {
       await writeFile(path.join(workDir, "song.ass"), buildKaraokeAss(alignedWords));
@@ -304,7 +333,7 @@ async function handleRender(body) {
     if (titlePath) {
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
-        "-stream_loop", "-1", "-i", loopPath,
+        "-stream_loop", "-1", "-i", finalLoopPath,
         "-i", audioPath,
         "-loop", "1", "-i", titlePath,
         "-filter_complex",
@@ -328,7 +357,7 @@ async function handleRender(body) {
 
       const inputs = [
         "-loop", "1", "-t", String(introDur), "-i", card16x9Path,
-        "-stream_loop", "-1", "-i", loopPath,
+        "-stream_loop", "-1", "-i", finalLoopPath,
         "-loop", "1", "-t", String(outroDur), "-i", card16x9Path,
         "-i", audioPath,
       ];
@@ -354,7 +383,7 @@ async function handleRender(body) {
         full16x9Path,
       ], { cwd: workDir });
     } else {
-      const inputs = ["-stream_loop", "-1", "-i", loopPath, "-i", audioPath];
+      const inputs = ["-stream_loop", "-1", "-i", finalLoopPath, "-i", audioPath];
       if (overlay16x9) inputs.push("-i", overlay16x9);
 
       const vf = overlay16x9
@@ -388,8 +417,9 @@ async function handleRender(body) {
             duration: dur, width: 1080, height: 1920, workDir: vDir,
           })
         : await chainScenesAndMakeLoop([vScene], vDir);
+      const vStoryPath = await withStory({ story: verticalStory, basePath: vLoop, duration: dur, width: 1080, height: 1920, dir: vDir, name: "story9x16" });
       reelsPath = path.join(workDir, `${orderId}-short-9x16.mp4`);
-      const vInputs = ["-stream_loop", "-1", "-i", vLoop, "-t", String(dur), "-i", audioPath];
+      const vInputs = ["-stream_loop", "-1", "-i", vStoryPath ?? vLoop, "-t", String(dur), "-i", audioPath];
       let vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vo]";
       if (brandLabel) {
         const brandSvg = `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
@@ -549,7 +579,7 @@ async function handleRender(body) {
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true } }));
+    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true, storyScenes: true } }));
     return;
   }
 

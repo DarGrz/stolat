@@ -1,3 +1,4 @@
+import type { SceneRole } from "@/workflows/production/timeline";
 export type OccasionType = "urodziny" | "imieniny" | "custom";
 
 export const RECIPIENT_TYPES = [
@@ -174,6 +175,9 @@ export interface OrderRecord {
     /** The card failed text checks with performers and was made without them. */
     withoutPerformers16x9?: boolean;
     withoutPerformers9x16?: boolean;
+    /** Text-free story scenes shown during verses (camera motion added by the worker). */
+    story16x9?: Array<{ role: SceneRole; path: string }>;
+    story9x16?: Array<{ role: SceneRole; path: string }>;
     video16x9?: string;
     mp3?: string;
   };

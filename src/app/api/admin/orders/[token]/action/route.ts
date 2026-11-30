@@ -39,6 +39,7 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
       delete assets.card16x9;
       delete assets.textInGraphic;
       delete assets.withoutPerformers16x9;
+      delete assets.story16x9;
       delete assets.scenes;
       order.assets = assets;
       return "lyrics_ready";

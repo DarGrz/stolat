@@ -7,7 +7,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
-COPY server.mjs karaoke.mjs entrance.mjs ./
+COPY server.mjs karaoke.mjs entrance.mjs story.mjs ./
 
 ENV PORT=8080
 EXPOSE 8080

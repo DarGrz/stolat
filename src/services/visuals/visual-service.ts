@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
 import { PRICES } from "@/lib/costs";
 import {
+  editImageWithOpenAI,
   generateImageWithOpenAI,
   getOpenAI,
   inspectGraphicWithOpenAI,
@@ -105,6 +106,34 @@ export async function verifyGraphicText(
       : peopleAllowed ? "" : "There must be no people.",
     "Reply with exactly PASS if all checks pass. Otherwise reply FAIL: followed by the failed rules, one short reason each.",
   ].filter(Boolean).join(" "));
+  const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
+  return { ok, read, usage };
+}
+
+/**
+ * Story scene image. With a reference picture (the name card) OpenAI keeps the same
+ * performers; without OpenAI it falls back to a plain Gemini image.
+ */
+export async function generateSceneImage(
+  prompt: string,
+  orientation: "horizontal" | "vertical",
+  reference?: Buffer,
+): Promise<{ image: Buffer; usage: ProviderUsage }> {
+  if (reference && getOpenAI()) {
+    const ratio = orientation === "vertical" ? 9 / 16 : 16 / 9;
+    const { image, usage } = await editImageWithOpenAI(prompt, reference, orientation);
+    return { image: await ensureRatio(image, ratio), usage: { ...usage, provider: "openai" } };
+  }
+  return generateGraphic(prompt, orientation);
+}
+
+/** Anatomy check for a scene with performers (no lettering to verify there). */
+export async function verifySceneAnatomy(image: Buffer): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
+  const { text: read, usage } = await inspectCard(image, [
+    "Inspect this picture of performers.",
+    "Fail if any person has an extra or missing arm or hand, a detached hand, distorted fingers or face, or holds more than one microphone, or if any text or lettering is visible.",
+    "Reply with exactly PASS if everything looks natural. Otherwise reply FAIL: followed by a short reason.",
+  ].join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
 }

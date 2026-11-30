@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import OpenAI, { toFile } from "openai";
 import { PRICES, textTokensUsd } from "@/lib/costs";
 
 /**
@@ -180,6 +180,40 @@ export async function generateImageWithOpenAI(
   const res = await client.images.generate({
     model,
     prompt,
+    n: 1,
+    size: (orientation === "vertical" ? OPENAI_IMAGE_SIZE_VERTICAL : OPENAI_IMAGE_SIZE) as "1536x1024",
+    quality: (process.env.OPENAI_IMAGE_QUALITY || "high") as "high",
+    output_format: "png",
+  });
+  const b64 = res.data?.[0]?.b64_json;
+  if (!b64) throw new Error("OpenAI nie zwróciło grafiki.");
+  const u = res.usage as
+    | { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number } }
+    | undefined;
+  const inTok = u?.input_tokens ?? 0;
+  const outTok = u?.output_tokens ?? 0;
+  const usd = u
+    ? ((u.input_tokens_details?.text_tokens ?? inTok) * PRICES.openaiImageTextInput() +
+        (u.input_tokens_details?.image_tokens ?? 0) * PRICES.openaiImageInput() +
+        outTok * PRICES.openaiImageOutput()) /
+      1_000_000
+    : PRICES.openaiImageFlat();
+  return { image: Buffer.from(b64, "base64"), usage: { model, inputTokens: inTok, outputTokens: outTok, usd } };
+}
+
+/** Image from a prompt with a reference picture (keeps the same people across scenes). */
+export async function editImageWithOpenAI(
+  prompt: string,
+  reference: Buffer,
+  orientation: "horizontal" | "vertical" = "horizontal"
+): Promise<{ image: Buffer; usage: Usage }> {
+  const client = getOpenAI();
+  if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
+  const model = OPENAI_IMAGE_MODEL();
+  const res = await client.images.edit({
+    model,
+    prompt,
+    image: await toFile(reference, "reference.png", { type: "image/png" }),
     n: 1,
     size: (orientation === "vertical" ? OPENAI_IMAGE_SIZE_VERTICAL : OPENAI_IMAGE_SIZE) as "1536x1024",
     quality: (process.env.OPENAI_IMAGE_QUALITY || "high") as "high",
