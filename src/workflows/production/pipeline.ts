@@ -9,7 +9,6 @@ import { getMusicProvider, getAlignedWords } from "@/services/music/music-servic
 import {
   animateGraphic,
   generateGraphic,
-  letterFallbackCard,
   toThumbnailJpeg,
   verifyGraphicText,
   type ProviderUsage,
@@ -32,6 +31,7 @@ import { PRICES, addCost } from "@/lib/costs";
 import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
+import type { SocialKind } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
 
 /**
@@ -116,8 +116,8 @@ export async function kickProduction(orderId: string): Promise<void> {
   }
 }
 
-export async function kickFacebookPublication(orderId: string, kind: "video" | "reel"): Promise<void> {
-  if (process.env.FACEBOOK_PUBLISH_ENABLED !== "true") return;
+export async function kickFacebookPublication(orderId: string, kind: SocialKind): Promise<void> {
+  if (!socialEnabled(kind)) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -136,12 +136,17 @@ export async function kickFacebookPublication(orderId: string, kind: "video" | "
   }
 }
 
+function socialEnabled(kind: SocialKind): boolean {
+  const flag = kind === "instagram" ? "INSTAGRAM_PUBLISH_ENABLED" : "FACEBOOK_PUBLISH_ENABLED";
+  return process.env[flag] === "true";
+}
+
 /**
  * Publishes to Facebook inside the current invocation. Calling our own endpoint from a
  * pipeline step chains too many self-invocations and Vercel rejects it (HTTP 508).
  */
-async function publishFacebookInProcess(orderId: string, kind: "video" | "reel"): Promise<void> {
-  if (process.env.FACEBOOK_PUBLISH_ENABLED !== "true") return;
+async function publishFacebookInProcess(orderId: string, kind: SocialKind): Promise<void> {
+  if (!socialEnabled(kind)) return;
   try {
     await publishFacebookOrder(orderId, kind);
   } catch (error) {
@@ -238,6 +243,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         dedication: order.senderName,
         mood: order.mood,
         perspective,
+        extraInstructions: order.customPrompts?.lyrics,
       });
       res.usage.forEach((u) => logUsage(order, "lyrics", u));
       order.lyricsResult = {
@@ -258,7 +264,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         recipientName: order.recipientName,
         senderName: order.senderName,
         age: order.age,
-        hobbies: order.hobbies,
+        hobbies: [order.hobbies, order.customPrompts?.lyrics].filter(Boolean).join(". ") || undefined,
         musicStyle: "biesiadna",
         mood: order.mood,
         vocalPreference: performance?.kind === "duet" ? "duet" : performance?.lead ?? profile.vocal,
@@ -270,7 +276,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
     await orderStore.saveAsync(order);
   }
 
-  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion, performance);
+  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music);
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -300,11 +306,23 @@ async function stepLyricsAndMusic(order: OrderRecord) {
   });
 }
 
-/** Graphic with typography, verified by a vision model (3 attempts, then a text-free fallback). */
+type Orientation = "horizontal" | "vertical";
+
+/** Performers shown on this orientation's graphic: none when they were dropped after failed checks. */
+function performanceFor(order: OrderRecord, orientation: Orientation): OrderRecord["performance"] {
+  const dropped = orientation === "vertical" ? order.assets?.withoutPerformers9x16 : order.assets?.withoutPerformers16x9;
+  return dropped ? undefined : order.performance;
+}
+
+/**
+ * Graphic with typography, verified by a vision model: 3 attempts with the performers,
+ * then 3 attempts of a plain card without them. No lettering is added by us — when every
+ * check fails, the last plain card is used as generated.
+ */
 async function produceGraphic(
   order: OrderRecord,
-  orientation: "horizontal" | "vertical"
-): Promise<{ image: Buffer; textOk: boolean }> {
+  orientation: Orientation
+): Promise<{ image: Buffer; withPerformers: boolean }> {
   const dedication: CardDedication = {
     recipient: order.recipientName.trim(),
     occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
@@ -312,28 +330,36 @@ async function produceGraphic(
     sender: order.senderName?.trim() || undefined,
   };
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
+  const customScene = order.customPrompts?.graphic;
+  const lineups = order.performance ? [order.performance, undefined] : [undefined];
   let image: Buffer | undefined;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const res = await generateGraphic(
-      buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:${attempt}`, hobbies: order.hobbies, orientation, performance: order.performance }),
-      orientation
-    );
-    logUsage(order, step, res.usage);
-    const check = await verifyGraphicText(res.image, dedication, order.performance);
-    logUsage(order, `${step}-check`, check.usage);
-    image = res.image;
-    if (check.ok) return { image, textOk: true };
+  for (const performance of lineups) {
+    // Plain retries of a performer order get their own seeds; other orders keep the original ones.
+    const seedPrefix = order.performance && !performance ? `${orientation}:plain` : orientation;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const res = await generateGraphic(
+        buildGraphicPrompt({ dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene }),
+        orientation
+      );
+      logUsage(order, step, res.usage);
+      const check = await verifyGraphicText(res.image, dedication, performance, Boolean(customScene));
+      logUsage(order, `${step}-check`, check.usage);
+      image = res.image;
+      if (check.ok) return { image, withPerformers: Boolean(performance) };
+    }
+    if (performance) {
+      console.warn(`[pipeline] ${order.id} ${orientation}: text check failed 3× with performers — trying a plain card.`);
+    }
   }
-  const clean = await generateGraphic(
-    buildGraphicPrompt({ dedication, seed: `${order.id}:${orientation}:clean`, hobbies: order.hobbies, withText: false, orientation, performance: order.performance }),
-    orientation
-  );
-  logUsage(order, step, clean.usage);
-  return { image: await letterFallbackCard(clean.image, dedication), textOk: true };
+  console.warn(`[pipeline] ${order.id} ${orientation}: text check failed on every attempt — using the last card.`);
+  return { image: image!, withPerformers: false };
 }
 
-function animationPromptFor(order: OrderRecord, seconds: number): string {
-  return buildAnimationPrompt(occasionLabel(order), seconds, order.performance);
+function animationPromptFor(order: OrderRecord, seconds: number, orientation: Orientation): string {
+  return buildAnimationPrompt(occasionLabel(order), seconds, performanceFor(order, orientation), {
+    motion: order.customPrompts?.animation,
+    peopleAllowed: Boolean(order.customPrompts?.graphic),
+  });
 }
 
 /** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */
@@ -341,18 +367,21 @@ async function ensureHorizontalVisuals(order: OrderRecord) {
   const dir = `video/${order.id}`;
   let graphic: Buffer | undefined;
   if (!order.assets?.baseImage) {
-    const { image, textOk } = await produceGraphic(order, "horizontal");
+    const { image, withPerformers } = await produceGraphic(order, "horizontal");
     graphic = image;
     const [baseImage, thumbnail] = await Promise.all([
       uploadToStorage(`${dir}/graphic.png`, image, "image/png"),
       uploadToStorage(`${dir}/thumbnail.jpg`, await toThumbnailJpeg(image), "image/jpeg"),
     ]);
-    order.assets = { ...order.assets, baseImage, card16x9: thumbnail, textInGraphic: textOk };
+    order.assets = {
+      ...order.assets, baseImage, card16x9: thumbnail,
+      withoutPerformers16x9: Boolean(order.performance) && !withPerformers,
+    };
     await orderStore.saveAsync(order);
   }
   if (!order.assets?.scenes?.length) {
     graphic ??= await downloadFromStorage(order.assets!.baseImage!);
-    const clip = await animateGraphic(graphic, animationPromptFor(order, 8), 8);
+    const clip = await animateGraphic(graphic, animationPromptFor(order, 8, "horizontal"), 8);
     addCost(order, { step: "video", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
     const clipPath = await uploadToStorage(`${dir}/clip.mp4`, clip.video, "video/mp4");
     order.assets = { ...order.assets, scenes: [clipPath] };
@@ -368,15 +397,15 @@ async function ensureVerticalVisuals(order: OrderRecord) {
   try {
     let graphic: Buffer | undefined;
     if (!order.assets?.verticalImage) {
-      const { image } = await produceGraphic(order, "vertical");
+      const { image, withPerformers } = await produceGraphic(order, "vertical");
       graphic = image;
       const verticalImage = await uploadToStorage(`${dir}/graphic-9x16.png`, image, "image/png");
-      order.assets = { ...order.assets, verticalImage };
+      order.assets = { ...order.assets, verticalImage, withoutPerformers9x16: Boolean(order.performance) && !withPerformers };
       await orderStore.saveAsync(order);
     }
     if (!order.assets?.verticalClip) {
       graphic ??= await downloadFromStorage(order.assets!.verticalImage!);
-      const clip = await animateGraphic(graphic, animationPromptFor(order, 5), 5);
+      const clip = await animateGraphic(graphic, animationPromptFor(order, 5, "vertical"), 5);
       addCost(order, { step: "video-9x16", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
       const verticalClip = await uploadToStorage(`${dir}/clip-9x16.mp4`, clip.video, "video/mp4");
       order.assets = { ...order.assets, verticalClip };
@@ -445,7 +474,9 @@ async function stepRender(order: OrderRecord) {
   if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
   const scenes = order.assets?.scenes ?? [];
   if (scenes.length === 0) throw new Error("Brak scen wideo do montażu.");
-  if (order.performance) {
+  const entrance16x9 = Boolean(performanceFor(order, "horizontal"));
+  const entrance9x16 = Boolean(performanceFor(order, "vertical"));
+  if (entrance16x9 || entrance9x16) {
     const health = await fetch(`${workerUrl.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
     if (!health.ok) throw new Error(`Nie udało się sprawdzić workera montażowego (HTTP ${health.status}).`);
     const info: { features?: { performerEntrance?: boolean } } = await health.json();
@@ -471,12 +502,12 @@ async function stepRender(order: OrderRecord) {
   const [audioSigned, verticalSigned, entranceImageSigned, verticalEntranceImageSigned, ...sceneSigned] = await Promise.all([
     sign(sourceAudio),
     verticalClip ? sign(verticalClip) : Promise.resolve(null),
-    order.performance && order.assets?.baseImage ? sign(order.assets.baseImage) : Promise.resolve(null),
-    order.performance && verticalClip && order.assets?.verticalImage ? sign(order.assets.verticalImage) : Promise.resolve(null),
+    entrance16x9 && order.assets?.baseImage ? sign(order.assets.baseImage) : Promise.resolve(null),
+    entrance9x16 && verticalClip && order.assets?.verticalImage ? sign(order.assets.verticalImage) : Promise.resolve(null),
     ...scenes.map(sign),
   ]);
   if (!audioSigned || sceneSigned.some((u) => !u)
-    || (order.performance && (!entranceImageSigned || (verticalClip && !verticalEntranceImageSigned)))) {
+    || (entrance16x9 && !entranceImageSigned) || (entrance9x16 && verticalClip && !verticalEntranceImageSigned)) {
     throw new Error("Nie udało się podpisać adresów plików.");
   }
 
@@ -650,6 +681,7 @@ async function stepYouTube(order: OrderRecord) {
   if (order.youtubeResult?.status === "uploaded" && order.youtubeResult.videoId
     && order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
     await publishFacebookInProcess(order.id, "reel");
+    await publishFacebookInProcess(order.id, "instagram");
   }
 }
 
@@ -683,6 +715,7 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
       await publishFacebookInProcess(order.id, "video");
       if (order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
         await publishFacebookInProcess(order.id, "reel");
+        await publishFacebookInProcess(order.id, "instagram");
       }
       uploaded++;
     } else {
@@ -773,9 +806,11 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   }
 
   if (!order.allowPublicDistribution && step.run === stepYouTube) {
-    // Every order accepts publication in the form; keep the guard anyway.
-    await save(order, "consent_required", { lastError: "Brak zgody na publikację." });
-    return false;
+    // No consent to publish (e.g. a private film made in the admin panel):
+    // skip YouTube and Facebook, deliver the film by e-mail.
+    if (!(await orderStore.claimProductionState(order, step.from, "published"))) return false;
+    await save(order, "published", { lastError: undefined });
+    return true;
   }
 
   if (step.run === stepRender && !(await musicReady(order).catch(async (err) => {
@@ -803,7 +838,8 @@ const STEP_BUDGET_MS: Partial<Record<State, number>> = {
   queued: 90_000,
   lyrics_ready: 200_000,
   audio_review: 240_000,
-  video_review: 90_000,
+  // YouTube uploads plus Facebook and Instagram (which processes the Reel before publishing).
+  video_review: 240_000,
   published: 30_000,
 };
 

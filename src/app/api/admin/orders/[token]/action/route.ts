@@ -3,6 +3,7 @@ import { orderStore } from "@/lib/orders-store";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { kickFacebookPublication, kickProduction } from "@/workflows/production/pipeline";
 import { retryFacebookPublication } from "@/workflows/production/facebook";
+import { SOCIAL_KINDS, type SocialKind } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -37,6 +38,7 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
       delete assets.baseImage;
       delete assets.card16x9;
       delete assets.textInGraphic;
+      delete assets.withoutPerformers16x9;
       delete assets.scenes;
       order.assets = assets;
       return "lyrics_ready";
@@ -77,12 +79,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
   }
 
   const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string };
-  if (body.action === "retry_facebook" && (body.kind === "video" || body.kind === "reel")) {
+  if (body.action === "retry_facebook" && SOCIAL_KINDS.includes(body.kind as SocialKind)) {
+    const kind = body.kind as SocialKind;
     try {
-      if (!(await retryFacebookPublication(order.id, body.kind))) {
+      if (!(await retryFacebookPublication(order.id, kind))) {
         return NextResponse.json({ error: "Publikacja wymaga zgody, gotowego pliku i wcześniejszego przesłania na YouTube." }, { status: 409 });
       }
-      await kickFacebookPublication(order.id, body.kind);
+      await kickFacebookPublication(order.id, kind);
       return NextResponse.json({ ok: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Nie udało się wznowić publikacji Facebook.";

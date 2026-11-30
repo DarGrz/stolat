@@ -3,7 +3,11 @@ import type { OrderRecord } from "@/types/order";
 
 type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "youtubeResult" | "youtubeShortResult">;
 
-export function eligibleForFacebook(order: FacebookOrder, kind: "video" | "reel"): boolean {
+/** "video" = full film on the Facebook Page, "reel" = Short as a Facebook Reel, "instagram" = Short as an Instagram Reel. */
+export type SocialKind = "video" | "reel" | "instagram";
+export const SOCIAL_KINDS: readonly SocialKind[] = ["video", "reel", "instagram"];
+
+export function eligibleForFacebook(order: FacebookOrder, kind: SocialKind): boolean {
   const youtube = kind === "video" ? order.youtubeResult : order.youtubeShortResult;
   return order.paymentStatus === "paid"
     && order.allowPublicDistribution

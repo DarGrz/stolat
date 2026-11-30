@@ -12,6 +12,13 @@ export const RECIPIENT_TYPES = [
 ] as const;
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
+export interface CustomPrompts {
+  graphic?: string;
+  animation?: string;
+  music?: string;
+  lyrics?: string;
+}
+
 export interface Performance {
   kind: "solo" | "duet" | "orchestra";
   lead: "male" | "female";
@@ -84,6 +91,10 @@ export interface OrderRecord {
   termsVersion: string;
   facebookConsentVersion?: string;
   performance?: Performance;
+  /** Created in the admin panel without payment (demo / promo film). */
+  createdByAdmin?: boolean;
+  /** Admin-only creative direction; empty fields use the default prompts. */
+  customPrompts?: CustomPrompts;
   lyricsResult?: {
     provider: "openai" | "gemini" | "mock";
     title: string;
@@ -156,8 +167,11 @@ export interface OrderRecord {
     verticalClip?: string;
     short9x16?: string;
     audioPreview?: string;
-    /** false when the graphic is text-free and the worker must draw the name. */
+    /** false when the graphic is text-free and the worker must draw the name (older orders). */
     textInGraphic?: boolean;
+    /** The card failed text checks with performers and was made without them. */
+    withoutPerformers16x9?: boolean;
+    withoutPerformers9x16?: boolean;
     video16x9?: string;
     mp3?: string;
   };

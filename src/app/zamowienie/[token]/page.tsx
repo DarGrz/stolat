@@ -139,7 +139,7 @@ export default async function OrderStatusPage({
                   </h1>
                 </div>
                 <span className="rounded-full border border-[#e8d4c6] bg-[#fffaf5] px-4 py-1.5 text-sm font-bold text-[#66102a]">
-                  {formatPricePln(safeOrder.amountGrosze)}
+                  {order?.createdByAdmin ? "Bez opłaty" : formatPricePln(safeOrder.amountGrosze)}
                 </span>
               </div>
 

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto";
 import { after, NextResponse } from "next/server";
 import { internalSecret } from "@/workflows/production/pipeline";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
+import { SOCIAL_KINDS, type SocialKind } from "@/lib/facebook-publication";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -15,10 +16,11 @@ export async function POST(req: Request) {
   const body: unknown = await req.json().catch(() => null);
   if (!body || typeof body !== "object" || !("orderId" in body) || !("kind" in body)
     || typeof body.orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.orderId)
-    || (body.kind !== "video" && body.kind !== "reel")) {
+    || !SOCIAL_KINDS.includes(body.kind as SocialKind)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
-  const { orderId, kind } = body;
+  const { orderId } = body;
+  const kind = body.kind as SocialKind;
   after(async () => {
     try {
       await publishFacebookOrder(orderId, kind);

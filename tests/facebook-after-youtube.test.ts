@@ -82,6 +82,21 @@ describe("Facebook follows YouTube", () => {
     expect(mocks.facebook).not.toHaveBeenCalled();
   });
 
+  it("skips YouTube and Facebook without publication consent and goes on to the e-mail", async () => {
+    mocks.find.mockResolvedValue({ ...structuredClone(order), allowPublicDistribution: false });
+    await expect(advanceProduction(order.id)).resolves.toBe(true);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.facebook).not.toHaveBeenCalled();
+    expect(mocks.events).toEqual(["save:published"]);
+  });
+
+  it("publishes the Short to Instagram after the Facebook reel when Instagram is enabled", async () => {
+    vi.stubEnv("INSTAGRAM_PUBLISH_ENABLED", "true");
+    mocks.upload.mockResolvedValue({ status: "uploaded", videoId: "id" });
+    await advanceProduction(order.id);
+    expect(mocks.events.slice(-3)).toEqual(["facebook:video", "facebook:reel", "facebook:instagram"]);
+  });
+
   it("publishes to Facebook without calling our own endpoint", async () => {
     mocks.upload.mockResolvedValue({ status: "uploaded", videoId: "id" });
     await advanceProduction(order.id);

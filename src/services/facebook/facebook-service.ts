@@ -1,4 +1,4 @@
-const GRAPH = "https://graph.facebook.com/v27.0";
+export const GRAPH = "https://graph.facebook.com/v27.0";
 const GRAPH_VIDEO = "https://graph-video.facebook.com/v27.0";
 const UPLOAD = "https://rupload.facebook.com/video-upload/v27.0";
 
@@ -8,7 +8,7 @@ export class FacebookPublishError extends Error {
   }
 }
 
-interface FacebookConfig {
+export interface FacebookConfig {
   pageId: string;
   accessToken: string;
 }
@@ -23,30 +23,31 @@ export function facebookConfig(): FacebookConfig | null {
   return { pageId, accessToken };
 }
 
-async function postJson(
+export async function postJson(
   url: string,
   init: RequestInit,
   publishing: boolean,
+  platform = "Facebook",
 ): Promise<Record<string, unknown>> {
   let response: Response;
   try {
     response = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) });
   } catch {
-    throw new FacebookPublishError("Nie udało się połączyć z Facebookiem.", publishing);
+    throw new FacebookPublishError(`Nie udało się połączyć z platformą ${platform}.`, publishing);
   }
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    throw new FacebookPublishError(`Nieprawidłowa odpowiedź Facebooka (HTTP ${response.status}).`, publishing);
+    throw new FacebookPublishError(`Nieprawidłowa odpowiedź (${platform}, HTTP ${response.status}).`, publishing);
   }
   if (!response.ok || !body || typeof body !== "object" || "error" in body) {
-    throw new FacebookPublishError(`Facebook odrzucił żądanie (HTTP ${response.status}).`, publishing && response.status >= 500);
+    throw new FacebookPublishError(`${platform} odrzucił żądanie (HTTP ${response.status}).`, publishing && response.status >= 500);
   }
   return body as Record<string, unknown>;
 }
 
-function graphRequest(config: FacebookConfig, body: Record<string, string | boolean>): RequestInit {
+export function graphRequest(config: { accessToken: string }, body: Record<string, string | boolean>): RequestInit {
   return {
     method: "POST",
     headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },

@@ -7,7 +7,7 @@ import {
   inspectGraphicWithOpenAI,
   type Usage,
 } from "@/services/openai/openai-service";
-import { dedicationInstructions, performerDescription, shortCardWish, type CardDedication } from "@/workflows/production/profiles";
+import { dedicationInstructions, performerDescription, type CardDedication } from "@/workflows/production/profiles";
 import type { Performance } from "@/types/order";
 
 /**
@@ -91,6 +91,8 @@ export async function verifyGraphicText(
   image: Buffer,
   dedication: CardDedication,
   performance?: Performance,
+  /** A custom art direction may ask for people on the card. */
+  peopleAllowed = false,
 ): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
   const { text: read, usage } = await inspectCard(image, [
     "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
@@ -98,35 +100,12 @@ export async function verifyGraphicText(
     "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
     performance
       ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)}`
-      : "There must be no people.",
+      : peopleAllowed ? "" : "There must be no people.",
     "Reply exactly PASS if all checks pass, otherwise FAIL.",
-  ].join(" "));
+  ].filter(Boolean).join(" "));
   const ok = read.trim() === "PASS";
   if (!ok) console.warn("[visuals] Dedication card failed visual verification.");
   return { ok, read, usage };
-}
-
-/** On the text-free fallback use labels rather than guessing inflections of Polish names. */
-export async function letterFallbackCard(image: Buffer, data: CardDedication): Promise<Buffer> {
-  const { width, height } = await sharp(image).metadata();
-  if (!width || !height) throw new Error("Nie można ustalić wymiarów kartki.");
-  const rows = [
-    { text: "Piosenka • Dla kogo?", y: 0.12, size: 0.045 },
-    { text: data.recipient, y: 0.21, size: 0.15 },
-    ...(data.occasion ? [{ text: data.birthdayAge ? `${data.birthdayAge}. urodziny` : data.occasion, y: 0.42, size: 0.07 }] : []),
-    ...(data.sender ? [{ text: /^od\s/i.test(data.sender) ? data.sender : `Od kogo? ${data.sender}`, y: 0.54, size: 0.055 }] : []),
-    { text: shortCardWish(data.occasion), y: data.sender ? 0.65 : 0.55, size: 0.05 },
-  ];
-  const overlays = await Promise.all(rows.map(async ({ text, y, size }) => {
-    const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const { data: input, info } = await sharp({ text: {
-      text: `<span foreground="#66102a">${escaped}</span>`, rgba: true,
-      font: "DejaVu Serif Italic 64", align: "center",
-      width: Math.round(width * 0.8), height: Math.round(Math.min(width, height) * size),
-    } }).png().toBuffer({ resolveWithObject: true });
-    return { input, top: Math.round(height * y), left: Math.floor((width - info.width) / 2) };
-  }));
-  return sharp(image).composite(overlays).png().toBuffer();
 }
 
 /** Animates the graphic into an ~8 s clip (MP4 bytes; any audio track is dropped at render). */

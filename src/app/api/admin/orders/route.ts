@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
+import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
+import { APP_CONFIG, FACEBOOK_CONSENT_VERSION } from "@/lib/config";
+import { orderStore } from "@/lib/orders-store";
+import { encryptSecret } from "@/lib/security/crypto";
+import { generateOrderToken, hashToken } from "@/lib/security/tokens";
+import { adminOrderSchema } from "@/lib/validation/admin-order";
+import { kickProduction } from "@/workflows/production/pipeline";
+import { RECIPIENT_PROFILES, resolveRecipientType } from "@/workflows/production/profiles";
+
+export const runtime = "nodejs";
+
+/** Creates a film without payment and starts the automatic production right away. */
+export async function POST(req: Request) {
+  const admin = await getAuthenticatedAdminUser();
+  if (!admin?.email) {
+    return NextResponse.json({ error: "Brak autoryzacji." }, { status: 401 });
+  }
+
+  const parsed = adminOrderSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "Nieprawidłowe dane." }, { status: 400 });
+  }
+  const input = parsed.data;
+  const rawToken = generateOrderToken();
+  const now = new Date().toISOString();
+  const recipientType = resolveRecipientType(input.recipientType, input.recipientName);
+
+  try {
+    const order = await orderStore.saveAsync({
+      id: randomUUID(),
+      tokenHash: hashToken(rawToken),
+      occasionType: input.occasionType,
+      customOccasion: input.occasionType === "custom" ? input.customOccasion : undefined,
+      recipientType,
+      recipientName: input.recipientName,
+      senderName: input.senderName,
+      age: input.age ?? null,
+      hobbies: input.hobbies,
+      musicStyle: "auto",
+      mood: input.mood,
+      email: input.email || admin.email,
+      wantsInvoice: false,
+      // The database requires a positive amount; `createdByAdmin` marks it as not paid for.
+      amountGrosze: APP_CONFIG.priceGrosze,
+      currency: APP_CONFIG.currency,
+      paymentStatus: "paid",
+      fulfillmentStatus: "queued",
+      productionState: "paid",
+      invoiceStatus: "pending",
+      allowPublicDistribution: input.publish,
+      facebookConsentVersion: input.publish ? FACEBOOK_CONSENT_VERSION : undefined,
+      termsVersion: APP_CONFIG.termsVersion,
+      accessTokenEnc: encryptSecret(rawToken),
+      createdByAdmin: true,
+      customPrompts: Object.values(input.prompts).some(Boolean) ? input.prompts : undefined,
+      performance: input.performers === "none"
+        ? undefined
+        : { kind: input.performers, lead: RECIPIENT_PROFILES[recipientType].vocal },
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await kickProduction(order.id);
+    console.info("[admin] film created without payment:", order.id, "by", admin.id);
+    return NextResponse.json({ order, orderUrl: `/zamowienie/${rawToken}` }, { status: 201 });
+  } catch (error) {
+    console.error("[admin] creating film failed:", error);
+    return NextResponse.json({ error: "Nie udało się utworzyć zamówienia." }, { status: 500 });
+  }
+}

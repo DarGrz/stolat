@@ -109,6 +109,8 @@ export async function generateLyricsWithOpenAI(input: {
   dedication?: string;
   mood?: string;
   perspective: string;
+  /** Extra direction from the admin; the form rules of the system prompt still apply. */
+  extraInstructions?: string;
 }): Promise<{ title: string; lyrics: string; attempts: number; errors: string[]; usage: Usage[] }> {
   const client = getOpenAI();
   if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
@@ -125,13 +127,16 @@ export async function generateLyricsWithOpenAI(input: {
     perspektywa_i_ton: input.perspective,
   });
 
+  const extra = input.extraInstructions
+    ? `\n\nDODATKOWE WSKAZÓWKI DO TREŚCI (zastosuj je, zachowując wymaganą strukturę sekcji i zasady):\n${JSON.stringify(input.extraInstructions)}`
+    : "";
   let last = { title: "", lyrics: "", errors: ["brak odpowiedzi"] as string[] };
   for (let attempt = 1; attempt <= 3; attempt++) {
     const fix = attempt > 1 ? `\n\nPOPRAW BŁĘDY POPRZEDNIEJ WERSJI: ${last.errors.join(" ")}` : "";
     const res = await client.responses.create({
       model,
       instructions: LYRICS_SYSTEM_PROMPT,
-      input: `Dane zamówienia (JSON):\n${data}${fix}`,
+      input: `Dane zamówienia (JSON):\n${data}${extra}${fix}`,
       text: {
         format: {
           type: "json_schema",

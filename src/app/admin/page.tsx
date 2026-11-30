@@ -6,8 +6,10 @@ import { APP_CONFIG, formatPricePln } from "@/lib/config";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
+import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
+import { instagramConfig } from "@/services/facebook/instagram-service";
 
 export const dynamic = "force-dynamic";
 
@@ -23,14 +25,20 @@ export default async function AdminDashboardPage() {
   }
 
   const orders = await orderStore.listAllAsync();
-  const paidOrders = orders.filter((o) => o.paymentStatus === "paid");
+  const paidOrders = orders.filter((o) => o.paymentStatus === "paid" && !o.createdByAdmin);
   let facebookNotice: string | null = null;
   try {
     if (!facebookConfig()) facebookNotice = "Publikacja na Facebooku jest wyłączona.";
   } catch (error) {
     facebookNotice = error instanceof Error ? error.message : "Błędna konfiguracja Facebooka.";
   }
-  if (!facebookNotice) await markStaleFacebookPublications();
+  let instagramNotice: string | null = null;
+  try {
+    if (!instagramConfig()) instagramNotice = "Publikacja na Instagramie jest wyłączona.";
+  } catch (error) {
+    instagramNotice = error instanceof Error ? error.message : "Błędna konfiguracja Instagrama.";
+  }
+  if (!facebookNotice || !instagramNotice) await markStaleFacebookPublications();
   const facebookPublications = await facebookPublicationsForOrders(orders.map((order) => order.id));
 
   return (
@@ -78,10 +86,20 @@ export default async function AdminDashboardPage() {
         </section>
 
         <section className="admin-card rounded-2xl p-4 sm:p-6">
+          <h2 className="text-xl font-bold mb-1">Nowy film bez płatności</h2>
+          <p className="admin-muted text-sm mb-4">
+            Produkcja rusza od razu i kosztuje tyle samo co zamówienie klienta (ok. $1).
+          </p>
+          <AdminCreateOrderForm adminEmail={adminUser.email ?? ""} />
+        </section>
+
+        <section className="admin-card rounded-2xl p-4 sm:p-6">
           <h2 className="text-xl font-bold mb-4">
             Ostatnie zamówienia — produkcja automatyczna
           </h2>
-          {facebookNotice && <p className="mb-4 text-sm text-amber-900">{facebookNotice}</p>}
+          {(facebookNotice || instagramNotice) && (
+            <p className="mb-4 text-sm text-amber-900">{[facebookNotice, instagramNotice].filter(Boolean).join(" ")}</p>
+          )}
           <AdminWorkflowClient initialOrders={orders} facebookPublications={facebookPublications} />
         </section>
       </div>

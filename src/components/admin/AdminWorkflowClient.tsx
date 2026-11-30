@@ -6,6 +6,12 @@ import { eligibleForFacebook } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
 import type { FacebookPublication } from "@/workflows/production/facebook";
 
+const SOCIAL_LABELS: Record<FacebookPublication["kind"], { name: string; target: string }> = {
+  video: { name: "Facebook film", target: "Facebooka" },
+  reel: { name: "Facebook rolka", target: "Facebooka" },
+  instagram: { name: "Instagram rolka", target: "Instagrama" },
+};
+
 const STAGE_LABELS: Record<string, string> = {
   lyrics: "Tekst i muzyka",
   music: "Muzyka",
@@ -29,6 +35,12 @@ function costSummary(order: OrderRecord): string {
 
 export function AdminWorkflowClient({ initialOrders, facebookPublications }: { initialOrders: OrderRecord[]; facebookPublications: FacebookPublication[] }) {
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
+  // Pick up orders created in the form above after router.refresh().
+  const [seen, setSeen] = useState(initialOrders);
+  if (seen !== initialOrders) {
+    setSeen(initialOrders);
+    setOrders(initialOrders);
+  }
   const [facebook, setFacebook] = useState(facebookPublications);
   const [busyToken, setBusyToken] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -46,13 +58,13 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setFeedback(`Błąd Facebooka: ${data.error || "Nie udało się wznowić publikacji."}`);
+        setFeedback(`Błąd (${SOCIAL_LABELS[kind].name}): ${data.error || "Nie udało się wznowić publikacji."}`);
         return;
       }
       setFacebook((items) => items.map((item) =>
         item.order_id === order.id && item.kind === kind ? { ...item, state: "pending", last_error: null } : item,
       ));
-      setFeedback("Publikacja na Facebooku została ponownie dodana do kolejki.");
+      setFeedback(`${SOCIAL_LABELS[kind].name}: publikacja ponownie dodana do kolejki.`);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Błąd sieci");
     } finally {
@@ -148,11 +160,11 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                     )}
                     {facebook.filter((item) => item.order_id === order.id).map((item) => (
                       <div key={item.kind} className="mt-1 text-xs">
-                        Facebook {item.kind === "video" ? "film" : "rolka"}: {
+                        {SOCIAL_LABELS[item.kind].name}: {
                           {
                             pending: "oczekuje",
                             uploading: "wysyłanie",
-                            submitted: "przesłano do Facebooka",
+                            submitted: `przesłano do ${SOCIAL_LABELS[item.kind].target}`,
                             failed: "błąd",
                             needs_review: "wymaga sprawdzenia",
                           }[item.state]
@@ -167,7 +179,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                     ))}
                   </td>
                   <td className="py-3 pr-4">
-                    <div className="text-sm">{formatPricePln(order.amountGrosze)}</div>
+                    <div className="text-sm">{order.createdByAdmin ? "Admin · gratis" : formatPricePln(order.amountGrosze)}</div>
                     <div className="admin-accent mt-1 font-semibold">
                       {order.costs ? `$${order.costs.totalUsd.toFixed(3)}` : "—"}
                     </div>

@@ -54,6 +54,8 @@ type DbProductionRow = {
     accessTokenEnc?: string;
     recipientType?: OrderRecord["recipientType"];
     performance?: OrderRecord["performance"];
+    createdByAdmin?: boolean;
+    customPrompts?: OrderRecord["customPrompts"];
     assets?: OrderRecord["assets"];
     costs?: OrderRecord["costs"];
     jobIds?: OrderRecord["jobIds"];
@@ -93,6 +95,8 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     accessTokenEnc: extra.accessTokenEnc,
     recipientType: extra.recipientType,
     performance: extra.performance,
+    createdByAdmin: extra.createdByAdmin,
+    customPrompts: extra.customPrompts,
     assets: extra.assets,
     costs: extra.costs,
     jobIds: extra.jobIds,
@@ -182,6 +186,8 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             accessTokenEnc: order.accessTokenEnc,
             recipientType: order.recipientType,
             performance: order.performance,
+            createdByAdmin: order.createdByAdmin,
+            customPrompts: order.customPrompts,
             assets: order.assets,
             costs: order.costs,
             jobIds: order.jobIds,

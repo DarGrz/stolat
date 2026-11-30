@@ -2,15 +2,18 @@ import { APP_CONFIG, FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
 import { signedStorageUrl } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { instagramConfig, publishInstagramReel, type InstagramConfig } from "@/services/facebook/instagram-service";
+import type { SocialKind } from "@/lib/facebook-publication";
 import {
   facebookConfig,
+  type FacebookConfig,
   FacebookPublishError,
   publishFacebookReel,
   publishFacebookVideo,
 } from "@/services/facebook/facebook-service";
 import type { OrderRecord } from "@/types/order";
 
-export type FacebookKind = "video" | "reel";
+export type FacebookKind = SocialKind;
 export type FacebookState = "pending" | "uploading" | "submitted" | "failed" | "needs_review";
 export interface FacebookPublication {
   order_id: string;
@@ -61,8 +64,13 @@ async function updateUploading(orderId: string, kind: FacebookKind, values: Part
   if (error || !data) throw new Error(`Nie udało się zapisać stanu publikacji Facebook: ${error?.message ?? "utracono blokadę"}`);
 }
 
+/** Configuration for the platform that publishes this kind, or null when it is switched off. */
+function platformConfig(kind: FacebookKind) {
+  return kind === "instagram" ? instagramConfig() : facebookConfig();
+}
+
 export async function publishFacebookOrder(orderId: string, kind: FacebookKind): Promise<void> {
-  const config = facebookConfig();
+  const config = platformConfig(kind);
   if (!config) return;
   const order = await loadFacebookOrder(orderId);
   if (!order || !eligibleForFacebook(order, kind)) return;
@@ -81,11 +89,14 @@ export async function publishFacebookOrder(orderId: string, kind: FacebookKind):
     const fileUrl = await signedStorageUrl(asset, 24 * 60 * 60);
     if (!fileUrl) throw new Error("Nie udało się przygotować pliku do publikacji.");
     const title = `Piosenka dla: ${order.recipientName}`;
-    const description = `${kind === "reel" ? "Fragment piosenki" : "Spersonalizowana piosenka"} dla: ${order.recipientName}. 🎶❤️\n\nZamów własną piosenkę na ${APP_CONFIG.siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#PiosenkaNaPrezent #Życzenia #StoLatCi`;
+    const description = `${kind === "video" ? "Spersonalizowana piosenka" : "Fragment piosenki"} dla: ${order.recipientName}. 🎶❤️\n\nZamów własną piosenkę na ${APP_CONFIG.siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#PiosenkaNaPrezent #Życzenia #StoLatCi`;
     publicationStarted = true;
-    const videoId = kind === "video"
-      ? await publishFacebookVideo(config, { fileUrl, title, description })
-      : await publishFacebookReel(config, { fileUrl, description }, (id) => updateUploading(orderId, kind, { video_id: id }));
+    const saveId = (id: string) => updateUploading(orderId, kind, { video_id: id });
+    const videoId = kind === "instagram"
+      ? await publishInstagramReel(config as InstagramConfig, { videoUrl: fileUrl, caption: description }, saveId)
+      : kind === "video"
+        ? await publishFacebookVideo(config as FacebookConfig, { fileUrl, title, description })
+        : await publishFacebookReel(config as FacebookConfig, { fileUrl, description }, saveId);
     await updateUploading(orderId, kind, { state: "submitted", video_id: videoId, last_error: null });
   } catch (error) {
     const needsReview = error instanceof FacebookPublishError ? error.needsReview : publicationStarted;
@@ -99,7 +110,9 @@ export async function publishFacebookOrder(orderId: string, kind: FacebookKind):
 }
 
 export async function retryFacebookPublication(orderId: string, kind: FacebookKind): Promise<boolean> {
-  if (!facebookConfig()) throw new Error("Publikacja na Facebooku jest wyłączona.");
+  if (!platformConfig(kind)) {
+    throw new Error(kind === "instagram" ? "Publikacja na Instagramie jest wyłączona." : "Publikacja na Facebooku jest wyłączona.");
+  }
   const order = await loadFacebookOrder(orderId);
   if (!order || !eligibleForFacebook(order, kind)) return false;
   const { data, error } = await db().from("facebook_publications")
@@ -115,7 +128,7 @@ export async function markStaleFacebookPublications(): Promise<void> {
   const { error } = await db().from("facebook_publications")
     .update({
       state: "needs_review",
-      last_error: "Przerwana publikacja: sprawdź Facebook przed ponowną próbą.",
+      last_error: "Przerwana publikacja: sprawdź Facebook/Instagram przed ponowną próbą.",
       updated_at: new Date().toISOString(),
     })
     .eq("state", "uploading").lt("updated_at", cutoff);

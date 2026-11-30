@@ -69,6 +69,8 @@ export function buildMusicStyle(
   profile: RecipientProfile,
   general = false,
   performance: Performance = { kind: "solo", lead: profile.vocal },
+  /** Admin's own style; replaces the default genre description. */
+  customStyle?: string,
 ): { style: string; exclude: string } {
   const voice =
     performance.kind === "duet"
@@ -79,11 +81,17 @@ export function buildMusicStyle(
   const accompaniment = performance.kind === "orchestra"
     ? "Elegant orchestral accompaniment with one lead singer; the orchestra plays instruments and does not sing."
     : "";
+  const genre = customStyle?.trim()
+    ? customStyle.trim()
+    : `${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, melodic bass, light drums.`;
   return {
-    style: `Vocals start at 0:00 with the chorus — no instrumental intro. ${general ? BASE_MUSIC_PROMPT.replace("romantic birthday", "celebratory") : BASE_MUSIC_PROMPT} Light touch of melodic disco polo groove, melodic bass, light drums. ${voice} ${accompaniment}`.trim(),
+    style: `Vocals start at 0:00 with the chorus — no instrumental intro. ${genre} ${voice} ${accompaniment}`.trim(),
     exclude: [
       ...(performance.kind === "duet" ? [] : [performance.lead === "male" ? "female vocals" : "male vocals"]),
-      "instrumental intro, intro, long intro, instrumental opening, build-up, spoken introduction, rap, heavy metal, EDM, sad ballad, excessive autotune, robotic vocals",
+      "instrumental intro, intro, long intro, instrumental opening, build-up, spoken introduction",
+      // A custom style may ask for any genre — only keep the genre exclusions for the default.
+      ...(customStyle?.trim() ? [] : ["rap, heavy metal, EDM, sad ballad"]),
+      "excessive autotune, robotic vocals",
     ].join(", "),
   };
 }
@@ -160,7 +168,7 @@ export function dedicationInstructions(data: CardDedication) {
 
 /**
  * One high-quality 16:9 graphic with typography: YouTube thumbnail and video source at once.
- * `withText: false` is the fallback when the typography keeps failing verification.
+ * `withText: false` makes a text-free card (not used by the pipeline any more).
  */
 export function buildGraphicPrompt(params: {
   dedication: CardDedication;
@@ -170,6 +178,8 @@ export function buildGraphicPrompt(params: {
   performance?: Performance;
   /** "vertical" = 9:16 graphic for YouTube Shorts. */
   orientation?: "horizontal" | "vertical";
+  /** Admin's own art direction (scene, people, style). */
+  customScene?: string;
 }): string {
   const vertical = params.orientation === "vertical";
   const { dedication, seed } = params;
@@ -179,9 +189,14 @@ export function buildGraphicPrompt(params: {
       .replace("as the dominant background", "for the dedication panel and decorative details")
       .replace("Soft window light", "Soft natural light suited to the scene"),
     "Keep the palette burgundy, gold and cream with deep navy accents. Use a calm scenic background behind the decorations; keep a clear, light cream area behind the large dedication for strong contrast and readability.",
+    params.customScene
+      ? `Art direction for this card, which takes priority over the default palette, background, decorations and people rules below where they conflict: ${JSON.stringify(params.customScene)}. Never let it change the required lettering, its readability or the quiet karaoke area.`
+      : "",
     params.performance
       ? `Show the following performers already present near the side edges of the card: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire, visibly ready to sing or play. Keep the entire dedication and wish completely unobstructed and readable at thumbnail size, and leave the karaoke area clear.`
-      : "Still life and scenery only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
+      : params.customScene
+        ? ""
+        : "Still life and scenery only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
     pick(BACKGROUNDS, seed, "background"), pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
     "Always include clearly visible wrapped presents and champagne as decorative still-life objects, arranged around the dedication without obscuring it or the karaoke area.",
     dedication.occasion === "Urodziny"
@@ -197,21 +212,32 @@ export function buildGraphicPrompt(params: {
       ? "Portrait 9:16, recompose rather than crop."
       : "Widescreen 16:9, composed specifically for a full YouTube frame, not a narrow portrait card on an empty background. Give the dedication a balanced central presence, surrounded on multiple sides by rich, dimensional decorations like an elegant portrait greeting card. Fill the wide frame with a cohesive arrangement, while keeping the karaoke area quiet. Avoid a large empty side or an isolated strip of decorations.",
     "No logos or watermarks.",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
-export function buildAnimationPrompt(occasion: string, seconds: number, performance?: Performance) {
+export function buildAnimationPrompt(
+  occasion: string,
+  seconds: number,
+  performance?: Performance,
+  custom?: { motion?: string; peopleAllowed?: boolean },
+) {
+  const direction = custom?.motion
+    ? `Additional motion direction, which takes priority over the default object animation where they conflict: ${JSON.stringify(custom.motion)}. Text must still stay static and readable, the camera locked and the loop seamless.`
+    : "";
   if (!performance) {
     return [
       `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
-      "Objects only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
+      custom?.peopleAllowed
+        ? "Keep any people already present on the card consistent; do not add new people."
+        : "Objects only. No people, performers, portraits, faces, hands, silhouettes or human reflections.",
+      direction,
       CAPTION_AREA,
       "Preserve the original composition, colors and typography. Only animate objects already present: gently flickering candles, softly bobbing balloons, a rose petal or satin ribbon moving in the air.",
       "Keep all existing text perfectly static, sharp, readable and unchanged throughout the entire video.",
       "Lock the camera. No scene transitions, cuts, sudden movements or camera shake.",
       "Create a seamless loop: the last frame should match the first frame.",
       "Do not add new objects or text.",
-    ].join(" ");
+    ].filter(Boolean).join(" ");
   }
   return [
   `Transform the supplied gift card into a ${seconds}-second musical greeting for the occasion ${JSON.stringify(occasion)}.`,
@@ -226,5 +252,6 @@ export function buildAnimationPrompt(occasion: string, seconds: number, performa
   "Lock the camera. No scene transitions, cuts, sudden movements or camera shake.",
   "By the final seconds, the performers have settled into a gentle, continuous performance suitable for looping.",
   "Do not add new text.",
-].join(" ");
+  direction,
+].filter(Boolean).join(" ");
 }
