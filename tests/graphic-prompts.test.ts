@@ -19,11 +19,37 @@ describe("dedication card prompts", () => {
     expect(new Set(Array.from({ length: 100 }, (_, i) => prompt(`order-${i}`))).size).toBeGreaterThanOrEqual(30);
   });
 
+  it.each(["horizontal", "vertical"] as const)("varies scenery and decorative layouts in %s format", (orientation) => {
+    const prompts = Array.from({ length: 100 }, (_, i) =>
+      buildGraphicPrompt({ dedication, seed: `order-${i}`, orientation })
+    );
+    for (const scene of ["mountain landscape at sunset", "beach at dusk", "forest clearing", "river landscape", "peaceful garden", "navy starry sky"]) {
+      expect(prompts.some((prompt) => prompt.includes(scene))).toBe(true);
+    }
+    for (const layout of ["floral wreath", "floral cascade", "diagonal ribbon", "oval floral frame"]) {
+      expect(prompts.some((prompt) => prompt.includes(layout))).toBe(true);
+    }
+    for (const prompt of prompts) {
+      expect(prompt).toContain("wrapped presents and champagne");
+      expect(prompt).toContain("burgundy, gold and cream with deep navy accents");
+      expect(prompt).toContain("clear, light cream area behind the large dedication");
+      expect(prompt).toContain("No people");
+      expect(prompt).toContain("Keep the bottom quarter quiet");
+    }
+  });
+
   it("retains portrait composition and does not invent an occasion", () => {
     const prompt = buildGraphicPrompt({ dedication: { recipient: "Monika" }, seed: "order-2", orientation: "vertical" });
     expect(prompt).toContain("Portrait 9:16");
     expect(prompt).toContain("do not mention or invent any occasion");
     expect(prompt).toContain("Wszystkiego, co daje radość!");
     expect(prompt).not.toContain("Style a spectacular ivory celebration cake");
+  });
+
+  it("keeps the text-free fallback and still includes gifts and champagne", () => {
+    const prompt = buildGraphicPrompt({ dedication, seed: "order-3", withText: false });
+    expect(prompt).toContain("No text or numbers. Leave the upper centre plain ivory");
+    expect(prompt).toContain("wrapped presents and champagne");
+    expect(prompt).not.toContain("Niech spełniają się marzenia!");
   });
 });

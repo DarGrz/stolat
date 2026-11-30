@@ -88,14 +88,22 @@ function pick<T>(items: readonly T[], seed: string, salt: string): T {
 }
 
 const COMPOSITIONS = [
-  "An open floral wreath around a luminous central dedication, with ribbon flowing towards the outer corners.",
-  "A lavish floral cascade from the upper left balanced by a small gift at the right, framing the central dedication.",
-  "A graceful arch of flowers and satin above the dedication, with delicate decorations on both sides.",
-  "A sweeping diagonal ribbon connecting two distinct clusters of flowers and gifts on opposite sides of the dedication.",
-  "An elegant bouquet on the right and a smaller arrangement on the left, framing a central dedication with depth.",
-  "A garland of flowers across the top and along one side, with a small gift on the opposite side of the dedication.",
-  "A delicate oval floral frame around the dedication, with silk folds and subtle decorative accents at the edges.",
-  "A layered arrangement of flowers, ribbon and gift objects around the upper corners, with an open central dedication.",
+  "An open floral wreath around the central dedication, with gifts on the left and champagne on the right.",
+  "A floral cascade from the upper left, with champagne on the left and gifts on the right of the dedication.",
+  "A graceful arch of flowers and satin above the dedication, with gifts and champagne grouped to one side.",
+  "A diagonal ribbon connects gifts in the upper right to champagne and flowers on the opposite side of the dedication.",
+  "A bouquet and champagne on the right balance a smaller arrangement and gifts on the left of the dedication.",
+  "A garland across the top and along one side, with gifts and champagne on the opposite side of the dedication.",
+  "A delicate oval floral frame around the dedication, with champagne on the left and gifts on the right.",
+  "Layered flowers and gifts in the upper corners, with champagne beside the central dedication.",
+];
+const BACKGROUNDS = [
+  "A tranquil mountain landscape at sunset in the background.",
+  "A peaceful beach at dusk in the background.",
+  "A serene forest clearing in the background.",
+  "A calm river landscape in the background.",
+  "A peaceful garden in the background.",
+  "A deep navy starry sky in the background.",
 ];
 const FINISHES = [
   "Velvety burgundy roses, pearl ivory silk and fine antique gold.",
@@ -145,8 +153,12 @@ export function buildGraphicPrompt(params: {
   const { dedication, seed } = params;
   return [
     dedication.occasion ? `Create a luxurious, striking musical dedication card for ${JSON.stringify(dedication.occasion)}.` : "Create a luxurious, striking musical dedication card with general wishes, without a specific occasion.",
-    GIFT_VISUAL_STYLE,
-    STILL_LIFE, pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
+    GIFT_VISUAL_STYLE
+      .replace("as the dominant background", "for the dedication panel and decorative details")
+      .replace("Soft window light", "Soft natural light suited to the scene"),
+    "Keep the palette burgundy, gold and cream with deep navy accents. Use a calm scenic background behind the decorations; keep a clear, light cream area behind the large dedication for strong contrast and readability.",
+    STILL_LIFE.replace("Objects only.", "Still life and scenery only."), pick(BACKGROUNDS, seed, "background"), pick(COMPOSITIONS, seed, "layout"), pick(FINISHES, seed, "finish"),
+    "Always include clearly visible wrapped presents and champagne as decorative still-life objects, arranged around the dedication without obscuring it or the karaoke area.",
     dedication.occasion === "Urodziny"
       ? "Style a spectacular ivory celebration cake with glowing slender candles, fresh roses and pearl or garnet balloons. No numbers on the cake."
       : "Choose floral arrangements and meaningful gift objects for this specific occasion; avoid unrelated birthday imagery.",
