@@ -26,4 +26,9 @@ describe("card verification", () => {
     await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
     expect(mocks.inspect.mock.calls[0][1]).toContain("There must be no people");
   });
+
+  it("rejects cards whose badge reaches into the karaoke area", async () => {
+    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
+    expect(mocks.inspect.mock.calls[0][1]).toContain("entirely above the bottom quarter of the image");
+  });
 });

@@ -146,7 +146,7 @@ export function performerDescription(performance: Performance): string {
     : `One adult ${singer} performing alone; no other performers.`;
 }
 /** The picture fills the whole frame; karaoke is drawn on its own cream backing on top (both formats). */
-const CAPTION_AREA = "Extend the scene and decorations all the way to the bottom edge of the frame, with no empty, plain or faded band at the bottom. Keep the lowest fifth free of lettering and faces, because karaoke subtitles on their own backing will be overlaid there later.";
+const CAPTION_AREA = "Extend the scene and decorations all the way to the bottom edge of the frame, with no empty, plain or faded band at the bottom. The dedication badge, its frame and all lettering must end clearly above the lowest quarter of the frame, because karaoke subtitles on their own backing will be overlaid there later; the lowest quarter shows only scenery and decorations, with no badge, lettering or faces.";
 
 export interface CardDedication {
   recipient: string;
@@ -214,7 +214,7 @@ export function buildGraphicPrompt(params: {
       : "",
     params.performance && vertical
       // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
-      ? `Show the following performers in the upper part of the frame, seen from the waist up, singing into microphones with joyful expressions: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire. They stand behind a large ornate oval or arched dedication badge in the centre, which sits in front of them and overlaps their lower bodies; their faces, hands and microphones stay fully visible above and beside the badge. The badge carries the whole dedication and wish, completely unobstructed and readable at thumbnail size. Decorations (flowers, champagne, gifts) frame the lower corners of the badge, and the lowest fifth stays free of lettering and faces.`
+      ? `Show the following performers in the upper part of the frame, seen from the waist up, singing into microphones with joyful expressions: ${performerDescription(params.performance)} They are attractive adults in elegant formal attire. They stand behind a large ornate oval or arched dedication badge in the centre, which sits in front of them and overlaps their lower bodies; their faces, hands and microphones stay fully visible above and beside the badge. The badge carries the whole dedication and wish, completely unobstructed and readable at thumbnail size. Decorations (flowers, champagne, gifts) frame the lower corners of the badge.`
       : params.performance
       ? horizontalPerformerLayout(params.performance)
       : params.customScene

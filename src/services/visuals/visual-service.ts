@@ -98,6 +98,7 @@ export async function verifyGraphicText(
     "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
     dedicationInstructions(dedication),
     "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
+    "The dedication panel or badge and all of its lettering must lie entirely above the bottom quarter of the image (karaoke subtitles go there); fail if any part of the badge or lettering reaches into the bottom quarter.",
     performance
       ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)}`
       : peopleAllowed ? "" : "There must be no people.",

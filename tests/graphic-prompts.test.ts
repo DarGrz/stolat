@@ -124,6 +124,7 @@ describe("dedication card prompts", () => {
       const prompt = buildGraphicPrompt({ dedication, seed: "order-5", orientation });
       expect(prompt).toContain("all the way to the bottom edge");
       expect(prompt).not.toMatch(/bottom quarter quiet|karaoke area quiet/);
+      expect(prompt).toContain("must end clearly above the lowest quarter of the frame");
     }
     expect(buildAnimationPrompt("Urodziny", 8)).toContain("all the way to the bottom edge");
     expect(buildAnimationPrompt("Urodziny", 8, { kind: "duet", lead: "male" })).toContain("all the way to the bottom edge");
