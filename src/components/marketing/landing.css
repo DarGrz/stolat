@@ -41,7 +41,7 @@
 .song-form label, .song-form legend { font-weight: 700; font-size: 14px; }
 .song-form fieldset { min-width: 0; }
 .song-form input:not([type=checkbox],[type=radio]), .song-form select, .song-form textarea { width: 100%; display: block; margin-top: 4px; background: #fffcf9; color: #32252a; font: 400 14px/1.35 var(--font-sans), sans-serif; border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; }
-.song-form .occasions { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-top: 5px; }
+.song-form .occasions { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 5px; margin-top: 5px; }
 .occasions label { position: relative; cursor: pointer; }
 .occasions span { display: grid; place-content: center; justify-items: center; gap: 3px; text-align: center; height: 100%; min-height: 54px; padding: 4px; border-radius: 9px; background: #fcf6ef; border: 1px solid #ebdbce; box-shadow: 0 2px 5px #6835141c; font-size: 12px; line-height: 1.2; }
 .occasions svg { color: var(--gold); }

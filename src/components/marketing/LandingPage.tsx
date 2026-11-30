@@ -45,7 +45,7 @@ export function LandingPage() {
           <div className="hero-art" aria-hidden="true" />
           <div className="hero-copy"><p className="eyebrow">Personalizowane piosenki na prezent</p>
             <h1><span className="hero-title-wide">Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</span><span className="hero-title-short">Podaruj muzyczne życzenia</span></h1>
-            <p className="intro">Podaruj piosenkę z animowanym teledyskiem. Napisz kilka słów o bliskiej osobie, a otrzymasz gotowy klip na YouTube. Wystarczy wysłać link.</p>
+            <p className="intro">Nie musisz szukać idealnych słów. Kilka zdań o bliskiej osobie zamienimy w piosenkę na każdą okazję. Powie więcej niż bukiet kwiatów.</p>
             <OrderLink />
           </div>
       </div></section>

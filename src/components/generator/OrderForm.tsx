@@ -8,6 +8,7 @@ import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 
 const occasions = [
   { label: "Urodziny", Icon: CakeIcon },
+  { label: "Imieniny", Icon: GiftIcon },
   { label: "Rocznica", Icon: HeartIcon },
   { label: "Ślub", Icon: SparklesIcon },
   { label: "Inna okazja", Icon: EllipsisHorizontalIcon },
@@ -63,7 +64,7 @@ export function OrderForm() {
       </label>)}
     </div></fieldset>
     {occasion === "Inna okazja" && <label>Nazwa okazji *
-      <input name="customOccasion" placeholder="Np. imieniny, emerytura" required minLength={2} maxLength={100} />
+      <input name="customOccasion" placeholder="Np. przejście na emeryturę" required minLength={2} maxLength={100} />
     </label>}
     <label>2. Dla kogo? *
       <input name="recipientName" required minLength={2} maxLength={60} value={name} onChange={e => setName(capitalizeName(e.target.value))} autoCapitalize="words" placeholder="Wpisz imię, np. Anna" />
