@@ -48,7 +48,7 @@ describe("dedication card prompts", () => {
   it("places the selected performers beside unobstructed text on the initial card", () => {
     const stage = buildGraphicPrompt({ dedication, seed: "order-1", performance: { kind: "duet", lead: "male" } });
     const legacy = buildGraphicPrompt({ dedication, seed: "order-1" });
-    expect(stage).toContain("just behind the left edge of the badge");
+    expect(stage).toContain("performers occupy the right third");
     expect(stage).toContain("one man and one woman");
     expect(stage).toContain("completely unobstructed and readable at thumbnail size");
     expect(stage).not.toContain("No people");
@@ -108,13 +108,13 @@ describe("dedication card prompts", () => {
   });
 
   it.each([
-    [{ kind: "duet", lead: "male" }, "behind the left edge of the badge and the other just behind the right edge"],
-    [{ kind: "solo", lead: "female" }, "singer stands just behind the left edge of the badge"],
-    [{ kind: "orchestra", lead: "male" }, "musicians play softly in the background behind the badge"],
+    [{ kind: "duet", lead: "male" }, "Both singers stand side by side in the right part of the frame"],
+    [{ kind: "solo", lead: "female" }, "The singer stands in the right part of the frame"],
+    [{ kind: "orchestra", lead: "male" }, "musicians play softly in the background behind them"],
   ] as const)("puts 16:9 performers just behind the badge edges for %o", (performance, placement) => {
     const prompt = buildGraphicPrompt({ dedication, seed: "order-6", orientation: "horizontal", performance });
-    expect(prompt).toContain("hides only their bodies below the waist");
-    expect(prompt).toContain("arms and hands are fully visible beside the badge");
+    expect(prompt).toContain("may hide only their bodies below the waist");
+    expect(prompt).toContain("arms and hands are fully visible, never behind the badge");
     expect(prompt).toContain("exactly two arms and two hands");
     expect(prompt).toContain(placement);
     expect(prompt).toContain("never cover any lettering");
@@ -126,10 +126,15 @@ describe("dedication card prompts", () => {
       const prompt = buildGraphicPrompt({ dedication, seed: "order-5", orientation });
       expect(prompt).toContain("all the way to the bottom edge");
       expect(prompt).not.toMatch(/bottom quarter quiet|karaoke area quiet/);
-      expect(prompt).toContain("must end clearly above the lowest quarter of the frame");
+      expect(prompt).toContain("must end clearly above the lowest fifth of the frame");
     }
     expect(buildAnimationPrompt("Urodziny", 8)).toContain("all the way to the bottom edge");
     expect(buildAnimationPrompt("Urodziny", 8, { kind: "duet", lead: "male" })).toContain("all the way to the bottom edge");
   });
 
+
+  it("writes the birthday number before the word", () => {
+    const prompt = buildGraphicPrompt({ dedication: { recipient: "Ola", occasion: "urodziny", birthdayAge: 29 }, seed: "o" });
+    expect(prompt).toContain('"z okazji 29. urodzin"');
+  });
 });

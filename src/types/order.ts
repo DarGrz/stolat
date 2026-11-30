@@ -93,6 +93,8 @@ export interface OrderRecord {
   performance?: Performance;
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
+  /** Why generated cards were rejected by the text check (latest 20), for tuning the prompts. */
+  graphicRejections?: Array<{ orientation: "horizontal" | "vertical"; performers: boolean; attempt: number; reason: string; at: string }>;
   /** Admin-only creative direction; empty fields use the default prompts. */
   customPrompts?: CustomPrompts;
   lyricsResult?: {

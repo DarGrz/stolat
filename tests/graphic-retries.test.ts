@@ -74,6 +74,7 @@ describe("graphic retries", () => {
     expect(verifiedLineups()).toEqual(["duet", "duet", "duet", "none"]);
     expect(prompts()[3]).toContain("No people");
     expect(saved.assets?.withoutPerformers16x9).toBe(true);
+    expect(saved.graphicRejections?.map((r) => [r.performers, r.attempt])).toEqual([[true, 1], [true, 2], [true, 3]]);
     // The clip is animated without performers too.
     expect(mocks.animate.mock.calls[0][1]).toContain("No people");
     expect(mocks.animate.mock.calls[0][1]).not.toContain("performers already visible");

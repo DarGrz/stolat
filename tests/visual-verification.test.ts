@@ -29,7 +29,7 @@ describe("card verification", () => {
 
   it("rejects cards whose badge reaches into the karaoke area", async () => {
     await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
-    expect(mocks.inspect.mock.calls[0][1]).toContain("entirely above the bottom quarter of the image");
+    expect(mocks.inspect.mock.calls[0][1]).toContain("entirely above the bottom fifth of the image");
   });
 
   it("tolerates capitalisation and wish order, and asks for anatomy and reasons", async () => {

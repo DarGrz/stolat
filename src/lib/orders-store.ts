@@ -55,6 +55,7 @@ type DbProductionRow = {
     recipientType?: OrderRecord["recipientType"];
     performance?: OrderRecord["performance"];
     createdByAdmin?: boolean;
+    graphicRejections?: OrderRecord["graphicRejections"];
     customPrompts?: OrderRecord["customPrompts"];
     assets?: OrderRecord["assets"];
     costs?: OrderRecord["costs"];
@@ -96,6 +97,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     recipientType: extra.recipientType,
     performance: extra.performance,
     createdByAdmin: extra.createdByAdmin,
+    graphicRejections: extra.graphicRejections,
     customPrompts: extra.customPrompts,
     assets: extra.assets,
     costs: extra.costs,
@@ -187,6 +189,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             recipientType: order.recipientType,
             performance: order.performance,
             createdByAdmin: order.createdByAdmin,
+            graphicRejections: order.graphicRejections,
             customPrompts: order.customPrompts,
             assets: order.assets,
             costs: order.costs,

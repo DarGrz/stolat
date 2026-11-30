@@ -349,7 +349,12 @@ async function produceGraphic(
       logUsage(order, `${step}-check`, check.usage);
       image = res.image;
       if (check.ok) return { image, withPerformers: Boolean(performance) };
-      console.warn(`[pipeline] ${order.id} ${orientation} card rejected (${performance ? "performers" : "plain"} ${attempt}/3): ${(check.read || "").replace(/\s+/g, " ").slice(0, 400)}`);
+      const reason = (check.read || "").replace(/\s+/g, " ").slice(0, 400);
+      console.warn(`[pipeline] ${order.id} ${orientation} card rejected (${performance ? "performers" : "plain"} ${attempt}/3): ${reason}`);
+      order.graphicRejections = [
+        ...(order.graphicRejections ?? []),
+        { orientation, performers: Boolean(performance), attempt, reason, at: new Date().toISOString() },
+      ].slice(-20);
     }
     if (performance) {
       console.warn(`[pipeline] ${order.id} ${orientation}: text check failed 3× with performers — trying a plain card.`);
