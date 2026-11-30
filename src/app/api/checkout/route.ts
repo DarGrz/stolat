@@ -7,6 +7,7 @@ import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
+import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -103,11 +104,25 @@ export async function POST(request: Request) {
         cancel_url: `${siteUrl}/#zamow?cancelled=1`,
       });
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         orderId: order.id,
         checkoutUrl: session.url || `/zamowienie/${rawToken}`,
         mode: "stripe_live_checkout",
       });
+      response.cookies.set(pendingCookieName(session.id), encodeCheckoutConfirmation({
+        orderId: order.id,
+        orderToken: rawToken,
+        amountGrosze: order.amountGrosze,
+        currency: order.currency,
+        expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000,
+      }), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: CHECKOUT_PENDING_MAX_AGE,
+      });
+      return response;
     }
 
     return NextResponse.json({

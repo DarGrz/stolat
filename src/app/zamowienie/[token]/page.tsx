@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { GiftIcon } from "@heroicons/react/24/outline";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 import { OrderStatusClient } from "@/components/order/OrderStatusClient";
@@ -8,6 +10,7 @@ import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
+import { pendingCookieName } from "@/lib/checkout-confirmation";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 
 export const metadata: Metadata = {
@@ -25,6 +28,10 @@ export default async function OrderStatusPage({
   const { token } = await params;
   const { session_id: sessionId } = await searchParams;
   let order = await orderStore.findByTokenHashAsync(hashToken(token));
+  if (order && sessionId && /^cs_[A-Za-z0-9_]+$/.test(sessionId)
+    && (await cookies()).has(pendingCookieName(sessionId))) {
+    redirect(`/api/checkout/complete?session_id=${encodeURIComponent(sessionId)}`);
+  }
   if (order && sessionId && order.paymentStatus === "pending") {
     order = await confirmCheckoutSession(order, sessionId, token);
   }

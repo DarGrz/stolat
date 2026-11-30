@@ -36,6 +36,12 @@ Po renderowaniu zamówienia worker zapisuje również pierwsze 30 sekund utworu 
 
 Wybór okazji jest opcjonalny. Gdy klient jej nie poda, zamówienie jest zapisywane jako `custom` bez nazwy okazji, a piosenka i kartka zawierają uniwersalne życzenia.
 
+## Pixel Meta i zakupy
+
+Pixel `1324995137950790` działa po zgodzie na cookies marketingowe, tylko na publicznych stronach. Po powrocie ze Stripe serwer potwierdza płatność, a zdarzenie `Purchase` jest wysyłane z osobnej strony bez prywatnego linku zamówienia lub identyfikatora sesji w adresie. Kwota pochodzi ze Stripe. Wcześniej należy zastosować migrację `supabase/migrations/0009_meta_purchase_events.sql`; tabela zapobiega ponownemu zgłaszaniu tego samego zamówienia.
+
+Pomiar przeglądarkowy może pominąć zakup, gdy klient nie wróci ze Stripe, odmówi zgody lub zablokuje Pixel. Nie blokuje to realizacji zamówienia. Nie dodawaj tego samego Piksela dodatkowo w Google Tag Manager, aby uniknąć podwójnego pomiaru.
+
 ## Publikacja na Facebooku
 
 Integracja wysyła istniejący pełny film 16:9 jako film strony po przesłaniu go na YouTube oraz istniejący fragment 9:16 jako rolkę po przesłaniu go jako YouTube Short. Nie blokuje dostarczenia zamówienia. Osobna, zapisana przy zamówieniu wersja zgody dopuszcza wyłącznie nowe zamówienia: wcześniejsze nie są dodawane do kolejki, także po włączeniu integracji.
