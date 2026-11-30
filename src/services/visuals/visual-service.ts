@@ -98,14 +98,14 @@ export async function verifyGraphicText(
     "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
     dedicationInstructions(dedication),
     "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
+    "The occasion after \"z okazji\" must be lowercase unless it is a proper name (\"z okazji imienin\", not \"z okazji Imienin\"). Do not fail for other capitalisation, line breaks, or whether the signature comes before or after the wish. Read decorative script generously: a letter that plausibly matches the specification (for example a cursive ł) counts as correct. Fail only for clearly wrong, missing, garbled or extra words.",
     "The dedication panel or badge and all of its lettering must lie entirely above the bottom quarter of the image (karaoke subtitles go there); fail if any part of the badge or lettering reaches into the bottom quarter.",
     performance
-      ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)}`
+      ? `The visible performers must match this lineup, be elegantly dressed, and remain at the sides without covering any lettering: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone.`
       : peopleAllowed ? "" : "There must be no people.",
-    "Reply exactly PASS if all checks pass, otherwise FAIL.",
+    "Reply with exactly PASS if all checks pass. Otherwise reply FAIL: followed by the failed rules, one short reason each.",
   ].filter(Boolean).join(" "));
-  const ok = read.trim() === "PASS";
-  if (!ok) console.warn("[visuals] Dedication card failed visual verification.");
+  const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
 }
 

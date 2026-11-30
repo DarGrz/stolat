@@ -325,7 +325,10 @@ async function produceGraphic(
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
   const dedication: CardDedication = {
     recipient: order.recipientName.trim(),
-    occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
+    // "z okazji imienin" — standard occasions in lowercase; a custom occasion stays as typed.
+    occasion: order.occasionType === "custom"
+      ? order.customOccasion || undefined
+      : occasionLabel(order).toLocaleLowerCase("pl"),
     birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
     sender: order.senderName?.trim() || undefined,
   };
@@ -346,6 +349,7 @@ async function produceGraphic(
       logUsage(order, `${step}-check`, check.usage);
       image = res.image;
       if (check.ok) return { image, withPerformers: Boolean(performance) };
+      console.warn(`[pipeline] ${order.id} ${orientation} card rejected (${performance ? "performers" : "plain"} ${attempt}/3): ${(check.read || "").replace(/\s+/g, " ").slice(0, 400)}`);
     }
     if (performance) {
       console.warn(`[pipeline] ${order.id} ${orientation}: text check failed 3× with performers — trying a plain card.`);

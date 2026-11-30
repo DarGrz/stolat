@@ -31,4 +31,20 @@ describe("card verification", () => {
     await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
     expect(mocks.inspect.mock.calls[0][1]).toContain("entirely above the bottom quarter of the image");
   });
+
+  it("tolerates capitalisation and wish order, and asks for anatomy and reasons", async () => {
+    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
+    const instruction = mocks.inspect.mock.calls[0][1] as string;
+    expect(instruction).toContain('not "z okazji Imienin"');
+    expect(instruction).toContain("Do not fail for other capitalisation");
+    expect(instruction).toContain("extra or missing arm or hand");
+    expect(instruction).toContain("FAIL: followed by the failed rules");
+  });
+
+  it("passes only on a PASS verdict", async () => {
+    mocks.inspect.mockResolvedValueOnce({ text: "FAIL: wish placement", usage: { model: "t", inputTokens: 0, outputTokens: 0, usd: 0 } });
+    expect((await verifyGraphicText(Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(false);
+    mocks.inspect.mockResolvedValueOnce({ text: "PASS", usage: { model: "t", inputTokens: 0, outputTokens: 0, usd: 0 } });
+    expect((await verifyGraphicText(Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(true);
+  });
 });

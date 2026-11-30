@@ -113,7 +113,9 @@ describe("dedication card prompts", () => {
     [{ kind: "orchestra", lead: "male" }, "musicians play softly in the background behind the badge"],
   ] as const)("puts 16:9 performers just behind the badge edges for %o", (performance, placement) => {
     const prompt = buildGraphicPrompt({ dedication, seed: "order-6", orientation: "horizontal", performance });
-    expect(prompt).toContain("sits in front of them and overlaps their lower bodies");
+    expect(prompt).toContain("hides only their bodies below the waist");
+    expect(prompt).toContain("arms and hands are fully visible beside the badge");
+    expect(prompt).toContain("exactly two arms and two hands");
     expect(prompt).toContain(placement);
     expect(prompt).toContain("never cover any lettering");
     expect(prompt).toContain("all the way to the bottom edge of the frame");

@@ -60,6 +60,7 @@ describe("graphic retries", () => {
     await advanceProduction("order");
     expect(mocks.generate).toHaveBeenCalledTimes(2);
     expect(verifiedLineups()).toEqual(["duet", "duet"]);
+    expect(mocks.verify.mock.calls[0][1]).toMatchObject({ recipient: "Kasia", occasion: "urodziny" });
     expect(saved.assets?.withoutPerformers16x9).toBe(false);
     expect(mocks.animate.mock.calls[0][1]).toContain("performers already visible");
   });
