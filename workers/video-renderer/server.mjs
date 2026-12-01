@@ -610,6 +610,13 @@ const server = http.createServer(async (req, res) => {
   res.end("Not found");
 });
 
+// On redeploy Railway sends SIGTERM: stop taking new renders but finish the running ones
+// (railway.toml gives the old deployment time to drain before it is killed).
+process.once("SIGTERM", () => {
+  console.log("[render] SIGTERM — finishing running renders before exit");
+  server.close(() => process.exit(0));
+});
+
 server.listen(PORT, () => {
   console.log(`[stolatci-video-renderer] listening on :${PORT}`);
 });

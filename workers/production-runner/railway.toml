@@ -3,6 +3,10 @@
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "workers/production-runner/Dockerfile"
+# Rebuild only when the code the runner uses changes.
+watchPatterns = ["/src/**", "/workers/production-runner/**", "/package.json", "/package-lock.json", "/tsconfig.json"]
 
 [deploy]
 restartPolicyType = "ALWAYS"
+# A redeploy lets running steps finish (up to 15 min) before the old container stops.
+drainingSeconds = 900

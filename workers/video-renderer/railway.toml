@@ -1,7 +1,11 @@
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
+# Rebuild only when the renderer itself changes (not on every push to the site).
+watchPatterns = ["/workers/video-renderer/**"]
 
 [deploy]
 healthcheckPath = "/health"
 restartPolicyType = "ON_FAILURE"
+# A redeploy lets running renders finish (up to 15 min) before the old container stops.
+drainingSeconds = 900
