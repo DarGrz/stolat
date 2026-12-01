@@ -83,6 +83,31 @@ function internalBaseUrl(): string {
   return APP_CONFIG.siteUrl.replace(/\/$/, "");
 }
 
+/**
+ * POST to our own site with the internal secret. Follows redirects by hand (e.g.
+ * stolatci.pl → https://www.stolatci.pl) only within the same site: fetch drops the
+ * Authorization header on such redirects, which made the call fail with 401.
+ */
+export async function postInternal(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
+  let url = new URL(path, `${internalBaseUrl()}/`);
+  const site = url.hostname.replace(/^www\./, "");
+  for (let hop = 0; hop < 3; hop++) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${internalSecret()}` },
+      body: JSON.stringify(body),
+      signal,
+      redirect: "manual",
+    });
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status >= 400 || !location) return response;
+    const next = new URL(location, url);
+    if (next.hostname.replace(/^www\./, "") !== site) throw new Error(`Przekierowanie na inny adres: ${next.hostname}`);
+    url = next;
+  }
+  throw new Error("Zbyt wiele przekierowań przy wywołaniu wewnętrznym.");
+}
+
 async function triggerFailure(response: Response, endpoint: string, orderId: string, stage: string): Promise<Error> {
   const vercelError = response.headers.get("x-vercel-error");
   const safeVercelError = vercelError && /^[A-Z0-9_]{1,80}$/.test(vercelError) ? vercelError : null;
@@ -123,16 +148,7 @@ export async function kickProduction(orderId: string): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`${internalBaseUrl()}/api/production/advance`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${internalSecret()}`,
-      },
-      body: JSON.stringify({ orderId }),
-      signal: controller.signal,
-      redirect: "error",
-    });
+    const response = await postInternal("/api/production/advance", { orderId }, controller.signal);
     if (!response.ok) throw await triggerFailure(response, "/api/production/advance", orderId, "Production");
   } catch (err) {
     console.error("[pipeline] kick failed:", orderId, err);
@@ -146,13 +162,7 @@ export async function kickFacebookPublication(orderId: string, kind: SocialKind)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`${internalBaseUrl()}/api/production/facebook`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${internalSecret()}` },
-      body: JSON.stringify({ orderId, kind }),
-      signal: controller.signal,
-      redirect: "error",
-    });
+    const response = await postInternal("/api/production/facebook", { orderId, kind }, controller.signal);
     if (!response.ok) throw await triggerFailure(response, "/api/production/facebook", orderId, `Facebook ${kind}`);
   } catch (error) {
     console.error("[facebook] trigger failed:", orderId, kind, error);
@@ -951,13 +961,7 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
  * site (Vercel) to send the e-mail and waits for the answer.
  */
 async function sendReadyEmailViaSite(orderId: string): Promise<void> {
-  const endpoint = `${internalBaseUrl()}/api/production/email`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${internalSecret()}` },
-    body: JSON.stringify({ orderId }),
-    signal: AbortSignal.timeout(90_000),
-  });
+  const response = await postInternal("/api/production/email", { orderId }, AbortSignal.timeout(90_000));
   if (response.ok) return;
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
   throw new Error(`Wysyłka e-maila przez stronę nie powiodła się (HTTP ${response.status}): ${body?.error ?? "brak szczegółów"}`);
