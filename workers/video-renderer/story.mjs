@@ -11,26 +11,35 @@ const FADE = 0.6;
 const ZOOM = 1.14;
 
 /**
- * zoompan expressions per camera move. `on` is the output frame number and `N` the
- * number of frames of the segment; the picture is upscaled first so the move is smooth.
+ * Camera move over a still picture. The picture is first fitted to the frame, then the
+ * `perspective` filter samples the moving window with subpixel precision (bicubic), so slow
+ * pans and zooms glide smoothly. (zoompan rounds the window to whole pixels, which made
+ * slow moves visibly jitter.) `on` is the output frame number.
  */
-function motionFilter(motion, frames, width, height) {
+export function motionFilter(motion, frames, width, height) {
   const t = `(on/${Math.max(1, frames - 1)})`;
-  const centerX = "iw/2-(iw/zoom/2)";
-  const centerY = "ih/2-(ih/zoom/2)";
+  const zoomIn = `(1+${(ZOOM - 1).toFixed(3)}*${t})`;
+  const zoomOut = `(${ZOOM}-${(ZOOM - 1).toFixed(3)}*${t})`;
+  const fixed = `${ZOOM}`;
+  // Window of the picture shown at each frame: zoom factor and top-left corner (frame pixels).
   const moves = {
-    in: { z: `1+${(ZOOM - 1).toFixed(3)}*${t}`, x: centerX, y: centerY },
-    out: { z: `${ZOOM}-${(ZOOM - 1).toFixed(3)}*${t}`, x: centerX, y: centerY },
-    right: { z: `${ZOOM}`, x: `(iw-iw/zoom)*${t}`, y: centerY },
-    left: { z: `${ZOOM}`, x: `(iw-iw/zoom)*(1-${t})`, y: centerY },
-    up: { z: `${ZOOM}`, x: centerX, y: `(ih-ih/zoom)*(1-${t})` },
+    in: { z: zoomIn, x: (z) => `(W-W/${z})/2`, y: (z) => `(H-H/${z})/2` },
+    out: { z: zoomOut, x: (z) => `(W-W/${z})/2`, y: (z) => `(H-H/${z})/2` },
+    right: { z: fixed, x: (z) => `(W-W/${z})*${t}`, y: (z) => `(H-H/${z})/2` },
+    left: { z: fixed, x: (z) => `(W-W/${z})*(1-${t})`, y: (z) => `(H-H/${z})/2` },
+    up: { z: fixed, x: (z) => `(W-W/${z})/2`, y: (z) => `(H-H/${z})*(1-${t})` },
   };
   const m = moves[motion] ?? moves.in;
+  const x0 = m.x(m.z);
+  const y0 = m.y(m.z);
+  const x1 = `${x0}+W/${m.z}`;
+  const y1 = `${y0}+H/${m.z}`;
+  const corners = [`${x0}`, `${y0}`, x1, `${y0}`, `${x0}`, y1, x1, y1].map((e) => `'${e}'`);
   return [
-    `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
-    `crop=${width * 2}:${height * 2}`,
-    `zoompan=z='${m.z}':x='${m.x}':y='${m.y}':d=${frames}:s=${width}x${height}:fps=${FPS}`,
+    `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos`,
+    `crop=${width}:${height}`,
     "setsar=1",
+    `perspective=${corners.map((c, i) => `${["x0", "y0", "x1", "y1", "x2", "y2", "x3", "y3"][i]}=${c}`).join(":")}:interpolation=cubic:sense=source:eval=frame`,
     "format=yuv420p",
   ].join(",");
 }
@@ -69,7 +78,7 @@ export async function buildStoryVideo({ basePath, sceneImagePaths, timeline, dur
     } else {
       const frames = Math.round(length * FPS);
       await execFileAsync("ffmpeg", [
-        "-y", "-v", "error", "-i", sceneImagePaths[seg.scene],
+        "-y", "-v", "error", "-loop", "1", "-framerate", String(FPS), "-i", sceneImagePaths[seg.scene],
         "-vf", motionFilter(seg.motion, frames, width, height), "-frames:v", String(frames),
         "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-r", String(FPS), out,
       ]);
