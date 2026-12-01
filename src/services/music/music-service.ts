@@ -6,6 +6,8 @@ export interface MusicSubmitInput {
   lyrics: string;
   musicPrompt: string;
   excludeStyles?: string;
+  /** Music model from the AI configuration. */
+  model?: string;
 }
 
 export interface AudioQcReport {
@@ -265,7 +267,7 @@ export class KieMusicProvider implements MusicProviderAdapter {
       body: JSON.stringify({
         customMode: true,
         instrumental: false,
-        model: process.env.KIE_MUSIC_MODEL || "V4_5",
+        model: input.model || "V4_5",
         title: input.title,
         prompt: input.lyrics,
         style: input.musicPrompt,

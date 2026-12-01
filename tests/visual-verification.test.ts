@@ -7,6 +7,9 @@ vi.mock("@/services/openai/openai-service", () => ({
 }));
 
 import { verifyGraphicText } from "@/services/visuals/visual-service";
+import { seedAiConfig } from "./helpers/ai-config";
+
+const cfg = seedAiConfig();
 
 beforeEach(() => {
   mocks.inspect.mockReset();
@@ -15,8 +18,8 @@ beforeEach(() => {
 
 describe("card verification", () => {
   it("verifies the chosen performers instead of rejecting people", async () => {
-    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
-    const instruction = mocks.inspect.mock.calls[0][1] as string;
+    await verifyGraphicText(cfg, Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
+    const instruction = mocks.inspect.mock.calls[0][2] as string;
     expect(instruction).toContain("one man and one woman");
     expect(instruction).toContain("never cover any lettering");
     expect(instruction).toContain("beside, above or behind the dedication badge");
@@ -25,18 +28,18 @@ describe("card verification", () => {
   });
 
   it("still rejects people on cards without a performer lineup", async () => {
-    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
-    expect(mocks.inspect.mock.calls[0][1]).toContain("There must be no people");
+    await verifyGraphicText(cfg, Buffer.from("image"), { recipient: "Kasia" });
+    expect(mocks.inspect.mock.calls[0][2]).toContain("There must be no people");
   });
 
   it("rejects cards whose badge reaches into the karaoke area", async () => {
-    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" });
-    expect(mocks.inspect.mock.calls[0][1]).toContain("entirely above the bottom fifth of the image");
+    await verifyGraphicText(cfg, Buffer.from("image"), { recipient: "Kasia" });
+    expect(mocks.inspect.mock.calls[0][2]).toContain("entirely above the bottom fifth of the image");
   });
 
   it("tolerates capitalisation and wish order, and asks for anatomy and reasons", async () => {
-    await verifyGraphicText(Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
-    const instruction = mocks.inspect.mock.calls[0][1] as string;
+    await verifyGraphicText(cfg, Buffer.from("image"), { recipient: "Kasia" }, { kind: "duet", lead: "male" });
+    const instruction = mocks.inspect.mock.calls[0][2] as string;
     expect(instruction).toContain('not "z okazji Imienin"');
     expect(instruction).toContain("Do not fail for other capitalisation");
     expect(instruction).toContain("extra or missing arm or hand");
@@ -45,8 +48,8 @@ describe("card verification", () => {
 
   it("passes only on a PASS verdict", async () => {
     mocks.inspect.mockResolvedValueOnce({ text: "FAIL: wish placement", usage: { model: "t", inputTokens: 0, outputTokens: 0, usd: 0 } });
-    expect((await verifyGraphicText(Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(false);
+    expect((await verifyGraphicText(cfg, Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(false);
     mocks.inspect.mockResolvedValueOnce({ text: "PASS", usage: { model: "t", inputTokens: 0, outputTokens: 0, usd: 0 } });
-    expect((await verifyGraphicText(Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(true);
+    expect((await verifyGraphicText(cfg, Buffer.from("i"), { recipient: "Kasia" })).ok).toBe(true);
   });
 });

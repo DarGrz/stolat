@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { RECIPIENT_TYPES } from "@/types/order";
+import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 
 const RECIPIENT_LABELS: Record<(typeof RECIPIENT_TYPES)[number], string> = {
   partnerka: "Partnerka / żona",
@@ -81,6 +82,7 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
           },
         }),
       });
+      if (redirectIfSessionExpired(res)) return;
       const body = (await res.json().catch(() => ({}))) as { error?: string; orderUrl?: string; order?: { recipientName: string } };
       if (!res.ok || !body.orderUrl) {
         setError(body.error || "Nie udało się utworzyć filmu.");
@@ -188,7 +190,7 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
       </details>
 
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="publish" className="h-4 w-4 accent-[#66102a]" />
+        <input type="checkbox" name="publish" defaultChecked className="h-4 w-4 accent-[#66102a]" />
         Opublikuj na YouTube i Facebooku (bez zaznaczenia film trafia tylko na stronę zamówienia i e-mail)
       </label>
 

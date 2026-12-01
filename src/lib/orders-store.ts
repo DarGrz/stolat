@@ -55,6 +55,7 @@ type DbProductionRow = {
     recipientType?: OrderRecord["recipientType"];
     performance?: OrderRecord["performance"];
     createdByAdmin?: boolean;
+    aiConfig?: OrderRecord["aiConfig"];
     cardLines?: OrderRecord["cardLines"];
     graphicRejections?: OrderRecord["graphicRejections"];
     customPrompts?: OrderRecord["customPrompts"];
@@ -98,6 +99,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     recipientType: extra.recipientType,
     performance: extra.performance,
     createdByAdmin: extra.createdByAdmin,
+    aiConfig: extra.aiConfig,
     cardLines: extra.cardLines,
     graphicRejections: extra.graphicRejections,
     customPrompts: extra.customPrompts,
@@ -191,6 +193,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             recipientType: order.recipientType,
             performance: order.performance,
             createdByAdmin: order.createdByAdmin,
+            aiConfig: order.aiConfig,
             cardLines: order.cardLines,
             graphicRejections: order.graphicRejections,
             customPrompts: order.customPrompts,
@@ -374,6 +377,34 @@ export const orderStore = {
   },
 
   /** Order ids of productions that are not finished yet (for the watchdog). */
+  /**
+   * The production queue for the runner: paid orders that are not finished, oldest first.
+   * Unpaid checkouts sit in "queued" and are left out.
+   */
+  async listQueuedProductions(limit = 100): Promise<Array<{ orderId: string; state: string; updatedAt: string }>> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values())
+        .filter((o) => o.paymentStatus === "paid" && o.productionState
+          && !["queued", "completed", "failed", "cancelled", "consent_required"].includes(o.productionState))
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+        .slice(0, limit)
+        .map((o) => ({ orderId: o.id, state: o.productionState as string, updatedAt: o.updatedAt }));
+    }
+    const { data, error } = await supabase
+      .from("productions")
+      .select("order_id,state,updated_at")
+      .not("state", "in", "(queued,completed,failed,cancelled,consent_required)")
+      .order("updated_at", { ascending: true })
+      .limit(limit);
+    if (error) throw new Error(`Nie udało się pobrać kolejki produkcji: ${error.message}`);
+    return (data as Array<{ order_id: string; state: string; updated_at: string }>).map((r) => ({
+      orderId: r.order_id,
+      state: r.state,
+      updatedAt: r.updated_at,
+    }));
+  },
+
   async listActiveProductionIds(): Promise<Array<{ orderId: string; state: string; updatedAt: string }>> {
     const supabase = getSupabaseAdmin();
     if (!supabase) {

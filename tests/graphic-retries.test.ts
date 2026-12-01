@@ -22,6 +22,13 @@ vi.mock("@/services/visuals/visual-service", () => ({
   toThumbnailJpeg: vi.fn().mockResolvedValue(Buffer.from("jpg")),
 }));
 vi.mock("@/workflows/production/facebook", () => ({ publishFacebookOrder: vi.fn() }));
+// Only the 16:9 card in these tests: the configuration switches the Shorts off.
+vi.mock("@/lib/ai-config/store", async () => {
+  const { seedAiConfig } = await import("./helpers/ai-config");
+  const cfg = seedAiConfig();
+  cfg.production.shortsEnabled = false;
+  return { aiConfigForOrder: async () => cfg };
+});
 
 import { advanceProduction } from "@/workflows/production/pipeline";
 
@@ -37,7 +44,6 @@ let saved: OrderRecord;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("SHORTS_ENABLED", "false"); // only the 16:9 card in these tests
   saved = structuredClone(base);
   mocks.find.mockImplementation(async () => structuredClone(saved));
   mocks.claim.mockImplementation(async (o: OrderRecord, _from: string, to: OrderRecord["productionState"]) => {
@@ -47,12 +53,12 @@ beforeEach(() => {
   mocks.save.mockImplementation(async (o: OrderRecord) => { saved = structuredClone(o); });
   mocks.upload.mockImplementation(async (p: string) => p);
   let n = 0;
-  mocks.generate.mockImplementation(async (prompt: string) => ({ image: Buffer.from(`card-${++n}:${prompt.includes("Show the following performers") ? "people" : "plain"}`), usage }));
+  mocks.generate.mockImplementation(async (_cfg: unknown, prompt: string) => ({ image: Buffer.from(`card-${++n}:${prompt.includes("Show the following performers") ? "people" : "plain"}`), usage }));
   mocks.animate.mockResolvedValue({ video: Buffer.from("mp4"), jobId: "job", model: "m", seconds: 8, usd: 0 });
 });
 
-const prompts = () => mocks.generate.mock.calls.map(([prompt]) => String(prompt));
-const verifiedLineups = () => mocks.verify.mock.calls.map(([, , performance]) => performance?.kind ?? "none");
+const prompts = () => mocks.generate.mock.calls.map(([, prompt]) => String(prompt));
+const verifiedLineups = () => mocks.verify.mock.calls.map(([, , , performance]) => performance?.kind ?? "none");
 
 describe("graphic retries", () => {
   it("keeps the performers when a card passes the text check", async () => {
@@ -60,9 +66,9 @@ describe("graphic retries", () => {
     await advanceProduction("order");
     expect(mocks.generate).toHaveBeenCalledTimes(2);
     expect(verifiedLineups()).toEqual(["duet", "duet"]);
-    expect(mocks.verify.mock.calls[0][1]).toMatchObject({ recipient: "Kasia", occasion: "urodziny" });
+    expect(mocks.verify.mock.calls[0][2]).toMatchObject({ recipient: "Kasia", occasion: "urodziny" });
     expect(saved.assets?.withoutPerformers16x9).toBe(false);
-    expect(mocks.animate.mock.calls[0][1]).toContain("performers already visible");
+    expect(mocks.animate.mock.calls[0][2]).toContain("performers already visible");
   });
 
   it("drops the performers after 3 failed checks and makes a plain card", async () => {
@@ -76,8 +82,8 @@ describe("graphic retries", () => {
     expect(saved.assets?.withoutPerformers16x9).toBe(true);
     expect(saved.graphicRejections?.map((r) => [r.performers, r.attempt])).toEqual([[true, 1], [true, 2], [true, 3]]);
     // The clip is animated without performers too.
-    expect(mocks.animate.mock.calls[0][1]).toContain("No people");
-    expect(mocks.animate.mock.calls[0][1]).not.toContain("performers already visible");
+    expect(mocks.animate.mock.calls[0][2]).toContain("No people");
+    expect(mocks.animate.mock.calls[0][2]).not.toContain("performers already visible");
   });
 
   it("uses the last plain card as generated when every check fails — no lettering added", async () => {

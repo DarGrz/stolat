@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatPricePln } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
+import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { FacebookPublication } from "@/workflows/production/facebook";
 
 const SOCIAL_LABELS: Record<FacebookPublication["kind"], { name: string; target: string }> = {
@@ -56,6 +57,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "retry_facebook", kind }),
       });
+      if (redirectIfSessionExpired(res)) return;
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setFeedback(`Błąd (${SOCIAL_LABELS[kind].name}): ${data.error || "Nie udało się wznowić publikacji."}`);
@@ -81,6 +83,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "resume_from", stage }),
       });
+      if (redirectIfSessionExpired(res)) return;
       const data = (await res.json()) as { ok?: boolean; error?: string; order?: OrderRecord };
       if (data.order) {
         setOrders((prev) => prev.map((o) => (o.tokenHash === token ? data.order! : o)));

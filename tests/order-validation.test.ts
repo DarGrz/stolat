@@ -6,16 +6,19 @@ import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
 import { getMusicProvider } from "@/services/music/music-service";
 import { buildGraphicPrompt, buildMusicStyle, RECIPIENT_PROFILES } from "@/workflows/production/profiles";
 import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
+import { seedAiConfig } from "./helpers/ai-config";
+
+const cfg = seedAiConfig();
 
 describe("orders without an occasion", () => {
   it("uses general wishes without birthday assumptions in text and visual prompts", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     try {
-      const song = await generateSongLyrics({ occasionType: "custom", recipientName: "Anna", mood: "wesola" });
+      const song = await generateSongLyrics(cfg, { occasionType: "custom", recipientName: "Anna", mood: "wesola" });
       expect(song.lyrics).not.toMatch(/urodzin|imienin|sto lat/i);
       expect(song.musicPrompt).not.toMatch(/birthday/i);
-      expect(buildMusicStyle(RECIPIENT_PROFILES.przyjaciolka, true).style).not.toMatch(/birthday|romantic/i);
-      const prompt = buildGraphicPrompt({ dedication: { recipient: "Anna" }, seed: "test" });
+      expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.przyjaciolka, true).style).not.toMatch(/birthday|romantic/i);
+      const prompt = buildGraphicPrompt(cfg, { dedication: { recipient: "Anna" }, seed: "test" });
       expect(prompt).toContain("without a specific occasion");
       expect(prompt).toContain("do not mention or invent any occasion");
       expect(prompt).toContain("Wszystkiego, co daje radość!");
@@ -105,7 +108,7 @@ describe("tokens & lyrics", () => {
   });
 
   it("generates Polish lyrics containing recipient name", async () => {
-    const lyrics = await generateSongLyrics({
+    const lyrics = await generateSongLyrics(cfg, {
       occasionType: "urodziny",
       recipientName: "Andrzej",
       age: 50,

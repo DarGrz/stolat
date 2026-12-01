@@ -9,6 +9,7 @@ import {
   type Usage,
 } from "@/services/openai/openai-service";
 import { dedicationInstructions, performerDescription, type CardDedication } from "@/workflows/production/profiles";
+import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import type { Performance } from "@/types/order";
 
 /**
@@ -27,9 +28,9 @@ function gemini(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
-async function generateImageWithGemini(prompt: string, aspectRatio: "16:9" | "9:16"): Promise<Buffer> {
+async function generateImageWithGemini(cfg: AiConfig, prompt: string, aspectRatio: "16:9" | "9:16"): Promise<Buffer> {
   const res = await gemini().models.generateContent({
-    model: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image",
+    model: cfg.models.geminiImage,
     contents: prompt,
     config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio } },
   });
@@ -55,27 +56,28 @@ async function ensureRatio(image: Buffer, ratio: number): Promise<Buffer> {
 }
 
 export async function generateGraphic(
+  cfg: AiConfig,
   prompt: string,
   orientation: "horizontal" | "vertical" = "horizontal"
 ): Promise<{ image: Buffer; usage: ProviderUsage }> {
   const ratio = orientation === "vertical" ? 9 / 16 : 16 / 9;
   if (getOpenAI()) {
-    const { image, usage } = await generateImageWithOpenAI(prompt, orientation);
+    const { image, usage } = await generateImageWithOpenAI(cfg, prompt, orientation);
     return { image: await ensureRatio(image, ratio), usage: { ...usage, provider: "openai" } };
   }
-  const image = await generateImageWithGemini(prompt, orientation === "vertical" ? "9:16" : "16:9");
+  const image = await generateImageWithGemini(cfg, prompt, orientation === "vertical" ? "9:16" : "16:9");
   return {
     image: await ensureRatio(image, ratio),
-    usage: { provider: "gemini", model: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image", inputTokens: 0, outputTokens: 0, usd: PRICES.geminiImageFlat() },
+    usage: { provider: "gemini", model: cfg.models.geminiImage, inputTokens: 0, outputTokens: 0, usd: PRICES.geminiImageFlat() },
   };
 }
 
-async function inspectCard(image: Buffer, instruction: string): Promise<{ text: string; usage: ProviderUsage }> {
+async function inspectCard(cfg: AiConfig, image: Buffer, instruction: string): Promise<{ text: string; usage: ProviderUsage }> {
   if (getOpenAI()) {
-    const { text, usage } = await inspectGraphicWithOpenAI(image, instruction);
+    const { text, usage } = await inspectGraphicWithOpenAI(cfg, image, instruction);
     return { text, usage: { ...usage, provider: "openai" } };
   }
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const model = cfg.models.geminiText;
   const res = await gemini().models.generateContent({
     model,
     contents: [
@@ -89,22 +91,24 @@ async function inspectCard(image: Buffer, instruction: string): Promise<{ text: 
 }
 
 export async function verifyGraphicText(
+  cfg: AiConfig,
   image: Buffer,
   dedication: CardDedication,
   performance?: Performance,
   /** A custom art direction may ask for people on the card. */
   peopleAllowed = false,
 ): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
-  const { text: read, usage } = await inspectCard(image, [
-    "Inspect the actual visible card, not the intended design. Compare it to the following lettering specification:",
-    dedicationInstructions(dedication),
-    "Accept only if every required detail is visible and unobstructed, spelled correctly in Polish (including inflections and digits), and no extra age, sender or words appear.",
-    "The occasion after \"z okazji\" must be lowercase unless it is a proper name (\"z okazji imienin\", not \"z okazji Imienin\"). Compare every word letter by letter with the specification, including Polish diacritics, and fail on any missing, extra or different letter in a name or word (for example \"Grzesieka\" or \"Grzesika\" instead of \"Grześka\"); a decorative cursive letter whose shape matches (such as ł drawn with a flourish) counts as correct. Do not fail for other capitalisation, line breaks, flourishes, or whether the signature comes before or after the wish.",
-    "The dedication panel or badge and all of its lettering must lie entirely above the bottom fifth of the image (karaoke subtitles go there); fail if any part of the badge or lettering reaches into the bottom fifth.",
+  const c = cfg.checks.card;
+  const { text: read, usage } = await inspectCard(cfg, image, [
+    c.intro,
+    dedicationInstructions(cfg, dedication),
+    c.accept,
+    c.spelling,
+    c.badge,
     performance
-      ? `The visible performers must match this lineup, be elegantly dressed and never cover any lettering; they may stand beside, above or behind the dedication badge: ${performerDescription(performance)} Fail if any person has an extra or missing arm or hand, a detached hand, or more than one microphone, or if a body ends unnaturally in mid-air with background visible directly below it.`
-      : peopleAllowed ? "" : "There must be no people.",
-    "Reply with exactly PASS if all checks pass. Otherwise reply FAIL: followed by the failed rules, one short reason each.",
+      ? fill(c.performers, { performers: performerDescription(cfg, performance) })
+      : peopleAllowed ? "" : c.noPeople,
+    c.reply,
   ].filter(Boolean).join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
@@ -115,31 +119,29 @@ export async function verifyGraphicText(
  * performers; without OpenAI it falls back to a plain Gemini image.
  */
 export async function generateSceneImage(
+  cfg: AiConfig,
   prompt: string,
   orientation: "horizontal" | "vertical",
   reference?: Buffer,
 ): Promise<{ image: Buffer; usage: ProviderUsage }> {
   if (reference && getOpenAI()) {
     const ratio = orientation === "vertical" ? 9 / 16 : 16 / 9;
-    const { image, usage } = await editImageWithOpenAI(prompt, reference, orientation);
+    const { image, usage } = await editImageWithOpenAI(cfg, prompt, reference, orientation);
     return { image: await ensureRatio(image, ratio), usage: { ...usage, provider: "openai" } };
   }
-  return generateGraphic(prompt, orientation);
+  return generateGraphic(cfg, prompt, orientation);
 }
 
 /** Anatomy check for a scene with performers (no lettering to verify there). */
-export async function verifySceneAnatomy(image: Buffer): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
-  const { text: read, usage } = await inspectCard(image, [
-    "Inspect this picture of performers.",
-    "Fail if any person has an extra or missing arm or hand, a detached hand, distorted fingers or face, or holds more than one microphone, if a body ends unnaturally in mid-air with background visible directly below it, or if any text or lettering is visible.",
-    "Reply with exactly PASS if everything looks natural. Otherwise reply FAIL: followed by a short reason.",
-  ].join(" "));
+export async function verifySceneAnatomy(cfg: AiConfig, image: Buffer): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
+  const { text: read, usage } = await inspectCard(cfg, image, cfg.checks.anatomy.join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
 }
 
 /** Animates the graphic into an ~8 s clip (MP4 bytes; any audio track is dropped at render). */
 export async function animateGraphic(
+  cfg: AiConfig,
   image: Buffer,
   prompt: string,
   seconds = 8
@@ -148,7 +150,7 @@ export async function animateGraphic(
   if (!apiKey) throw new Error("Brak klucza GEMINI_API_KEY.");
   // Veo 3.1 in the Gemini API was shut down on 2026-10-22; Google's replacement for
   // image-to-video is Gemini Omni Flash.
-  const model = process.env.VIDEO_MODEL || "gemini-omni-1.2-flash";
+  const model = cfg.models.video;
   const omni = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
   const interaction = await omni.interactions.create({
     model,

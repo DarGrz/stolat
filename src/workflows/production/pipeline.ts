@@ -24,10 +24,10 @@ import {
 } from "@/services/openai/openai-service";
 import {
   buildAnimationPrompt,
-  RECIPIENT_PROFILES,
   buildGraphicPrompt,
   buildMusicStyle,
   buildScenePrompt,
+  recipientProfile,
   resolveRecipientType,
   selectPerformance,
   type CardDedication,
@@ -38,6 +38,8 @@ import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
 import type { SocialKind } from "@/lib/facebook-publication";
 import { buildStoryTimeline, type SceneRole } from "@/workflows/production/timeline";
+import { fill, type AiConfig } from "@/lib/ai-config/schema";
+import { aiConfigForOrder } from "@/lib/ai-config/store";
 import type { OrderRecord } from "@/types/order";
 
 /**
@@ -54,7 +56,7 @@ import type { OrderRecord } from "@/types/order";
 
 const MAX_ATTEMPTS = 3;
 /** In-progress steps older than this are considered crashed and retried. */
-const STALE_MS = 10 * 60 * 1000;
+export const STALE_MS = 10 * 60 * 1000;
 
 type State = NonNullable<OrderRecord["productionState"]>;
 
@@ -99,8 +101,22 @@ async function triggerFailure(response: Response, endpoint: string, orderId: str
   return new Error(`${stage} trigger returned HTTP ${response.status}`);
 }
 
+/** A step currently running (its claim is held); stale ones are recovered by advanceProduction. */
+export function isInProgressState(state: string): boolean {
+  return Boolean(IN_PROGRESS_TO_RETRY[state as State]);
+}
+
+/**
+ * With the production runner (a long-running worker polling the queue) the web app only
+ * records orders: no in-request runs and no HTTP triggers.
+ */
+export function runnerEnabled(): boolean {
+  return process.env.PRODUCTION_RUNNER === "true";
+}
+
 /** Triggers the next pipeline step in a fresh serverless invocation (returns quickly). */
 export async function kickProduction(orderId: string): Promise<void> {
+  if (runnerEnabled()) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -215,9 +231,9 @@ function logUsage(order: OrderRecord, step: string, u: ProviderUsage | (Omit<Pro
   });
 }
 
-async function stepLyricsAndMusic(order: OrderRecord) {
+async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
   const type = resolveRecipientType(order.recipientType, order.recipientName);
-  const profile = RECIPIENT_PROFILES[type];
+  const profile = recipientProfile(cfg, type);
   const provider = getMusicProvider();
   if (provider.name === "mock" && process.env.NODE_ENV === "production") {
     throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
@@ -233,14 +249,14 @@ async function stepLyricsAndMusic(order: OrderRecord) {
   }
   const performance = order.performance;
   const perspective = performance?.kind === "duet"
-    ? `Wykonuje duet kobiety i mężczyzny w imieniu nadawcy. Unikaj form narratora wskazujących jego płeć. ${profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "")}`
+    ? fill(cfg.lyrics.duetPerspective, { perspective: profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "") })
     : profile.perspective;
 
   // 1. Lyrics — OpenAI (Gemini only as a fallback when no OpenAI key is configured).
   // Reused on retry: a failed music submission never regenerates the text.
   if (!order.lyricsResult?.lyrics) {
     if (getOpenAI()) {
-      const res = await generateLyricsWithOpenAI({
+      const res = await generateLyricsWithOpenAI(cfg, {
         recipientName: order.recipientName,
         occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
         relation: profile.relation,
@@ -264,7 +280,7 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         validation: { ok: res.errors.length === 0, errors: res.errors, similarityScore: 0, attempts: res.attempts },
       };
     } else {
-      const lyrics = await generateSongLyrics({
+      const lyrics = await generateSongLyrics(cfg, {
         occasionType: order.occasionType,
         customOccasion: order.customOccasion,
         recipientName: order.recipientName,
@@ -276,13 +292,13 @@ async function stepLyricsAndMusic(order: OrderRecord) {
         vocalPreference: performance?.kind === "duet" ? "duet" : performance?.lead ?? profile.vocal,
         singerPerspective: perspective,
       });
-      addCost(order, { step: "lyrics", provider: "gemini", model: process.env.GEMINI_MODEL || "gemini", usd: PRICES.geminiTextFlat() });
+      addCost(order, { step: "lyrics", provider: "gemini", model: cfg.models.geminiText, usd: PRICES.geminiTextFlat() });
       order.lyricsResult = lyrics;
     }
     await orderStore.saveAsync(order);
   }
 
-  const music = buildMusicStyle(profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music);
+  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music);
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -290,10 +306,11 @@ async function stepLyricsAndMusic(order: OrderRecord) {
     lyrics: lyrics.lyrics,
     musicPrompt: music.style,
     excludeStyles: music.exclude,
+    model: cfg.models.music,
   });
   if (job.status === "failed") throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
   const credits = PRICES.kieCreditsPerSong();
-  addCost(order, { step: "music", provider: "kie", model: process.env.KIE_MUSIC_MODEL || "V4_5", credits, usd: credits * PRICES.kieUsdPerCredit() });
+  addCost(order, { step: "music", provider: "kie", model: cfg.models.music, credits, usd: credits * PRICES.kieUsdPerCredit() });
 
   await save(order, "lyrics_ready", {
     recipientType: type,
@@ -327,7 +344,8 @@ function performanceFor(order: OrderRecord, orientation: Orientation): OrderReco
  */
 async function produceGraphic(
   order: OrderRecord,
-  orientation: Orientation
+  orientation: Orientation,
+  cfg: AiConfig,
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
   const dedication: CardDedication = {
     recipient: order.recipientName.trim(),
@@ -346,13 +364,14 @@ async function produceGraphic(
   for (const performance of lineups) {
     // Plain retries of a performer order get their own seeds; other orders keep the original ones.
     const seedPrefix = order.performance && !performance ? `${orientation}:plain` : orientation;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= cfg.production.cardAttemptsPerLineup; attempt++) {
       const res = await generateGraphic(
-        buildGraphicPrompt({ dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene }),
+        cfg,
+        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene }),
         orientation
       );
       logUsage(order, step, res.usage);
-      const check = await verifyGraphicText(res.image, dedication, performance, Boolean(customScene));
+      const check = await verifyGraphicText(cfg, res.image, dedication, performance, Boolean(customScene));
       logUsage(order, `${step}-check`, check.usage);
       image = res.image;
       if (check.ok) return { image, withPerformers: Boolean(performance) };
@@ -371,19 +390,19 @@ async function produceGraphic(
   return { image: image!, withPerformers: false };
 }
 
-function animationPromptFor(order: OrderRecord, seconds: number, orientation: Orientation): string {
-  return buildAnimationPrompt(occasionLabel(order), seconds, performanceFor(order, orientation), {
+function animationPromptFor(order: OrderRecord, seconds: number, orientation: Orientation, cfg: AiConfig): string {
+  return buildAnimationPrompt(cfg, occasionLabel(order), seconds, performanceFor(order, orientation), {
     motion: order.customPrompts?.animation,
     peopleAllowed: Boolean(order.customPrompts?.graphic),
   });
 }
 
 /** 16:9: graphic (thumbnail + film source) and an 8 s clip. Required for delivery. */
-async function ensureHorizontalVisuals(order: OrderRecord) {
+async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
   const dir = `video/${order.id}`;
   let graphic: Buffer | undefined;
   if (!order.assets?.baseImage) {
-    const { image, withPerformers } = await produceGraphic(order, "horizontal");
+    const { image, withPerformers } = await produceGraphic(order, "horizontal", cfg);
     graphic = image;
     const [baseImage, thumbnail] = await Promise.all([
       uploadToStorage(`${dir}/graphic.png`, image, "image/png"),
@@ -397,7 +416,8 @@ async function ensureHorizontalVisuals(order: OrderRecord) {
   }
   if (!order.assets?.scenes?.length) {
     graphic ??= await downloadFromStorage(order.assets!.baseImage!);
-    const clip = await animateGraphic(graphic, animationPromptFor(order, 8, "horizontal"), 8);
+    const seconds = cfg.production.clipSeconds16x9;
+    const clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, "horizontal", cfg), seconds);
     addCost(order, { step: "video", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
     const clipPath = await uploadToStorage(`${dir}/clip.mp4`, clip.video, "video/mp4");
     order.assets = { ...order.assets, scenes: [clipPath] };
@@ -407,13 +427,13 @@ async function ensureHorizontalVisuals(order: OrderRecord) {
 }
 
 /** 9:16: own graphic and a 5 s clip for the YouTube Short. Best effort — never blocks delivery. */
-async function ensureVerticalVisuals(order: OrderRecord) {
-  if (process.env.SHORTS_ENABLED === "false") return;
+async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
+  if (!cfg.production.shortsEnabled) return;
   const dir = `video/${order.id}`;
   try {
     let graphic: Buffer | undefined;
     if (!order.assets?.verticalImage) {
-      const { image, withPerformers } = await produceGraphic(order, "vertical");
+      const { image, withPerformers } = await produceGraphic(order, "vertical", cfg);
       graphic = image;
       const verticalImage = await uploadToStorage(`${dir}/graphic-9x16.png`, image, "image/png");
       order.assets = { ...order.assets, verticalImage, withoutPerformers9x16: Boolean(order.performance) && !withPerformers };
@@ -421,7 +441,8 @@ async function ensureVerticalVisuals(order: OrderRecord) {
     }
     if (!order.assets?.verticalClip) {
       graphic ??= await downloadFromStorage(order.assets!.verticalImage!);
-      const clip = await animateGraphic(graphic, animationPromptFor(order, 5, "vertical"), 5);
+      const seconds = cfg.production.clipSeconds9x16;
+      const clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, "vertical", cfg), seconds);
       addCost(order, { step: "video-9x16", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
       const verticalClip = await uploadToStorage(`${dir}/clip-9x16.mp4`, clip.video, "video/mp4");
       order.assets = { ...order.assets, verticalClip };
@@ -454,13 +475,13 @@ async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntra
 }
 
 /** One story scene; the performers scene uses the name card as a reference and an anatomy check. */
-async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation): Promise<Buffer> {
+async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation, cfg: AiConfig): Promise<Buffer> {
   const step = orientation === "vertical" ? "scene-9x16" : "scene";
   const cardWithPerformers = role === "performers"
     ? (performanceFor(order, "horizontal") && order.assets?.baseImage) || (performanceFor(order, "vertical") && order.assets?.verticalImage)
     : undefined;
   const reference = cardWithPerformers ? await downloadFromStorage(cardWithPerformers) : undefined;
-  const prompt = (withPerformers: boolean) => buildScenePrompt({
+  const prompt = (withPerformers: boolean) => buildScenePrompt(cfg, {
     role,
     seed: `${order.id}:${orientation}:${role}`,
     recipientType: resolveRecipientType(order.recipientType, order.recipientName),
@@ -472,30 +493,30 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
   });
   if (reference) {
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const res = await generateSceneImage(prompt(true), orientation, reference);
+      const res = await generateSceneImage(cfg, prompt(true), orientation, reference);
       logUsage(order, step, res.usage);
-      const check = await verifySceneAnatomy(res.image);
+      const check = await verifySceneAnatomy(cfg, res.image);
       logUsage(order, `${step}-check`, check.usage);
       if (check.ok) return res.image;
       console.warn(`[pipeline] ${order.id} performers scene rejected (${attempt}/2): ${(check.read || "").replace(/\s+/g, " ").slice(0, 300)}`);
     }
   }
-  const res = await generateSceneImage(prompt(false), orientation);
+  const res = await generateSceneImage(cfg, prompt(false), orientation);
   logUsage(order, step, res.usage);
   return res.image;
 }
 
 /** Story scenes for one format. Best effort: a missing scene only makes the film simpler. */
-async function ensureStoryScenes(order: OrderRecord, orientation: Orientation) {
-  if (process.env.STORY_SCENES_ENABLED === "false") return;
+async function ensureStoryScenes(order: OrderRecord, orientation: Orientation, cfg: AiConfig) {
+  if (!cfg.production.storyScenesEnabled) return;
   const key = orientation === "vertical" ? "story9x16" : "story16x9";
   if (order.assets?.[key]?.length) return;
-  if (orientation === "vertical" && (process.env.SHORTS_ENABLED === "false" || !order.assets?.verticalClip)) return;
+  if (orientation === "vertical" && (!cfg.production.shortsEnabled || !order.assets?.verticalClip)) return;
   const roles = orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
   const dir = `video/${order.id}`;
   const results = await Promise.all(roles.map(async (role) => {
     try {
-      const image = await produceStoryScene(order, role, orientation);
+      const image = await produceStoryScene(order, role, orientation, cfg);
       const path = await uploadToStorage(`${dir}/scene-${orientation === "vertical" ? "9x16-" : ""}${role}.png`, image, "image/png");
       return { role, path };
     } catch (err) {
@@ -509,10 +530,10 @@ async function ensureStoryScenes(order: OrderRecord, orientation: Orientation) {
 }
 
 /** Inflects the dedication once for both formats (best effort: without it the models inflect). */
-async function ensureCardLines(order: OrderRecord) {
+async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
   if (order.cardLines || !getOpenAI()) return;
   try {
-    const { lines, usage } = await inflectCardLinesWithOpenAI({
+    const { lines, usage } = await inflectCardLinesWithOpenAI(cfg, {
       recipient: order.recipientName.trim(),
       occasion: order.occasionType === "custom"
         ? order.customOccasion || undefined
@@ -528,13 +549,13 @@ async function ensureCardLines(order: OrderRecord) {
   }
 }
 
-async function stepVisuals(order: OrderRecord) {
-  await ensureCardLines(order);
+async function stepVisuals(order: OrderRecord, cfg: AiConfig) {
+  await ensureCardLines(order, cfg);
   // Scenes are generated only when the worker can montage them (otherwise they would be wasted).
   const story = (await workerFeatures()).storyScenes === true;
   await Promise.all([
-    ensureHorizontalVisuals(order).then(() => (story ? ensureStoryScenes(order, "horizontal") : undefined)),
-    ensureVerticalVisuals(order).then(() => (story ? ensureStoryScenes(order, "vertical") : undefined)),
+    ensureHorizontalVisuals(order, cfg).then(() => (story ? ensureStoryScenes(order, "horizontal", cfg) : undefined)),
+    ensureVerticalVisuals(order, cfg).then(() => (story ? ensureStoryScenes(order, "vertical", cfg) : undefined)),
   ]);
   await save(order, "audio_review", { lastError: undefined });
 }
@@ -581,7 +602,7 @@ async function musicReady(order: OrderRecord): Promise<boolean> {
 }
 
 
-async function stepRender(order: OrderRecord) {
+async function stepRender(order: OrderRecord, cfg: AiConfig) {
   const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
   const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
   if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
@@ -637,7 +658,7 @@ async function stepRender(order: OrderRecord) {
   };
   const [story16x9, story9x16] = await Promise.all([
     storyFor(order.assets?.story16x9),
-    verticalClip ? storyFor(order.assets?.story9x16, Number(process.env.SHORT_SECONDS || 30)) : Promise.resolve(undefined),
+    verticalClip ? storyFor(order.assets?.story9x16, cfg.production.shortSeconds) : Promise.resolve(undefined),
   ]);
 
   // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
@@ -661,7 +682,7 @@ async function stepRender(order: OrderRecord) {
       verticalEntranceImageUrl: verticalEntranceImageSigned ?? undefined,
       story: story16x9,
       verticalStory: story9x16,
-      shortSeconds: Number(process.env.SHORT_SECONDS || 30),
+      shortSeconds: cfg.production.shortSeconds,
       allowShorts: false,
     }),
   });
@@ -686,13 +707,13 @@ async function stepRender(order: OrderRecord) {
 }
 
 /** SEO title, description, tags and hashtags (OpenAI), with a template fallback. */
-export async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: string; description: string; tags: string[] }> {
+export async function buildYouTubeMeta(order: OrderRecord, cfg: AiConfig): Promise<{ title: string; description: string; tags: string[] }> {
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
   const general = order.occasionType === "custom" && !order.customOccasion;
   const songTitle = order.lyricsResult?.title || (general ? `Piosenka dla: ${order.recipientName}` : `Sto lat, ${order.recipientName}!`);
   if (getOpenAI()) {
     try {
-      const { meta, usage } = await generateYouTubeMetaWithOpenAI({
+      const { meta, usage } = await generateYouTubeMetaWithOpenAI(cfg, {
         recipientName: order.recipientName,
         occasion: general ? undefined : occasionLabel(order),
         songTitle,
@@ -728,7 +749,7 @@ export async function buildYouTubeMeta(order: OrderRecord): Promise<{ title: str
 }
 
 /** Uploads the finished video to YouTube. Never throws — returns the result to store. */
-async function uploadOrderToYouTube(order: OrderRecord): Promise<NonNullable<OrderRecord["youtubeResult"]>> {
+async function uploadOrderToYouTube(order: OrderRecord, cfg: AiConfig): Promise<NonNullable<OrderRecord["youtubeResult"]>> {
   const attemptedAt = new Date().toISOString();
   try {
     if (!order.assets?.video16x9) throw new Error("Brak gotowego filmu.");
@@ -736,7 +757,7 @@ async function uploadOrderToYouTube(order: OrderRecord): Promise<NonNullable<Ord
       downloadFromStorage(order.assets.video16x9),
       order.assets.card16x9 ? downloadFromStorage(order.assets.card16x9).catch(() => undefined) : undefined,
     ]);
-    const meta = await buildYouTubeMeta(order);
+    const meta = await buildYouTubeMeta(order, cfg);
     const result = await uploadYouTubeVideo({
       title: meta.title,
       description: meta.description,
@@ -796,11 +817,11 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
   }
 }
 
-async function stepYouTube(order: OrderRecord) {
+async function stepYouTube(order: OrderRecord, cfg: AiConfig) {
   // YouTube must not block delivery (e.g. the daily upload limit): on failure the customer
   // still gets the MP4/MP3 and the e-mail; `retryYouTubeUploads` publishes it later.
   if (!order.youtubeResult?.videoId) {
-    order.youtubeResult = await uploadOrderToYouTube(order);
+    order.youtubeResult = await uploadOrderToYouTube(order, cfg);
   }
   if (order.youtubeResult?.videoId && order.assets?.short9x16 && !order.youtubeShortResult?.videoId) {
     order.youtubeShortResult = await uploadShortToYouTube(order);
@@ -836,7 +857,7 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
     if (yt.attemptedAt && Date.now() - new Date(yt.attemptedAt).getTime() < YOUTUBE_RETRY_AFTER_MS) continue;
 
     if (!(await orderStore.claimProductionState(order, "completed", "youtube_uploading"))) continue;
-    const youtubeResult = await uploadOrderToYouTube(order);
+    const youtubeResult = await uploadOrderToYouTube(order, await aiConfigForOrder(order));
     order.youtubeResult = youtubeResult;
     if (youtubeResult.status === "uploaded" && order.assets?.short9x16 && !order.youtubeShortResult?.videoId) {
       order.youtubeShortResult = await uploadShortToYouTube(order);
@@ -896,7 +917,7 @@ async function stepEmail(order: OrderRecord) {
 
 // ─── Driver ─────────────────────────────────────────────────────────────────
 
-type Step = { from: State; working: State; retry: State; run: (o: OrderRecord) => Promise<void> };
+type Step = { from: State; working: State; retry: State; run: (o: OrderRecord, cfg: AiConfig) => Promise<void> };
 
 const STEPS: Step[] = [
   { from: "paid", working: "lyrics_generating", retry: "paid", run: stepLyricsAndMusic },
@@ -951,12 +972,22 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
     return false; // music still processing — the Kie callback or the next poll will retry
   }
 
+  // The order's AI configuration: snapshot of the active version at the first step, then
+  // the same version for every later step and retry (saved with the claimed state below).
+  let cfg: AiConfig;
+  try {
+    cfg = await aiConfigForOrder(order);
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} AI configuration unavailable:`, err);
+    return false; // nothing claimed — the step runs once the configuration is reachable
+  }
+
   if (!(await orderStore.claimProductionState(order, step.from, step.working))) return false;
   setFulfillment(order, step.working);
   await orderStore.saveAsync(order);
 
   try {
-    await step.run(order);
+    await step.run(order, cfg);
     return true;
   } catch (err) {
     return fail(order, step.retry, err);
@@ -1000,11 +1031,13 @@ export const IN_PROCESS_DEADLINE_MS = 285_000;
  * it falls back to the HTTP trigger.
  */
 export function startProduction(orderId: string): void {
+  if (runnerEnabled()) return; // the runner picks the order up within seconds
   const startedAt = Date.now();
   const run = async () => {
     try {
       const result = await runProductionSteps(orderId, startedAt + IN_PROCESS_DEADLINE_MS);
       if (result === "out_of_time") await kickProduction(orderId);
+      await kickStalledProductions(orderId);
     } catch (err) {
       console.error("[pipeline] in-process start failed, handing off:", orderId, err);
       await kickProduction(orderId);
@@ -1017,15 +1050,24 @@ export function startProduction(orderId: string): void {
   }
 }
 
-/** Orders paid but not picked up for this long get a new start (e.g. lost during a deploy). */
-const STALLED_START_MS = 2 * 60 * 1000;
+/** States in which the next step is due (or waits for the music, where a kick is harmless). */
+const DUE_STATES = new Set(["paid", "queued", "lyrics_ready", "audio_review", "video_review", "published"]);
+/** An order idle this long in a due state lost its hand-off and gets a new trigger. */
+const STALLED_MS = 2 * 60 * 1000;
 
-/** Re-triggers paid orders whose production never started. Returns how many were kicked. */
-export async function kickStalledStarts(orders: OrderRecord[]): Promise<number> {
-  const stalled = orders.filter((o) => o.paymentStatus === "paid"
-    && (o.productionState === "paid" || o.productionState === "queued")
-    && Date.now() - new Date(o.updatedAt).getTime() > STALLED_START_MS).slice(0, 5);
-  await Promise.all(stalled.map((o) => kickProduction(o.id)));
+/**
+ * Re-triggers orders that stopped between steps (a lost hand-off, e.g. during a deploy).
+ * Runs when the admin panel opens and after every production run, so orders keep each
+ * other moving. Returns how many were kicked.
+ */
+export async function kickStalledProductions(exceptOrderId?: string): Promise<number> {
+  if (runnerEnabled()) return 0;
+  const active = await orderStore.listActiveProductionIds();
+  const stalled = active
+    .filter((a) => a.orderId !== exceptOrderId && DUE_STATES.has(a.state)
+      && Date.now() - new Date(a.updatedAt).getTime() > STALLED_MS)
+    .slice(0, 5);
+  await Promise.all(stalled.map((a) => kickProduction(a.orderId)));
   return stalled.length;
 }
 

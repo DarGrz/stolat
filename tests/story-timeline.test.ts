@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildStoryTimeline, lyricsSectionTags, type AlignedWord } from "@/workflows/production/timeline";
 import { buildScenePrompt } from "@/workflows/production/profiles";
 import { normalizeTimeline } from "../workers/video-renderer/story.mjs";
+import { seedAiConfig } from "./helpers/ai-config";
+
+const cfg = seedAiConfig();
 
 const lyrics = ["[Chorus]", "a", "", "[Verse 1]", "b", "", "[Chorus]", "c", "", "[Verse 2]", "d", "", "[Chorus]", "e", "", "[Bridge]", "f", "", "[Chorus]", "g", "", "[Final Chorus]", "h"].join("\n");
 
@@ -81,27 +84,27 @@ describe("scene prompts", () => {
   const base = { seed: "o1", recipientType: "mama" as const, occasion: "urodziny" };
   it("keeps every scene text-free and full-frame", () => {
     for (const role of roles) {
-      const p = buildScenePrompt({ ...base, role });
+      const p = buildScenePrompt(cfg, { ...base, role });
       expect(p).toContain("Absolutely no text");
       expect(p).toContain("fills the whole frame");
     }
   });
 
   it("uses the reference performers only in the performers scene", () => {
-    const withLineup = buildScenePrompt({ ...base, role: "performers", performance: { kind: "duet", lead: "male" } });
+    const withLineup = buildScenePrompt(cfg, { ...base, role: "performers", performance: { kind: "duet", lead: "male" } });
     expect(withLineup).toContain("same performers as in the reference image");
     expect(withLineup).toContain("exactly two arms and two hands");
-    expect(buildScenePrompt({ ...base, role: "performers" })).toContain("No people");
-    expect(buildScenePrompt({ ...base, role: "occasion" })).toContain("birthday cake");
+    expect(buildScenePrompt(cfg, { ...base, role: "performers" })).toContain("No people");
+    expect(buildScenePrompt(cfg, { ...base, role: "occasion" })).toContain("birthday cake");
   });
 
   it("turns the client's interests into a scene and falls back to a toast", () => {
-    expect(buildScenePrompt({ ...base, role: "interest", hobbies: "wędkarstwo" })).toContain('"wędkarstwo"');
-    expect(buildScenePrompt({ ...base, role: "interest" })).toContain("champagne glasses clinking");
+    expect(buildScenePrompt(cfg, { ...base, role: "interest", hobbies: "wędkarstwo" })).toContain('"wędkarstwo"');
+    expect(buildScenePrompt(cfg, { ...base, role: "interest" })).toContain("champagne glasses clinking");
   });
 
   it("matches the mood scene to the relation", () => {
-    expect(buildScenePrompt({ ...base, role: "mood", recipientType: "partnerka" })).toMatch(/romantic|pergola/);
-    expect(buildScenePrompt({ ...base, role: "mood" })).toMatch(/living room|family garden/);
+    expect(buildScenePrompt(cfg, { ...base, role: "mood", recipientType: "partnerka" })).toMatch(/romantic|pergola/);
+    expect(buildScenePrompt(cfg, { ...base, role: "mood" })).toMatch(/living room|family garden/);
   });
 });

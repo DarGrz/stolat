@@ -1,0 +1,8 @@
+# Railway service "production-runner": set Settings → Config-as-code path to
+# /workers/production-runner/railway.toml and keep the root directory at the repo root.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "workers/production-runner/Dockerfile"
+
+[deploy]
+restartPolicyType = "ALWAYS"

@@ -12,6 +12,9 @@ vi.mock("@/services/openai/openai-service", () => ({
 }));
 
 import { buildYouTubeMeta } from "@/workflows/production/pipeline";
+import { seedAiConfig } from "./helpers/ai-config";
+
+const cfg = seedAiConfig();
 
 function order(occasionType: OrderRecord["occasionType"], customOccasion?: string): OrderRecord {
   return {
@@ -43,7 +46,7 @@ describe("YouTube song metadata", () => {
   });
 
   it("uses birthday wishes and recipient hashtags in the fallback", async () => {
-    const meta = await buildYouTubeMeta(order("urodziny"));
+    const meta = await buildYouTubeMeta(order("urodziny"), cfg);
     expect(meta.title).toContain("🎂 Sto lat!");
     expect(meta.title).toContain("Kasia");
     expect(meta.description).toContain("Dużo zdrowia");
@@ -57,7 +60,7 @@ describe("YouTube song metadata", () => {
     ["custom", "rocznica", "rocznica"],
     ["custom", undefined, "Wszystkiego najlepszego"],
   ] as const)("does not invent a birthday for %s", async (type, occasion, expected) => {
-    const meta = await buildYouTubeMeta(order(type, occasion));
+    const meta = await buildYouTubeMeta(order(type, occasion), cfg);
     expect(`${meta.title} ${meta.description}`).toContain(expected);
     expect(`${meta.title} ${meta.description} ${meta.tags.join(" ")}`.toLowerCase()).not.toContain("urodzin");
   });
@@ -73,11 +76,11 @@ describe("YouTube song metadata", () => {
       },
       usage: { model: "test", inputTokens: 0, outputTokens: 0, usd: 0 },
     });
-    const meta = await buildYouTubeMeta(order("urodziny"));
+    const meta = await buildYouTubeMeta(order("urodziny"), cfg);
     const hashtags = meta.description.split("\n\n").at(-1)?.split(" ");
     expect(hashtags).toHaveLength(10);
     expect(hashtags).toContain("#Życzenia");
     expect(hashtags).not.toContain("#niepoprawny!");
-    expect(generateYouTubeMetaWithOpenAI).toHaveBeenCalledWith(expect.objectContaining({ occasion: "Urodziny" }));
+    expect(generateYouTubeMetaWithOpenAI).toHaveBeenCalledWith(cfg, expect.objectContaining({ occasion: "Urodziny" }));
   });
 });

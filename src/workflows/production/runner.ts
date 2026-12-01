@@ -1,0 +1,118 @@
+import { orderStore } from "@/lib/orders-store";
+import {
+  STALE_MS,
+  isInProgressState,
+  retryYouTubeUploads,
+  runProductionSteps,
+} from "@/workflows/production/pipeline";
+
+/**
+ * Production runner: a long-running worker (Railway) that polls the production queue —
+ * the `productions` table — and runs due steps. No serverless time limits and no HTTP
+ * hand-offs between steps; every step is still claimed atomically in the database, so
+ * several runners can work side by side.
+ */
+
+export interface QueueEntry {
+  orderId: string;
+  state: string;
+  updatedAt: string;
+}
+
+export interface RunnerOptions {
+  /** Orders produced at the same time by this runner. */
+  concurrency: number;
+  /** How often the queue is read. */
+  pollMs: number;
+  /** How often an order waiting for its music asks the music provider again. */
+  musicPollMs: number;
+}
+
+/**
+ * Picks the orders to start now, oldest first: skips orders already running here, steps
+ * running elsewhere (unless stale — then advanceProduction recovers them) and music
+ * checks made too recently.
+ */
+export function pickRunnable(
+  queue: QueueEntry[],
+  inFlight: ReadonlySet<string>,
+  lastMusicCheck: ReadonlyMap<string, number>,
+  options: Pick<RunnerOptions, "concurrency" | "musicPollMs">,
+  now = Date.now(),
+): QueueEntry[] {
+  const free = options.concurrency - inFlight.size;
+  if (free <= 0) return [];
+  return queue
+    .filter((entry) => {
+      if (inFlight.has(entry.orderId)) return false;
+      if (isInProgressState(entry.state)) return now - new Date(entry.updatedAt).getTime() > STALE_MS;
+      if (entry.state === "audio_review") return now - (lastMusicCheck.get(entry.orderId) ?? 0) >= options.musicPollMs;
+      return true;
+    })
+    .slice(0, free);
+}
+
+const YOUTUBE_RETRY_EVERY_MS = 10 * 60 * 1000;
+
+export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
+  const inFlight = new Set<string>();
+  const running = new Set<Promise<void>>();
+  const lastMusicCheck = new Map<string, number>();
+  let stopped = false;
+  let timer: NodeJS.Timeout | undefined;
+  let lastYouTubeRetry = 0;
+  let lastHeartbeat = 0;
+
+  const track = (work: Promise<void>) => {
+    running.add(work);
+    void work.finally(() => running.delete(work));
+  };
+
+  const run = (entry: QueueEntry) => {
+    inFlight.add(entry.orderId);
+    if (entry.state === "audio_review") lastMusicCheck.set(entry.orderId, Date.now());
+    track((async () => {
+      try {
+        // No deadline: a long-running process can finish every step that is due.
+        await runProductionSteps(entry.orderId, Number.POSITIVE_INFINITY);
+      } catch (err) {
+        console.error(`[runner] ${entry.orderId} failed:`, err);
+      } finally {
+        inFlight.delete(entry.orderId);
+      }
+    })());
+  };
+
+  const tick = async () => {
+    if (stopped) return;
+    try {
+      const queue = await orderStore.listQueuedProductions();
+      for (const entry of pickRunnable(queue, inFlight, lastMusicCheck, options)) run(entry);
+      for (const id of lastMusicCheck.keys()) if (!queue.some((e) => e.orderId === id)) lastMusicCheck.delete(id);
+
+      if (Date.now() - lastYouTubeRetry > YOUTUBE_RETRY_EVERY_MS) {
+        lastYouTubeRetry = Date.now();
+        track(retryYouTubeUploads(2).then(() => undefined).catch((err) => console.error("[runner] YouTube retry failed:", err)));
+      }
+      if (Date.now() - lastHeartbeat > 60_000) {
+        lastHeartbeat = Date.now();
+        console.log(`[runner] alive — queue ${queue.length}, running ${inFlight.size}/${options.concurrency}`);
+      }
+    } catch (err) {
+      console.error("[runner] queue read failed:", err);
+    } finally {
+      if (!stopped) timer = setTimeout(tick, options.pollMs);
+    }
+  };
+
+  void tick();
+
+  return {
+    /** Stops polling and waits (up to 25 s) for the running steps; unfinished ones are recovered later. */
+    async stop() {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      await Promise.race([Promise.allSettled([...running]), new Promise((r) => setTimeout(r, 25_000))]);
+    },
+  };
+}

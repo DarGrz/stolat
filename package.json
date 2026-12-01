@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "runner": "tsx workers/production-runner/runner.ts"
   },
   "repository": {
     "type": "git",
@@ -36,6 +37,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stripe": "^23.2.0",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
