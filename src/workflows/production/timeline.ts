@@ -1,6 +1,7 @@
 /**
  * Song-synced storyboard for the film: the animated name card plays during the choruses,
- * still scenes with camera motion fill the verses and the bridge, and a finale closes the song.
+ * still scenes with camera motion fill the verses and the bridge (each passage its own
+ * picture when the lyrics were illustrated), and a finale closes the song.
  * Section boundaries come from the karaoke timing: Kie marks line ends with "\n" and the
  * end of a section with "\n\n".
  */
@@ -84,11 +85,12 @@ function sectionsFromWords(words: AlignedWord[], tags: string[]): Section[] {
 }
 
 const isChorus = (tag: string) => tag.includes("chorus") || tag.includes("refren");
-const isVerse = (tag: string) => !isChorus(tag) && !tag.includes("bridge");
+const isBridge = (tag: string) => tag.includes("bridge");
 
 /**
- * The verses of the lyrics split into halves (first and second half of the lines), in the
- * order they are sung: each passage gets its own picture, shown while it is sung.
+ * Every section between the choruses (verses and the bridge) split into halves (first and
+ * second half of the lines), in the order they are sung: each passage gets its own
+ * picture, shown while it is sung.
  */
 export function versePassages(lyrics: string): string[][] {
   const verses: string[][] = [];
@@ -96,7 +98,7 @@ export function versePassages(lyrics: string): string[][] {
   for (const raw of lyrics.split("\n")) {
     const header = /^\s*\[([^\]]+)\]\s*$/.exec(raw);
     if (header) {
-      lines = isVerse(header[1].trim().toLowerCase()) ? [] : null;
+      lines = isChorus(header[1].trim().toLowerCase()) ? null : [];
       if (lines) verses.push(lines);
     } else if (lines && raw.trim()) {
       lines.push(raw.trim());
@@ -156,7 +158,7 @@ export function buildStoryTimeline(params: {
     segments.push(segment);
   };
 
-  // Pictures drawn from the verses: passage p of the lyrics is shown while it is sung.
+  // Pictures drawn from the verses and the bridge: passage p of the lyrics is shown while it is sung.
   const passagesPerVerse = versePassages(params.lyrics ?? "").map((v) => v.length);
   const lyricScene = (passage: number) => scenes.indexOf(lyricRole(passage));
   const hasLyricScenes = scenes.some((r) => r.startsWith("lyric-"));
@@ -168,18 +170,20 @@ export function buildStoryTimeline(params: {
       const start = i === 0 ? 0 : sections[i - 1].end;
       if (isChorus(section.tag)) {
         push({ ...card, start });
-      } else if (section.tag.includes("bridge")) {
-        push({ ...take(performers >= 0 ? performers : undefined), start });
       } else if (hasLyricScenes) {
         const first = passagesPerVerse.slice(0, verseIndex).reduce((a, b) => a + b, 0);
         const count = passagesPerVerse[verseIndex++] ?? 0;
         const a = lyricScene(first);
-        push({ ...take(a >= 0 ? a : undefined), start });
+        // No picture for this passage (older orders had none for the bridge): the performers.
+        const fallback = isBridge(section.tag) && performers >= 0 ? performers : undefined;
+        push({ ...take(a >= 0 ? a : fallback), start });
         const b = count > 1 ? lyricScene(first + 1) : -1;
         // The second half starts with its first sung line (the time midpoint without line marks).
         const lines = section.lineStarts;
         const mid = lines.length >= 2 ? lines[Math.ceil(lines.length / 2)] ?? (start + section.end) / 2 : (start + section.end) / 2;
         if (b >= 0 && mid - start >= MIN_SEGMENT && section.end - mid >= MIN_SEGMENT) push({ ...take(b), start: mid });
+      } else if (isBridge(section.tag)) {
+        push({ ...take(performers >= 0 ? performers : undefined), start });
       } else {
         const mid = (start + section.end) / 2;
         push({ ...take(), start });

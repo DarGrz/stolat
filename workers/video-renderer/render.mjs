@@ -349,7 +349,7 @@ export async function handleRender(body) {
         ].join(";") + fullCaptions,
         "-map", fullOutput, "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest", "-t", audioDur.toFixed(3),
         full16x9Path,
       ], { cwd: workDir });
     } else if (card16x9Path) {
@@ -384,7 +384,7 @@ export async function handleRender(body) {
         "-filter_complex", filterChain + fullCaptions,
         "-map", fullOutput, "-map", "3:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest", "-t", audioDur.toFixed(3),
         full16x9Path,
       ], { cwd: workDir });
     } else {
@@ -401,7 +401,7 @@ export async function handleRender(body) {
         "-filter_complex", vf + fullCaptions,
         "-map", fullOutput, "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1800k", "-bufsize", "3600k", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest", "-t", audioDur.toFixed(3),
         full16x9Path,
       ], { cwd: workDir });
     }

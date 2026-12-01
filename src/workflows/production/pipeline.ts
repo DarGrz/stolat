@@ -482,17 +482,23 @@ async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
 const STORY_ROLES_16X9: SceneRole[] = ["occasion", "mood", "interest", "performers", "finale"];
 // The Short covers the first chorus and the start of the first verse.
 const STORY_ROLES_9X16: SceneRole[] = ["occasion", "mood"];
-/** Two verses, each split in two halves. */
-const MAX_LYRIC_SCENES = 4;
+/** Every verse and the bridge, each split in two halves (a typical song has 5–6 passages). */
+const MAX_LYRIC_SCENES = 8;
 
-/** Scene roles of one format: pictures from the verses when the lyrics were illustrated. */
+/**
+ * Scene roles of one format: one picture per passage of the verses and the bridge when the
+ * lyrics were illustrated, so no picture repeats. The performers scene is only made when
+ * some passage has no picture of its own (it stands in for it).
+ */
 function storyRoles(order: OrderRecord, orientation: Orientation): SceneRole[] {
   const lyric = (order.lyricImages ?? []).map((_, i) => lyricRole(i));
   if (!lyric.length) return orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
-  return orientation === "vertical" ? lyric.slice(0, 2) : [...lyric, "performers", "finale"];
+  if (orientation === "vertical") return lyric.slice(0, 2);
+  const covered = lyric.length >= lyricPassages(order.lyricsResult?.lyrics ?? "").length;
+  return covered ? [...lyric, "finale"] : [...lyric, "performers", "finale"];
 }
 
-/** Picks one picture per half verse from the lyrics (best effort: otherwise the usual scenes). */
+/** Picks one picture per half of every verse and the bridge (best effort: otherwise the usual scenes). */
 async function ensureLyricImages(order: OrderRecord, cfg: AiConfig) {
   if (!cfg.production.lyricScenesEnabled || !cfg.production.storyScenesEnabled || order.lyricImages?.length) return;
   const lyrics = order.lyricsResult?.lyrics;

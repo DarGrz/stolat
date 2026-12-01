@@ -7,6 +7,8 @@ const execFileAsync = promisify(execFile);
 const FPS = 30;
 /** Crossfade between pictures (seconds). */
 const FADE = 0.6;
+/** Extra seconds the last picture holds past the song (never seen: the final film is cut to the audio). */
+const TAIL = 4;
 /** Camera travel over a scene: zoom factor reached at the end of the move. */
 const ZOOM = 1.14;
 
@@ -93,13 +95,16 @@ export async function buildStoryVideo({ basePath, sceneImagePaths, timeline, dur
     filters.push(`[${prev}][p${i}]xfade=transition=fade:duration=${FADE}:offset=${segments[i].start.toFixed(3)}[${tag}]`);
     prev = tag;
   }
+  // The last picture (the finale) holds for a few extra seconds: the film is looped into the
+  // final encode, and without this tail its first frame (the still card) flashed at the end.
+  filters[filters.length - 1] = filters.at(-1).replace(/\[vout\]$/, `[vlast];[vlast]tpad=stop_mode=clone:stop_duration=${TAIL}[vout]`);
   const outPath = path.join(workDir, "story.mp4");
   await execFileAsync("ffmpeg", [
     "-y", "-v", "error",
     ...parts.flatMap((p) => ["-i", p]),
     "-filter_complex", filters.join(";"),
     "-map", "[vout]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p",
-    "-t", duration.toFixed(3), outPath,
+    "-t", (duration + TAIL).toFixed(3), outPath,
   ]);
   return outPath;
 }

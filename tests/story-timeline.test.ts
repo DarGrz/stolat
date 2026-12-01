@@ -127,8 +127,24 @@ describe("pictures from the lyrics", () => {
     return out;
   }
 
-  it("splits the verses into halves in sung order", () => {
-    expect(lyricPassages(sung)).toEqual(["kawa stygnie / ciasto czeka", "w górach wiatr / nad jeziorem", "tańczymy / do rana", "fajerwerki / nad miastem"]);
+  it("splits the verses and the bridge into halves in sung order", () => {
+    expect(lyricPassages(sung)).toEqual(["kawa stygnie / ciasto czeka", "w górach wiatr / nad jeziorem", "tańczymy / do rana", "fajerwerki / nad miastem", "f"]);
+  });
+
+  it("gives the bridge its own picture when it has one (no repeats, no performers still)", () => {
+    const scenes = ["lyric-0", "lyric-1", "lyric-2", "lyric-3", "lyric-4", "finale"] as const;
+    const t = buildStoryTimeline({ words: lineWords(), lyrics: sung, scenes: [...scenes] });
+    const name = (s: (typeof t)[number]) => (s.kind === "card" ? "card" : scenes[s.scene]);
+    expect(t.map((s) => [s.start, name(s)])).toEqual([
+      [0, "card"],
+      [14, "lyric-0"], [22, "lyric-1"],
+      [28, "card"],
+      [42, "lyric-2"], [50, "lyric-3"],
+      [56, "card"],
+      [70, "lyric-4"],
+      [84, "card"],
+      [107, "finale"],
+    ]);
   });
 
   it("shows each half-verse picture while that half is sung", () => {
