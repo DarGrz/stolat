@@ -155,3 +155,21 @@ describe("pictures from the lyrics", () => {
     expect(prompt).toContain(cfg.scenes.style);
   });
 });
+
+describe("people in scenes", () => {
+  const people = "Attractive adults and animals may appear; never children.";
+  const withPeople = { ...cfg, scenes: { ...cfg.scenes, noPeople: people } };
+
+  it("uses the configured people rule in scenes, but never on the empty stage", () => {
+    expect(buildScenePrompt(withPeople, { role: "mood", seed: "x", recipientType: "tata" })).toContain(people);
+    const stage = buildScenePrompt(withPeople, { role: "performers", seed: "x", recipientType: "tata" });
+    expect(stage).toContain(cfg.scenes.fallbackNoPeople);
+    expect(stage).not.toContain(people);
+  });
+
+  it("falls back to a scene without people", () => {
+    const p = buildScenePrompt(withPeople, { role: "finale", seed: "x", recipientType: "tata", forceNoPeople: true });
+    expect(p).toContain("No people, faces, hands or silhouettes.");
+    expect(p).not.toContain(people);
+  });
+});

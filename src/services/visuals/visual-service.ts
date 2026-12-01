@@ -133,8 +133,8 @@ export async function generateSceneImage(
 }
 
 /** Anatomy check for a scene with performers (no lettering to verify there). */
-export async function verifySceneAnatomy(cfg: AiConfig, image: Buffer): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
-  const { text: read, usage } = await inspectCard(cfg, image, cfg.checks.anatomy.join(" "));
+export async function verifySceneAnatomy(cfg: AiConfig, image: Buffer, check: string[] = cfg.checks.anatomy): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
+  const { text: read, usage } = await inspectCard(cfg, image, check.join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
 }

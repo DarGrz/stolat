@@ -524,7 +524,7 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
     ? (performanceFor(order, "horizontal") && order.assets?.baseImage) || (performanceFor(order, "vertical") && order.assets?.verticalImage)
     : undefined;
   const reference = cardWithPerformers ? await downloadFromStorage(cardWithPerformers) : undefined;
-  const prompt = (withPerformers: boolean) => buildScenePrompt(cfg, {
+  const prompt = (withPerformers: boolean, forceNoPeople = false) => buildScenePrompt(cfg, {
     role,
     seed: `${order.id}:${orientation}:${role}`,
     recipientType: resolveRecipientType(order.recipientType, order.recipientName),
@@ -534,6 +534,7 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
     customScene: order.customPrompts?.graphic,
     orientation,
     lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,
+    forceNoPeople,
   });
   if (reference) {
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -544,6 +545,21 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
       if (check.ok) return res.image;
       console.warn(`[pipeline] ${order.id} performers scene rejected (${attempt}/2): ${(check.read || "").replace(/\s+/g, " ").slice(0, 300)}`);
     }
+  }
+  if (cfg.production.sceneChecks && role !== "performers") {
+    // Scenes may show adults and animals: check anatomy (and no children), retry once,
+    // then fall back to a scene without people.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const res = await generateSceneImage(cfg, prompt(false), orientation);
+      logUsage(order, step, res.usage);
+      const check = await verifySceneAnatomy(cfg, res.image, cfg.checks.scene);
+      logUsage(order, `${step}-check`, check.usage);
+      if (check.ok) return res.image;
+      console.warn(`[pipeline] ${order.id} scene ${role} rejected (${attempt}/2): ${(check.read || "").replace(/\s+/g, " ").slice(0, 300)}`);
+    }
+    const res = await generateSceneImage(cfg, prompt(false, true), orientation);
+    logUsage(order, step, res.usage);
+    return res.image;
   }
   const res = await generateSceneImage(cfg, prompt(false), orientation);
   logUsage(order, step, res.usage);

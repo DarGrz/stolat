@@ -266,8 +266,12 @@ export function buildScenePrompt(cfg: AiConfig, params: {
   orientation?: "horizontal" | "vertical";
   /** For lyric scenes: the picture chosen from the passage of the song. */
   lyricImage?: string;
+  /** No people at all (after failed scene checks). */
+  forceNoPeople?: boolean;
 }): string {
   const sc = cfg.scenes;
+  // What the configuration says about people in scenes (may allow adults and animals).
+  const people = params.forceNoPeople ? sc.fallbackNoPeople : sc.noPeople;
   const { role, seed } = params;
   const frame = params.orientation === "vertical" ? sc.frameVertical : sc.frameHorizontal;
   const direction = params.customScene ? fill(sc.direction, { scene: JSON.stringify(params.customScene) }) : "";
@@ -276,24 +280,24 @@ export function buildScenePrompt(cfg: AiConfig, params: {
     case "performers":
       subject = params.performance
         ? fill(sc.performersWith, { performers: performerDescription(cfg, params.performance), anatomy: cfg.card.anatomy })
-        : fill(sc.performersWithout, { noPeople: sc.noPeople });
+        : fill(sc.performersWithout, { noPeople: sc.fallbackNoPeople });
       break;
     case "occasion":
-      subject = `${occasionScene(cfg, params.occasion)} ${sc.noPeople}`;
+      subject = `${occasionScene(cfg, params.occasion)} ${people}`;
       break;
     case "mood":
-      subject = `${pick(sc.mood[RECIPIENT_PROFILES[params.recipientType].romance], seed, "mood")} ${sc.noPeople}`;
+      subject = `${pick(sc.mood[RECIPIENT_PROFILES[params.recipientType].romance], seed, "mood")} ${people}`;
       break;
     case "interest":
       subject = params.hobbies
-        ? fill(sc.interestWith, { hobby: JSON.stringify(params.hobbies), noPeople: sc.noPeople })
-        : fill(sc.interestWithout, { noPeople: sc.noPeople });
+        ? fill(sc.interestWith, { hobby: JSON.stringify(params.hobbies), noPeople: people })
+        : fill(sc.interestWithout, { noPeople: people });
       break;
     case "finale":
-      subject = `${pick(sc.finales, seed, "finale")} ${sc.noPeople}`;
+      subject = `${pick(sc.finales, seed, "finale")} ${people}`;
       break;
     default:
-      subject = fill(sc.lyricSubject, { image: JSON.stringify(params.lyricImage ?? ""), noPeople: sc.noPeople });
+      subject = fill(sc.lyricSubject, { image: JSON.stringify(params.lyricImage ?? ""), noPeople: people });
   }
   return [subject, sc.style, direction, frame].filter(Boolean).join(" ");
 }
