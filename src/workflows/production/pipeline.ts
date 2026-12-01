@@ -647,7 +647,33 @@ async function musicReady(order: OrderRecord): Promise<boolean> {
 }
 
 
-async function stepRender(order: OrderRecord, cfg: AiConfig) {
+/**
+ * Montages run one at a time per process (RENDER_CONCURRENCY): several FFmpeg renders at
+ * once overloaded the renderer (HTTP 502) and made every film slow. The others wait their
+ * turn in their claimed state (the step heartbeat keeps them from looking stale).
+ */
+function createSlots(limit: number) {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  return async function run<T>(work: () => Promise<T>): Promise<T> {
+    if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    else active++;
+    try {
+      return await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+const renderSlot = createSlots(Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 1));
+
+function stepRender(order: OrderRecord, cfg: AiConfig) {
+  return renderSlot(() => renderFilm(order, cfg));
+}
+
+async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
   const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
   if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
