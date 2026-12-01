@@ -25,6 +25,11 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
     case "lyrics":
       order.lyricsResult = undefined;
       order.musicJob = undefined;
+      // Pictures chosen from the old lyrics would not match the new song.
+      order.lyricImages = undefined;
+      delete assets.story16x9;
+      delete assets.story9x16;
+      order.assets = assets;
       return "paid";
     case "music":
       order.musicJob = undefined;
