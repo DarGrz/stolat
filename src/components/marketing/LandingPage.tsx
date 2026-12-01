@@ -3,11 +3,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, Bars3Icon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 import { OrderForm } from "@/components/generator/OrderForm";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import "./landing.css";
+
+const script = Dancing_Script({ subsets: ["latin", "latin-ext"], weight: "700", display: "swap", variable: "--script" });
 
 const audiences = [
   { title: "Dla mamy", photo: "flowers", Icon: HeartIcon, text: "Wzruszająca piosenka pełna ciepła i wdzięczności." },
@@ -32,7 +35,7 @@ function OrderLink() {
 export function LandingPage() {
   const [menu, setMenu] = useState(false);
   const [review, setReview] = useState(0);
-  return <div className="gift-site">
+  return <div className={`gift-site ${script.variable}`}>
     <header className="gift-header"><div className="gift-wrap">
       <Link className="gift-brand" href="/" aria-label="Strona główna StoLatCi.pl"><GiftIcon /><span>StoLatCi.pl<small>Piosenki na prezent</small></span></Link>
       <button className="menu-toggle" onClick={() => setMenu(!menu)} aria-label={menu ? "Zamknij menu" : "Otwórz menu"} aria-controls="gift-nav" aria-expanded={menu}>{menu ? <XMarkIcon /> : <Bars3Icon />}</button>
@@ -43,10 +46,13 @@ export function LandingPage() {
     <main>
       <section className="gift-hero"><div className="gift-wrap hero-pitch">
           <div className="hero-art" aria-hidden="true" />
+          {/* Phones: three people listening, like our ad graphic. */}
+          <Image className="hero-people" src="/images/hero-people.webp" width={941} height={436} alt="" priority sizes="100vw" />
           <div className="hero-copy"><p className="eyebrow">Personalizowane piosenki na prezent</p>
-            <h1><span className="hero-title-wide">Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</span><span className="hero-title-short">Podaruj muzyczne życzenia</span></h1>
+            <h1><span className="hero-title-wide">Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Zamów piosenkę</span> <em>z dedykacją</em> <span>dla kogoś bliskiego</span><HeartIcon aria-hidden="true" /></span></h1>
             <p className="intro">Nie musisz szukać idealnych słów. Kilka zdań o bliskiej osobie zamienimy w piosenkę na każdą okazję. Powie więcej niż bukiet kwiatów.</p>
             <OrderLink />
+            <ul className="hero-perks"><li><GiftIcon />Wyjątkowy prezent</li><li><HeartIcon />Osobisty tekst</li><li><MusicalNoteIcon />Profesjonalne wykonanie</li></ul>
           </div>
       </div></section>
       <blockquote className="gift-wrap gift-message">„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</blockquote>

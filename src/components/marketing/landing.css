@@ -32,7 +32,7 @@
 .eyebrow { display: flex; align-items: center; gap: .7em; color: var(--wine); font-size: clamp(10px, .99vw, 14px); text-transform: uppercase; letter-spacing: .09em; }
 .eyebrow::before, .eyebrow::after { content: ""; width: 2.4em; height: 1px; background: var(--gold); }
 .gift-site h1 { margin: .28em 0; font-size: clamp(33px, 3.65vw, 55px); }
-.hero-title-short { display: none; }
+.hero-title-short, .hero-people, .hero-perks { display: none; }
 .intro { max-width: 47%; font-size: clamp(13px, 1.26vw, 18px); line-height: 1.44; }
 .hero-copy .wine-button { margin-top: 1.25em; font-size: clamp(14px, 1.45vw, 21px); }
 .audiences svg { color: var(--gold); }
@@ -103,18 +103,28 @@
   .menu-toggle { display: block; padding: 8px; color: var(--wine); }
   .gift-header nav { display: none; position: absolute; top: 100%; right: 3%; padding: 18px; border-radius: 12px; background: var(--paper); box-shadow: 0 6px 16px #62272d29; }
   .gift-header nav[data-open=true] { display: grid; }
-  .gift-hero { background: linear-gradient(160deg,#f9ece1,var(--paper) 60%); }
-  .hero-pitch { padding: 20px 0; display: grid; grid-template-columns: 53% 1fr; }
+  /* Hero on phones: photo of three people, an ivory card with gold frame, button and perks,
+     all as wide as the order form. */
+  .gift-hero { background: radial-gradient(circle at 15% 70%, #fff4e2, transparent 45%), radial-gradient(circle at 90% 85%, #f6dcc4, transparent 40%), linear-gradient(#f3e3d1, var(--paper) 75%); }
+  .hero-pitch { width: 100%; padding: 0 0 22px; display: flex; flex-direction: column; align-items: center; }
+  .hero-art, .hero-copy .eyebrow, .intro, .hero-title-wide { display: none; }
   .hero-copy { display: contents; }
-  .hero-copy > * { grid-column: 1 / -1; }
-  .hero-art { position: relative; inset: auto; grid-area: 1 / 2 / 3 / 3; margin: -20px -5vw 0 -3vw; background-position: 54% center; background-size: cover; mask-composite: intersect; mask-image: linear-gradient(90deg,transparent,#000 24%),linear-gradient(#000 84%,transparent); }
-  .hero-copy .eyebrow { grid-row: 1; position: relative; z-index: 1; width: fit-content; background: linear-gradient(90deg,#f9ece1 65%,#f9ece1e6 88%,transparent); font-size: 11px; letter-spacing: .06em; }
-  .eyebrow::before, .eyebrow::after { width: 1.3em; }
-  .gift-site h1 { grid-area: 2 / 1; position: relative; font-size: clamp(32px,8.5vw,54px); margin: 4px 0 8px; }
-  .hero-title-wide { display: none; }
-  .hero-title-short { display: inline; }
-  .intro { max-width: 45ch; font-size: clamp(16px,3vw,18px); line-height: 1.5; }
-  .hero-copy .wine-button { width: min(100%, 400px); min-height: 52px; padding-inline: 12px; font-size: 18px; margin-top: 16px; }
+  .hero-people { display: block; width: 100%; height: auto; aspect-ratio: 1.85; object-fit: cover; object-position: center top; mask-image: linear-gradient(#000 72%, transparent); }
+  .gift-site h1 { position: relative; z-index: 1; width: 91%; max-width: 620px; margin: -46px 0 0; padding: 16px 12px 12px; text-align: center; letter-spacing: -.01em;
+    background: radial-gradient(ellipse at center, #fffdf8, #f8eedd); border: 2px solid #d4a65a; border-radius: 26px;
+    box-shadow: inset 0 0 0 4px #fffaf1, inset 0 0 0 5px #e4c48b, 0 10px 26px #6b2a1830; }
+  .hero-title-short { display: grid; justify-items: center; }
+  .hero-title-short span { color: #13213a; font-size: clamp(27px, 7.4vw, 40px); line-height: 1.12; }
+  .hero-title-short span:last-of-type { font-size: clamp(22px, 6vw, 32px); }
+  .hero-title-short em { display: block; margin: -2px 0 4px; padding: 0 .1em .08em; color: #7d1430; font: 700 clamp(46px, 13.2vw, 70px)/1 var(--script), cursive; letter-spacing: 0;
+    background: linear-gradient(90deg, transparent, #c08a3e 18%, #c08a3e 82%, transparent) center bottom / 100% 1.5px no-repeat; }
+  .hero-title-short svg { width: 26px; height: 26px; margin-top: 6px; color: #8e1d36; stroke-width: 1.4; }
+  .hero-copy .wine-button { width: 91%; max-width: 620px; min-height: 56px; margin-top: 16px; padding-inline: 12px; font-size: 18px;
+    background: linear-gradient(#22304f, #101a30); border: 2px solid #d4a65a; box-shadow: inset 0 1px 0 #ffffff30, 0 6px 16px #101a3045; }
+  .hero-perks { display: grid; grid-template-columns: repeat(3, 1fr); width: 91%; max-width: 620px; margin-top: 18px; }
+  .hero-perks li { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 0 4px; text-align: center; color: #13213a; font: 600 14px/1.2 var(--serif); }
+  .hero-perks li + li { border-left: 1px solid #d4a65a; }
+  .hero-perks svg { width: 30px; height: 30px; color: #8e1d36; stroke-width: 1.3; }
   .song-form { max-width: 620px; margin: auto; gap: 10px; }
   .song-form h2 { font-size: clamp(21px,4.6vw,30px); }
   .song-form .wine-button { border-radius: 99px; }
