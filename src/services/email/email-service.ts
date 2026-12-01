@@ -387,3 +387,55 @@ export async function sendSongReadyEmail(params: {
     };
   }
 }
+
+/** Addresses from ADMIN_EMAILS (comma-separated) that get a note about every purchase. */
+function adminRecipients(): string[] {
+  return (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e));
+}
+
+/** Short internal note for the shop owner: someone just paid for a song. */
+export async function sendAdminPurchaseEmail(params: {
+  recipientName: string;
+  occasion: string;
+  amountGrosze: number;
+  customerEmail: string;
+  publicConsent: boolean;
+  wantsInvoice: boolean;
+  orderId: string;
+}): Promise<EmailSendResult> {
+  const transporter = getTransporter();
+  const to = adminRecipients();
+  if (!transporter || to.length === 0) {
+    return { sent: false, provider: "mock", error: !transporter ? "Brak konfiguracji SMTP." : "Brak ADMIN_EMAILS." };
+  }
+  try {
+    const fromAddr = process.env.RESEND_FROM_EMAIL || `StoLatCi.pl <${APP_CONFIG.supportEmail}>`;
+    const adminUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/admin`;
+    const price = formatPricePln(params.amountGrosze);
+    const rows: Array<[string, string]> = [
+      ["Dla kogo", params.recipientName],
+      ["Okazja", params.occasion],
+      ["Kwota", price],
+      ["Klient", params.customerEmail],
+      ["Zgoda na YouTube", params.publicConsent ? "TAK" : "NIE"],
+      ["Faktura", params.wantsInvoice ? "TAK" : "NIE"],
+      ["Zamówienie", params.orderId],
+    ];
+    const info = await transporter.sendMail({
+      from: fromAddr,
+      to,
+      subject: `💰 Nowe zamówienie: ${params.recipientName} (${price})`,
+      text: `${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nPanel: ${adminUrl}\n\nProdukcja ruszyła automatycznie.`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#38282a">
+        <p style="font-size:16px;font-weight:bold;color:#66102a">Nowe opłacone zamówienie — produkcja ruszyła automatycznie.</p>
+        <table cellpadding="4" style="border-collapse:collapse">${rows
+          .map(([k, v]) => `<tr><td style="color:#8e5419">${escapeHtml(k)}</td><td><strong>${escapeHtml(v)}</strong></td></tr>`)
+          .join("")}</table>
+        <p><a href="${escapeHtml(adminUrl)}" style="color:#66102a;font-weight:bold">Otwórz panel admina</a></p>
+      </div>`,
+    });
+    return { sent: true, provider: "smtp", messageId: info.messageId };
+  } catch (err) {
+    return { sent: false, provider: "smtp", error: err instanceof Error ? err.message : "SMTP send error" };
+  }
+}

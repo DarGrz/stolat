@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
-import { sendOrderConfirmationEmail } from "@/services/email/email-service";
+import { sendAdminPurchaseEmail, sendOrderConfirmationEmail } from "@/services/email/email-service";
 import { encryptSecret } from "@/lib/security/crypto";
 import { startProduction } from "@/workflows/production/pipeline";
 import type { OrderRecord } from "@/types/order";
@@ -37,6 +37,19 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
       facebookConsentVersion: order.facebookConsentVersion,
     });
   }
+
+  // Note for the shop owner (best effort: never blocks the customer's confirmation).
+  const occasion = order.occasionType === "custom" ? order.customOccasion || "bez okazji" : order.occasionType;
+  const notice = await sendAdminPurchaseEmail({
+    recipientName: order.recipientName,
+    occasion,
+    amountGrosze: order.amountGrosze,
+    customerEmail: order.email,
+    publicConsent: order.allowPublicDistribution,
+    wantsInvoice: order.wantsInvoice,
+    orderId: order.id,
+  }).catch((err: unknown) => ({ sent: false, error: err instanceof Error ? err.message : String(err) }));
+  if (!notice.sent) console.error("[payments] admin purchase notice not sent:", order.id, notice.error);
 
   return order;
 }
