@@ -514,6 +514,7 @@ async function ensureLyricImages(order: OrderRecord, cfg: AiConfig) {
 }
 
 async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntrance?: boolean }> {
+  if (localRenderer) return { storyScenes: true, performerEntrance: true };
   const url = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
   if (!url) return {};
   try {
@@ -691,6 +692,17 @@ function createSlots(limit: number) {
     }
   };
 }
+/**
+ * The production runner renders films in its own process (FFmpeg in its container) — no
+ * HTTP hop, so no proxy time limit and no orphaned renders. Without it (old setups) the
+ * montage is sent to the separate renderer service over HTTP.
+ */
+type LocalRenderer = (body: Record<string, unknown>) => Promise<unknown>;
+let localRenderer: LocalRenderer | null = null;
+export function setLocalRenderer(render: LocalRenderer | null) {
+  localRenderer = render;
+}
+
 /** How long a montage may wait for the renderer before the step fails (and is retried). */
 const RENDER_QUEUE_WAIT_MS = 40 * 60 * 1000;
 const renderSlot = createSlots(Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 1));
@@ -702,13 +714,13 @@ function stepRender(order: OrderRecord, cfg: AiConfig) {
 async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
   const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
-  if (!workerUrl || !workerSecret) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
+  if (!localRenderer && (!workerUrl || !workerSecret)) throw new Error("Brak VIDEO_WORKER_URL / VIDEO_WORKER_SECRET.");
   const scenes = order.assets?.scenes ?? [];
   if (scenes.length === 0) throw new Error("Brak scen wideo do montażu.");
   const entrance16x9 = Boolean(performanceFor(order, "horizontal"));
   const entrance9x16 = Boolean(performanceFor(order, "vertical"));
-  if (entrance16x9 || entrance9x16) {
-    const health = await fetch(`${workerUrl.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
+  if ((entrance16x9 || entrance9x16) && !localRenderer) {
+    const health = await fetch(`${workerUrl!.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
     if (!health.ok) throw new Error(`Nie udało się sprawdzić workera montażowego (HTTP ${health.status}).`);
     const info: { features?: { performerEntrance?: boolean } } = await health.json();
     if (info.features?.performerEntrance !== true) {
@@ -782,23 +794,27 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       subscribeButton: Boolean(order.subscribeButton),
       allowShorts: false,
   });
-  // The renderer takes one film at a time and answers 503 {busy} meanwhile: wait our turn
-  // (the step heartbeat keeps this order from looking stale).
-  const waitUntil = Date.now() + RENDER_QUEUE_WAIT_MS;
-  let res: Response;
   let text: string;
-  for (;;) {
-    res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
-      body: renderBody,
-    });
-    text = await res.text();
-    if (res.status !== 503 || !/"busy"\s*:\s*true/.test(text) || Date.now() > waitUntil) break;
-    console.log(`[pipeline] ${order.id} renderer busy, waiting`);
-    await new Promise((r) => setTimeout(r, 20_000));
+  if (localRenderer) {
+    text = JSON.stringify(await localRenderer(JSON.parse(renderBody) as Record<string, unknown>));
+  } else {
+    // The renderer service takes one film at a time and answers 503 {busy} meanwhile: wait
+    // our turn (the step heartbeat keeps this order from looking stale).
+    const waitUntil = Date.now() + RENDER_QUEUE_WAIT_MS;
+    let res: Response;
+    for (;;) {
+      res = await fetch(`${workerUrl!.replace(/\/$/, "")}/render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
+        body: renderBody,
+      });
+      text = await res.text();
+      if (res.status !== 503 || !/"busy"\s*:\s*true/.test(text) || Date.now() > waitUntil) break;
+      console.log(`[pipeline] ${order.id} renderer busy, waiting`);
+      await new Promise((r) => setTimeout(r, 20_000));
+    }
+    if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
   }
-  if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
   const data = JSON.parse(text) as {
     uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string; reels9x16StoragePath?: string; previewStoragePath?: string };
   };

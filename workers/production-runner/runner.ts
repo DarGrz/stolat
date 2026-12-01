@@ -8,6 +8,11 @@ process.env.PRODUCTION_RUNNER ??= "true";
 process.env.EMAIL_VIA_SITE ??= "true";
 
 const { startRunner } = await import("@/workflows/production/runner");
+// Films are rendered here, in this container (FFmpeg installed in its image): no HTTP hop
+// to a separate renderer, so no proxy time limit and no orphaned renders.
+const { setLocalRenderer } = await import("@/workflows/production/pipeline");
+const { handleRender } = await import("../video-renderer/render.mjs");
+setLocalRenderer(handleRender);
 
 const runner = startRunner({
   concurrency: Number(process.env.RUNNER_CONCURRENCY || 4),
