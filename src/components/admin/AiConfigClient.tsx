@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AiConfigVersionSummary } from "@/lib/ai-config/store";
 import type { PromptPreview } from "@/lib/ai-config/preview";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
@@ -132,6 +132,13 @@ export function AiConfigClient({ initialVersions }: { initialVersions: AiConfigV
   const [lyricsTest, setLyricsTest] = useState<{ title: string; lyrics: string; errors: string[]; usd: number } | null>(null);
   const [orders, setOrders] = useState<{ version: number; items: Array<{ orderId: string; recipientName: string; state: string; updatedAt: string }> } | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; version: number; typed: string } | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  function openVersion(v: AiConfigVersionSummary) {
+    setBaseId(v.id);
+    setMessage(`Edytujesz kopię wersji ${v.version}. Zmiany zapiszesz jako nową wersję — wersja ${v.version} zostaje bez zmian.`);
+    editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   useEffect(() => {
     if (!baseId) return;
@@ -234,7 +241,7 @@ export function AiConfigClient({ initialVersions }: { initialVersions: AiConfigV
               {v.activatedAt && <> · aktywowana {new Date(v.activatedAt).toLocaleString("pl-PL")}</>}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setBaseId(v.id)} className="admin-secondary px-2 py-1 text-xs">Otwórz / edytuj kopię</button>
+              <button type="button" onClick={() => openVersion(v)} className="admin-secondary px-2 py-1 text-xs">Otwórz / edytuj kopię</button>
               {v.status !== "active" && (
                 <button type="button" onClick={() => setConfirm({ id: v.id, version: v.version, typed: "" })} className="admin-primary px-2 py-1 text-xs">
                   {v.version < (active?.version ?? 0) ? "Przywróć" : "Aktywuj"}
@@ -284,7 +291,7 @@ export function AiConfigClient({ initialVersions }: { initialVersions: AiConfigV
           </div>
         )}
 
-        <div className="admin-card rounded-2xl p-4">
+        <div ref={editorRef} className="admin-card rounded-2xl p-4 scroll-mt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold">
               Edycja {baseVersion ? `(na bazie wersji ${baseVersion.version})` : ""}
