@@ -1,4 +1,5 @@
 import { orderStore } from "@/lib/orders-store";
+import { cleanupExpiredOrderAssets } from "@/workflows/reconciliation/cleanup-expired-assets";
 import {
   STALE_MS,
   isInProgressState,
@@ -53,6 +54,8 @@ export function pickRunnable(
 }
 
 const YOUTUBE_RETRY_EVERY_MS = 10 * 60 * 1000;
+/** Media files of delivered orders are deleted after 10 days; checked a few times a day. */
+const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
@@ -61,6 +64,8 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let lastYouTubeRetry = 0;
+  // First cleanup a few minutes after start, not during a deploy.
+  let lastCleanup = Date.now() - CLEANUP_EVERY_MS + 5 * 60 * 1000;
   let lastHeartbeat = 0;
 
   const track = (work: Promise<void>) => {
@@ -93,6 +98,12 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
       if (Date.now() - lastYouTubeRetry > YOUTUBE_RETRY_EVERY_MS) {
         lastYouTubeRetry = Date.now();
         track(retryYouTubeUploads(2).then(() => undefined).catch((err) => console.error("[runner] YouTube retry failed:", err)));
+      }
+      if (Date.now() - lastCleanup > CLEANUP_EVERY_MS) {
+        lastCleanup = Date.now();
+        track(cleanupExpiredOrderAssets()
+          .then((s) => { if (s.eligibleOrders) console.log(`[runner] cleanup: ${s.eligibleOrders} orders, ${s.deletedObjects} files deleted`); })
+          .catch((err) => console.error("[runner] cleanup failed:", err)));
       }
       if (Date.now() - lastHeartbeat > 60_000) {
         lastHeartbeat = Date.now();

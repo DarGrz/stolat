@@ -31,7 +31,8 @@ const STAGE_LABELS: Record<string, string> = {
 function suggestedStage(order: OrderRecord): string {
   const a = order.assets;
   if (!order.lyricsResult) return "lyrics";
-  if (!a?.sourceAudio && !a?.mp3) return "music";
+  // The MP3 file is written by the montage; finished music is the completed Kie job.
+  if (order.musicJob?.status !== "completed" && !a?.mp3) return "music";
   if (!a?.baseImage) return "graphic";
   if (!a?.scenes?.length) return "video";
   if (!a?.video16x9) return "render";
