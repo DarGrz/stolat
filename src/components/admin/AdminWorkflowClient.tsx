@@ -24,6 +24,22 @@ const STAGE_LABELS: Record<string, string> = {
   email: "E-mail do klienta",
 };
 
+/**
+ * The stage to resume by default: the first piece of the film that is still missing
+ * (so a failed e-mail suggests "E-mail do klienta", not a new clip).
+ */
+function suggestedStage(order: OrderRecord): string {
+  const a = order.assets;
+  if (!order.lyricsResult) return "lyrics";
+  if (!a?.sourceAudio && !a?.mp3) return "music";
+  if (!a?.baseImage) return "graphic";
+  if (!a?.scenes?.length) return "video";
+  if (!a?.video16x9) return "render";
+  if (order.allowPublicDistribution && !order.youtubeResult?.videoId) return "youtube";
+  if (!order.emailSentAt) return "email";
+  return "render";
+}
+
 function costSummary(order: OrderRecord): string {
   const items = order.costs?.items ?? [];
   if (items.length === 0) return "—";
@@ -191,7 +207,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                   <td className="py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <select
-                        value={stageByOrder[order.tokenHash] ?? "video"}
+                        value={stageByOrder[order.tokenHash] ?? suggestedStage(order)}
                         onChange={(e) => setStageByOrder((p) => ({ ...p, [order.tokenHash]: e.target.value }))}
                         aria-label={`Etap do wznowienia: ${order.recipientName}`}
                         className="admin-field px-2 py-2 text-sm"
@@ -205,7 +221,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                       <button
                         type="button"
                         disabled={isBusy || order.paymentStatus !== "paid"}
-                        onClick={() => resumeFrom(order.tokenHash, stageByOrder[order.tokenHash] ?? "video")}
+                        onClick={() => resumeFrom(order.tokenHash, stageByOrder[order.tokenHash] ?? suggestedStage(order))}
                         className="admin-primary px-3 py-2 text-sm"
                       >
                         Wznów
