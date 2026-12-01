@@ -379,6 +379,21 @@ export const orderStore = {
     return true;
   },
 
+  /**
+   * Heartbeat of a running step: refreshes updated_at while the order is still in that
+   * state, so a slow provider is not mistaken for a crashed step.
+   */
+  async touchProductionState(order: OrderRecord, state: NonNullable<OrderRecord["productionState"]>): Promise<void> {
+    const supabase = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    if (supabase) {
+      const { error } = await supabase.from("productions").update({ updated_at: now }).eq("order_id", order.id).eq("state", state);
+      if (error) console.error("[orderStore] heartbeat error:", error.message);
+    } else if (order.productionState === state) {
+      order.updatedAt = now;
+    }
+  },
+
   /** Order ids of productions that are not finished yet (for the watchdog). */
   /**
    * The production queue for the runner: paid orders that are not finished, oldest first.

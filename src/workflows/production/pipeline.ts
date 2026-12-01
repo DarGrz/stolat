@@ -58,6 +58,8 @@ import type { OrderRecord } from "@/types/order";
 const MAX_ATTEMPTS = 3;
 /** In-progress steps older than this are considered crashed and retried. */
 export const STALE_MS = 10 * 60 * 1000;
+/** How often a running step refreshes its updated_at (well below STALE_MS). */
+const HEARTBEAT_MS = 60 * 1000;
 
 type State = NonNullable<OrderRecord["productionState"]>;
 
@@ -1042,11 +1044,18 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   setFulfillment(order, step.working);
   await orderStore.saveAsync(order);
 
+  // While this process works on the step it says so, so only a step whose process died
+  // is recovered as stale (a slow Gemini clip can take over ten minutes).
+  const heartbeat = setInterval(() => {
+    void orderStore.touchProductionState(order, step.working).catch(() => undefined);
+  }, HEARTBEAT_MS);
   try {
     await step.run(order, cfg);
     return true;
   } catch (err) {
     return fail(order, step.retry, err);
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 
