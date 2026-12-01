@@ -249,6 +249,8 @@ export async function sendSongReadyEmail(params: {
   };
   durationLabel?: string;
   occasionLabel?: string;
+  /** Wishes with the film link for the person celebrating (SMS page and WhatsApp). */
+  share?: { smsUrl: string; whatsappUrl: string; filmUrl: string };
 }): Promise<EmailSendResult> {
   const transporter = getTransporter();
   if (!transporter) {
@@ -338,6 +340,23 @@ export async function sendSongReadyEmail(params: {
         </tr>
       </table>
 
+      ${params.share ? `
+      <!-- Send the film to the person celebrating -->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:18px;background-color:#fcf6f0;border:1px solid #e8d4c6;border-radius:12px;">
+        <tr>
+          <td align="center" style="padding:16px 14px 6px;">
+            <div style="font-size:15px;font-weight:800;color:#66102a;">&#127873; Wyślij film z życzeniami</div>
+            <div style="margin-top:4px;font-size:12px;line-height:1.5;color:#59433d;">Otworzy się wiadomość z gotowymi życzeniami i linkiem do filmu &ndash; wystarczy wybrać odbiorcę.</div>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:10px 14px 16px;">
+            <a href="${escapeHtml(params.share.smsUrl)}" style="display:inline-block;margin:4px;padding:12px 22px;border-radius:9999px;background-color:#66102a;color:#fffaf3;font-size:14px;font-weight:700;text-decoration:none;">&#128172;&nbsp; Wyślij SMS-em</a>
+            <a href="${escapeHtml(params.share.whatsappUrl)}" style="display:inline-block;margin:4px;padding:12px 22px;border-radius:9999px;background-color:#1f8f4e;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">&#128241;&nbsp; WhatsApp</a>
+          </td>
+        </tr>
+      </table>` : ""}
+
       <div style="margin-top:16px;text-align:center;">
         <div style="font-size:12px;line-height:1.5;color:#59433d;word-break:break-all;">
           &#128279; Pobierz pliki (MP3 i MP4):<br>
@@ -356,7 +375,7 @@ export async function sendSongReadyEmail(params: {
       replyTo: APP_CONFIG.supportEmail,
       to: params.to,
       subject: `Twoja piosenka „${params.songTitle}” jest gotowa!`,
-      text: `Cześć!\n\nTwoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\nPobierz pliki (MP3 i MP4): ${params.orderUrl}\n\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
+      text: `Cześć!\n\nTwoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\nPobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nWyślij film z życzeniami SMS-em: ${params.share.smsUrl}\nLink do filmu dla obdarowanej osoby: ${params.share.filmUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
       attachments: [
         await brandLogoAttachment(),
         ...(params.thumbnailAttachment
