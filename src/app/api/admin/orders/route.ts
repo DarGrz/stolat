@@ -51,7 +51,8 @@ export async function POST(req: Request) {
       fulfillmentStatus: "queued",
       productionState: "paid",
       invoiceStatus: "pending",
-      allowPublicDistribution: input.publish,
+      // The subscribe button only makes sense on YouTube, so it publishes the film there.
+      allowPublicDistribution: input.publish || input.subscribeButton,
       // A film with the YouTube subscribe button goes to YouTube only, never to Facebook
       // (Facebook publishing requires this consent version).
       facebookConsentVersion: input.publish && !input.subscribeButton ? FACEBOOK_CONSENT_VERSION : undefined,

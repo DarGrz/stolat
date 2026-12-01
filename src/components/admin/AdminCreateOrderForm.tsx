@@ -197,7 +197,7 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="subscribeButton" className="h-4 w-4 accent-[#66102a]" />
-        Animowany przycisk „Subskrybuj” w filmie 16:9 (1.–4. sekunda) — taki film nie trafia na Facebooka
+        Animowany przycisk „Subskrybuj” w filmie 16:9 (1.–4. sekunda) — film trafia wtedy na YouTube, ale nie na Facebooka
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
