@@ -170,6 +170,9 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                     <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">
                       {state}
                     </span>
+                    {order.publishHold && (
+                      <div className="mt-1 font-semibold text-amber-900 max-w-xs wrap-anywhere">Nie opublikowano (moderacja): {order.publishHold}</div>
+                    )}
                     {order.lastError && (
                       <div className="mt-1 text-red-800 max-w-xs wrap-anywhere">{order.lastError}</div>
                     )}

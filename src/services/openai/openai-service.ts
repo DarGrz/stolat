@@ -1,4 +1,5 @@
 import OpenAI, { toFile } from "openai";
+import { findProfanity } from "@/lib/moderation/profanity";
 import { PRICES, textTokensUsd } from "@/lib/costs";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
 
@@ -51,6 +52,8 @@ export function validateOpenAILyrics(lyrics: string, recipientName: string, bann
   const lower = lyrics.toLowerCase();
   for (const b of bannedPhrases) if (lower.includes(b)) errors.push(`Zakazana klisza: „${b}”.`);
   if (/\(\s*\d+\s*\)/.test(lyrics)) errors.push("Usuń liczby sylab w nawiasach.");
+  const vulgar = findProfanity(lyrics);
+  if (vulgar.length) errors.push(`Usuń wulgaryzmy (${vulgar.join(", ")}) — piosenka nie może ich zawierać, nawet jeśli są w danych.`);
   return errors;
 }
 

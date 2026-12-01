@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import Stripe from "stripe";
 import { createOrderSchema } from "@/lib/validation/order";
+import { findProfanity } from "@/lib/moderation/profanity";
 import { APP_CONFIG } from "@/lib/config";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret } from "@/lib/security/crypto";
@@ -31,6 +32,20 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
+    // Vulgar words never go into a song (or onto our channels): ask the customer to fix them.
+    const fields: Array<[string, string | undefined]> = [
+      ["Imię", input.recipientName], ["Od kogo", input.senderName],
+      ["Okazja", input.customOccasion], ["Szczegóły", input.hobbies],
+    ];
+    for (const [label, value] of fields) {
+      const words = findProfanity(value);
+      if (words.length) {
+        return NextResponse.json(
+          { error: `Pole „${label}” zawiera słowa, których nie możemy użyć w piosence (${words.join(", ")}). Popraw je, aby kontynuować.` },
+          { status: 400 }
+        );
+      }
+    }
     const rawToken = generateOrderToken();
     const tokenHash = hashToken(rawToken);
     const now = new Date().toISOString();

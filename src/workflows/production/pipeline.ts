@@ -41,6 +41,8 @@ import type { SocialKind } from "@/lib/facebook-publication";
 import { buildStoryTimeline, lyricPassages, lyricRole, type SceneRole } from "@/workflows/production/timeline";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import { aiConfigForOrder } from "@/lib/ai-config/store";
+import { findProfanity } from "@/lib/moderation/profanity";
+import { moderateFields } from "@/lib/moderation/moderate";
 import type { OrderRecord } from "@/types/order";
 
 /**
@@ -307,6 +309,12 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
       });
       addCost(order, { step: "lyrics", provider: "gemini", model: cfg.models.geminiText, usd: PRICES.geminiTextFlat() });
       order.lyricsResult = lyrics;
+    }
+    // Never sing vulgar words: drop the text and let the step retry with new lyrics.
+    const vulgar = findProfanity(`${order.lyricsResult.title}\n${order.lyricsResult.lyrics}`);
+    if (vulgar.length) {
+      order.lyricsResult = undefined;
+      throw new Error(`Tekst piosenki zawierał wulgaryzmy (${vulgar.join(", ")}) — powstanie nowy.`);
     }
     await orderStore.saveAsync(order);
   }
@@ -906,7 +914,32 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
   }
 }
 
+/**
+ * Before anything goes public: the customer's texts and the lyrics pass the word list and
+ * the OpenAI moderation API. A flagged film is still delivered to the customer by e-mail,
+ * but it is not published on YouTube or Facebook (the reason shows in the admin panel).
+ */
+async function checkPublishable(order: OrderRecord): Promise<string> {
+  if (order.publishHold !== undefined) return order.publishHold;
+  const result = await moderateFields({
+    "Imię": order.recipientName,
+    "Od kogo": order.senderName,
+    "Okazja": order.customOccasion,
+    "Szczegóły": order.hobbies,
+    "Tekst piosenki": order.lyricsResult ? `${order.lyricsResult.title}\n${order.lyricsResult.lyrics}` : undefined,
+  });
+  // Saved together with the step's result.
+  order.publishHold = result.ok ? "" : `${result.field ? `${result.field} — ` : ""}${result.reason}`;
+  return order.publishHold;
+}
+
 async function stepYouTube(order: OrderRecord, cfg: AiConfig) {
+  const hold = await checkPublishable(order);
+  if (hold) {
+    console.warn(`[pipeline] ${order.id} not published (moderation): ${hold}`);
+    await save(order, "published", { lastError: undefined });
+    return;
+  }
   // YouTube must not block delivery (e.g. the daily upload limit): on failure the customer
   // still gets the MP4/MP3 and the e-mail; `retryYouTubeUploads` publishes it later.
   if (!order.youtubeResult?.videoId) {
