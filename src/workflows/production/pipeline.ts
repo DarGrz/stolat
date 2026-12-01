@@ -754,6 +754,8 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       story: story16x9,
       verticalStory: story9x16,
       shortSeconds: cfg.production.shortSeconds,
+      // Admin films: animated "Subskrybuj" button in the 16:9 film (ignored by older workers).
+      subscribeButton: Boolean(order.subscribeButton),
       allowShorts: false,
     }),
   });

@@ -94,6 +94,8 @@ export interface OrderRecord {
   performance?: Performance;
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
+  /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */
+  subscribeButton?: boolean;
   /** AI configuration version this order is produced with (snapshot at production start). */
   aiConfig?: { id: string; version: number };
   /** Dedication lines inflected once in text ("dla Grześka"), printed and checked exactly. */

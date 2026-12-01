@@ -74,6 +74,7 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
           performers: text("performers"),
           email: text("email"),
           publish: data.get("publish") === "on",
+          subscribeButton: data.get("subscribeButton") === "on",
           prompts: {
             graphic: text("promptGraphic"),
             animation: text("promptAnimation"),
@@ -192,6 +193,11 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="publish" defaultChecked className="h-4 w-4 accent-[#66102a]" />
         Opublikuj na YouTube i Facebooku (bez zaznaczenia film trafia tylko na stronę zamówienia i e-mail)
+      </label>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="subscribeButton" className="h-4 w-4 accent-[#66102a]" />
+        Animowany przycisk „Subskrybuj” w filmie 16:9 (1.–4. sekunda) — taki film nie trafia na Facebooka
       </label>
 
       <div className="flex flex-wrap items-center gap-3">

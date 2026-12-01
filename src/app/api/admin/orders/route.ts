@@ -52,7 +52,10 @@ export async function POST(req: Request) {
       productionState: "paid",
       invoiceStatus: "pending",
       allowPublicDistribution: input.publish,
-      facebookConsentVersion: input.publish ? FACEBOOK_CONSENT_VERSION : undefined,
+      // A film with the YouTube subscribe button goes to YouTube only, never to Facebook
+      // (Facebook publishing requires this consent version).
+      facebookConsentVersion: input.publish && !input.subscribeButton ? FACEBOOK_CONSENT_VERSION : undefined,
+      subscribeButton: input.subscribeButton || undefined,
       termsVersion: APP_CONFIG.termsVersion,
       accessTokenEnc: encryptSecret(rawToken),
       createdByAdmin: true,

@@ -28,6 +28,8 @@ export const adminOrderSchema = z
       .pipe(z.string().email("Podaj poprawny adres e-mail.").optional()).optional(),
     performers: z.enum(["none", "solo", "duet", "orchestra"]).default("none"),
     publish: z.boolean().default(false),
+    /** Animated "Subskrybuj" button in the 16:9 film; such a film is not posted on Facebook. */
+    subscribeButton: z.boolean().default(false),
     prompts: z.object({
       graphic: optionalPrompt(800),
       animation: optionalPrompt(500),

@@ -1,11 +1,12 @@
 import http from "http";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { mkdtemp, mkdir, writeFile, rm, readFile } from "fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, readFile, rename } from "fs/promises";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
 import { buildKaraokeAss } from "./karaoke.mjs";
+import { addSubscribeButton } from "./subscribe.mjs";
 import { makeEntranceSequence } from "./entrance.mjs";
 import { buildStoryVideo } from "./story.mjs";
 
@@ -260,6 +261,7 @@ async function handleRender(body) {
     story,
     verticalStory,
     shortSeconds = 30,
+    subscribeButton = false,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -399,6 +401,13 @@ async function handleRender(body) {
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-shortest",
         full16x9Path,
       ], { cwd: workDir });
+    }
+
+    // Admin films: animated "Subskrybuj" button under the karaoke line (1–4 s).
+    if (subscribeButton === true) {
+      const withButton = path.join(workDir, `${orderId}-16x9-subscribe.mp4`);
+      await addSubscribeButton({ inputPath: full16x9Path, outputPath: withButton, workDir });
+      await rename(withButton, full16x9Path);
     }
 
     // 2. YouTube Short / Reels from a dedicated 9:16 clip (its own vertical graphic + title):
@@ -579,7 +588,7 @@ async function handleRender(body) {
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true, storyScenes: true } }));
+    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true, storyScenes: true, subscribeButton: true } }));
     return;
   }
 
