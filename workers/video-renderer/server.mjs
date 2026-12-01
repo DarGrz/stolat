@@ -585,10 +585,13 @@ async function handleRender(body) {
   }
 }
 
+/** Order being rendered right now (null when idle). */
+let renderingNow = null;
+
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", features: { performerEntrance: true, storyScenes: true, subscribeButton: true } }));
+    res.end(JSON.stringify({ ok: true, service: "stolatci-video-renderer", busy: Boolean(renderingNow), features: { performerEntrance: true, storyScenes: true, subscribeButton: true } }));
     return;
   }
 
@@ -603,14 +606,29 @@ const server = http.createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
 
+    // One montage at a time: two FFmpeg renders at once ran the container out of memory
+    // (HTTP 502). A caller that finds it busy waits and asks again.
+    if (renderingNow) {
+      res.writeHead(503, { "Content-Type": "application/json", "Retry-After": "20" });
+      res.end(JSON.stringify({ busy: true, orderId: renderingNow }));
+      return;
+    }
+
     try {
       const body = JSON.parse(raw || "{}");
+      renderingNow = String(body.orderId || "unknown");
+      console.log(`[render] start ${renderingNow}`);
+      const started = Date.now();
       const result = await handleRender(body);
+      console.log(`[render] done ${renderingNow} in ${Math.round((Date.now() - started) / 1000)} s`);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(result));
     } catch (err) {
+      console.error(`[render] failed ${renderingNow}:`, err);
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: err instanceof Error ? err.message : "Render failed" }));
+    } finally {
+      renderingNow = null;
     }
     return;
   }

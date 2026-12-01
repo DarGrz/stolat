@@ -691,6 +691,8 @@ function createSlots(limit: number) {
     }
   };
 }
+/** How long a montage may wait for the renderer before the step fails (and is retried). */
+const RENDER_QUEUE_WAIT_MS = 40 * 60 * 1000;
 const renderSlot = createSlots(Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 1));
 
 function stepRender(order: OrderRecord, cfg: AiConfig) {
@@ -726,7 +728,8 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
     "audio/mpeg"
   );
 
-  const sign = (p: string) => signedStorageUrl(p, 60 * 60);
+  // Long enough to wait for the renderer queue and then download everything.
+  const sign = (p: string) => signedStorageUrl(p, 2 * 60 * 60);
   const verticalClip = order.assets?.verticalClip;
   const [audioSigned, verticalSigned, entranceImageSigned, verticalEntranceImageSigned, ...sceneSigned] = await Promise.all([
     sign(sourceAudio),
@@ -759,10 +762,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
   // Only when the typography failed verification does the worker draw the name.
   const nameInGraphic = order.assets?.textInGraphic !== false;
-  const res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
-    body: JSON.stringify({
+  const renderBody = JSON.stringify({
       orderId: order.id,
       sceneUrls: sceneSigned,
       audioUrl: audioSigned,
@@ -781,9 +781,23 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       // Admin films: animated "Subskrybuj" button in the 16:9 film (ignored by older workers).
       subscribeButton: Boolean(order.subscribeButton),
       allowShorts: false,
-    }),
   });
-  const text = await res.text();
+  // The renderer takes one film at a time and answers 503 {busy} meanwhile: wait our turn
+  // (the step heartbeat keeps this order from looking stale).
+  const waitUntil = Date.now() + RENDER_QUEUE_WAIT_MS;
+  let res: Response;
+  let text: string;
+  for (;;) {
+    res = await fetch(`${workerUrl.replace(/\/$/, "")}/render`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerSecret}` },
+      body: renderBody,
+    });
+    text = await res.text();
+    if (res.status !== 503 || !/"busy"\s*:\s*true/.test(text) || Date.now() > waitUntil) break;
+    console.log(`[pipeline] ${order.id} renderer busy, waiting`);
+    await new Promise((r) => setTimeout(r, 20_000));
+  }
   if (!res.ok) throw new Error(`Worker HTTP ${res.status}: ${text.slice(0, 200)}`);
   const data = JSON.parse(text) as {
     uploaded?: { full16x9StoragePath?: string; mp3StoragePath?: string; reels9x16StoragePath?: string; previewStoragePath?: string };
