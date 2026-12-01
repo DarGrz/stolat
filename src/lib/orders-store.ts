@@ -432,6 +432,21 @@ export const orderStore = {
     }));
   },
 
+  /** How many admin films were created before this moment (turns the Short end cards in order). */
+  async countAdminFilmsBefore(createdAt: string): Promise<number> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values()).filter((o) => o.createdByAdmin && o.createdAt < createdAt).length;
+    }
+    const { count, error } = await supabase
+      .from("productions")
+      .select("order_id", { count: "exact", head: true })
+      .eq("parameters_json->>createdByAdmin", "true")
+      .lt("created_at", createdAt);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  },
+
   async listActiveProductionIds(): Promise<Array<{ orderId: string; state: string; updatedAt: string }>> {
     const supabase = getSupabaseAdmin();
     if (!supabase) {

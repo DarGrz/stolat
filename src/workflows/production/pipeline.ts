@@ -43,7 +43,18 @@ import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import { aiConfigForOrder } from "@/lib/ai-config/store";
 import { findProfanity } from "@/lib/moderation/profanity";
 import { moderateFields } from "@/lib/moderation/moderate";
+import { filmUrl, sendSmsUrl, shareMessage, whatsappHref } from "@/lib/share-link";
 import type { OrderRecord } from "@/types/order";
+
+/** Buttons in the delivery e-mail for sending the film on (best effort: none without a key). */
+function shareLinks(order: OrderRecord): { smsUrl: string; whatsappUrl: string; filmUrl: string } | undefined {
+  try {
+    return { smsUrl: sendSmsUrl(order.id), whatsappUrl: whatsappHref(shareMessage(order)), filmUrl: filmUrl(order.id) };
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} share links skipped:`, err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}
 
 /**
  * Fully automatic production pipeline. Each call to `advanceProduction` runs at most ONE
@@ -780,6 +791,13 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   // The name and "Piosenka urodzinowa" are part of the graphic itself (not added by FFmpeg).
   // Only when the typography failed verification does the worker draw the name.
   const nameInGraphic = order.assets?.textInGraphic !== false;
+  // Admin films only: our ad graphic over the end of the Short, each film the next one in turn.
+  const endCard = order.createdByAdmin && verticalSigned
+    ? await orderStore.countAdminFilmsBefore(order.createdAt).catch((e) => {
+        console.warn(`[pipeline] ${order.id} end card skipped:`, e);
+        return undefined;
+      })
+    : undefined;
   const renderBody = JSON.stringify({
       orderId: order.id,
       sceneUrls: sceneSigned,
@@ -798,6 +816,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       shortSeconds: cfg.production.shortSeconds,
       // Admin films: animated "Subskrybuj" button in the 16:9 film (ignored by older workers).
       subscribeButton: Boolean(order.subscribeButton),
+      endCard,
       allowShorts: false,
   });
   let text: string;
@@ -1065,6 +1084,7 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
     youtubeUrl: order.youtubeResult?.url,
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),
+    share: shareLinks(order),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");
 }

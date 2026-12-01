@@ -8,6 +8,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 COPY server.mjs render.mjs karaoke.mjs entrance.mjs story.mjs subscribe.mjs ./
+COPY endcards ./endcards
 
 ENV PORT=8080
 EXPOSE 8080

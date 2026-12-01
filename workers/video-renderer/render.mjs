@@ -2,6 +2,8 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { mkdtemp, mkdir, writeFile, rm, readFile, rename } from "fs/promises";
+import { readdirSync } from "fs";
+import { fileURLToPath } from "url";
 import os from "os";
 import path from "path";
 import sharp from "sharp";
@@ -114,6 +116,19 @@ async function buildOverlayPng({
 }
 
 const execFileAsync = promisify(execFile);
+
+/** Our ad graphics for the end of admin Shorts, shown in turn (endcards/01.jpg, 02.jpg, …). */
+const END_CARD_SECONDS = 5;
+const END_CARDS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "endcards");
+function endCardFile(index) {
+  if (!Number.isInteger(index) || index < 0) return null;
+  try {
+    const files = readdirSync(END_CARDS_DIR).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort();
+    return files.length ? path.join(END_CARDS_DIR, files[index % files.length]) : null;
+  } catch {
+    return null;
+  }
+}
 
 const ALLOWED_HOSTS = new Set([
   "tempfile.aiquickdraw.com",
@@ -265,6 +280,7 @@ export async function handleRender(body) {
     verticalStory,
     shortSeconds = 30,
     subscribeButton = false,
+    endCard,
     allowShorts = false,
     supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -443,11 +459,23 @@ export async function handleRender(body) {
         vInputs.push("-i", vBrand);
         vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vb];[vb][2:v]overlay=0:0[vo]";
       }
+      let vOut = "vo";
+      if (karaoke) { vFilter += ";[vo]ass=short.ass[karaoke]"; vOut = "karaoke"; }
+      // Admin films: our own ad graphic over the last 5 s of the Short (on top of the karaoke).
+      const endCardPath = endCardFile(endCard);
+      if (endCardPath && dur > 8) {
+        const at = (dur - END_CARD_SECONDS).toFixed(2);
+        vInputs.push("-loop", "1", "-t", String(dur), "-i", endCardPath);
+        const n = vInputs.filter((a) => a === "-i").length - 1;
+        vFilter += `;[${n}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuva420p,`
+          + `fade=t=in:st=${at}:d=0.5:alpha=1[ec];[${vOut}][ec]overlay=0:0:enable='gte(t,${at})'[withend]`;
+        vOut = "withend";
+      }
       await execFileAsync("ffmpeg", [
         "-y", "-v", "error",
         ...vInputs,
-        "-filter_complex", vFilter + (karaoke ? ";[vo]ass=short.ass[karaoke]" : ""),
-        "-map", karaoke ? "[karaoke]" : "[vo]", "-map", "1:a:0",
+        "-filter_complex", vFilter,
+        "-map", `[${vOut}]`, "-map", "1:a:0",
         "-af", `afade=t=out:st=${Math.max(0, dur - 1.5).toFixed(2)}:d=1.5`,
         "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", "-t", String(dur),
