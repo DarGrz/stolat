@@ -98,6 +98,8 @@ export interface OrderRecord {
   aiConfig?: { id: string; version: number };
   /** Dedication lines inflected once in text ("dla Grześka"), printed and checked exactly. */
   cardLines?: { recipient: string; occasion?: string; sender?: string };
+  /** Pictures chosen from the verses (one per half verse), for the lyric scenes. */
+  lyricImages?: string[];
   /** Why generated cards were rejected by the text check (latest 20), for tuning the prompts. */
   graphicRejections?: Array<{ orientation: "horizontal" | "vertical"; performers: boolean; attempt: number; reason: string; at: string }>;
   /** Admin-only creative direction; empty fields use the default prompts. */

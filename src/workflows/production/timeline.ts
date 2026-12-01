@@ -5,7 +5,10 @@
  * end of a section with "\n\n".
  */
 
-export type SceneRole = "performers" | "occasion" | "mood" | "interest" | "finale";
+export type BaseSceneRole = "performers" | "occasion" | "mood" | "interest" | "finale";
+/** A scene drawn from one passage of the verses (its index in `lyricPassages`). */
+export type LyricSceneRole = `lyric-${number}`;
+export type SceneRole = BaseSceneRole | LyricSceneRole;
 export type Motion = "in" | "out" | "left" | "right" | "up";
 
 export type StorySegment =
@@ -18,13 +21,22 @@ export interface AlignedWord {
   endS: number;
 }
 
-export const SCENE_MOTION: Record<SceneRole, Motion> = {
+export const SCENE_MOTION: Record<BaseSceneRole, Motion> = {
   occasion: "in",
   mood: "right",
   interest: "left",
   performers: "out",
   finale: "up",
 };
+
+const LYRIC_MOTIONS: Motion[] = ["in", "right", "left", "out"];
+
+export const lyricRole = (passage: number): LyricSceneRole => `lyric-${passage}`;
+
+export function motionFor(role: SceneRole): Motion {
+  const lyric = /^lyric-(\d+)$/.exec(role);
+  return lyric ? LYRIC_MOTIONS[Number(lyric[1]) % LYRIC_MOTIONS.length] : SCENE_MOTION[role as BaseSceneRole];
+}
 
 /** Shortest time a scene or the card stays on screen. */
 const MIN_SEGMENT = 3.5;
@@ -38,6 +50,8 @@ interface Section {
   start: number;
   end: number;
   tag: string;
+  /** Start time of every sung line of the section. */
+  lineStarts: number[];
 }
 
 /** Section tags of our lyrics in order, e.g. ["chorus", "verse 1", "chorus", ...]. */
@@ -48,20 +62,56 @@ export function lyricsSectionTags(lyrics: string): string[] {
 function sectionsFromWords(words: AlignedWord[], tags: string[]): Section[] {
   const sections: Section[] = [];
   let start: number | null = null;
+  let lineStarts: number[] = [];
+  let newLine = true;
   for (const w of words) {
     if (!Number.isFinite(w.startS) || !Number.isFinite(w.endS)) continue;
     if (start === null) start = w.startS;
+    // Kie marks a line break with "\n" before or after a word.
+    if (newLine || /^\s*\n/.test(w.word)) {
+      if (!lineStarts.length || w.startS - lineStarts.at(-1)! > 0.2) lineStarts.push(w.startS);
+    }
+    newLine = /\n\s*$/.test(w.word);
     if (/\n\s*\n/.test(w.word)) {
-      sections.push({ start, end: w.endS, tag: tags[sections.length] ?? "chorus" });
+      sections.push({ start, end: w.endS, tag: tags[sections.length] ?? "chorus", lineStarts });
       start = null;
+      lineStarts = [];
     }
   }
   const last = words.at(-1);
-  if (start !== null && last) sections.push({ start, end: last.endS, tag: tags[sections.length] ?? "chorus" });
+  if (start !== null && last) sections.push({ start, end: last.endS, tag: tags[sections.length] ?? "chorus", lineStarts });
   return sections;
 }
 
 const isChorus = (tag: string) => tag.includes("chorus") || tag.includes("refren");
+const isVerse = (tag: string) => !isChorus(tag) && !tag.includes("bridge");
+
+/**
+ * The verses of the lyrics split into halves (first and second half of the lines), in the
+ * order they are sung: each passage gets its own picture, shown while it is sung.
+ */
+export function versePassages(lyrics: string): string[][] {
+  const verses: string[][] = [];
+  let lines: string[] | null = null;
+  for (const raw of lyrics.split("\n")) {
+    const header = /^\s*\[([^\]]+)\]\s*$/.exec(raw);
+    if (header) {
+      lines = isVerse(header[1].trim().toLowerCase()) ? [] : null;
+      if (lines) verses.push(lines);
+    } else if (lines && raw.trim()) {
+      lines.push(raw.trim());
+    }
+  }
+  return verses.filter((v) => v.length).map((v) => {
+    if (v.length < 2) return [v.join(" / ")];
+    const half = Math.ceil(v.length / 2);
+    return [v.slice(0, half).join(" / "), v.slice(half).join(" / ")];
+  });
+}
+
+export function lyricPassages(lyrics: string): string[] {
+  return versePassages(lyrics).flat();
+}
 
 /**
  * Builds the storyboard. `scenes` lists the roles of the scene images in the order they
@@ -86,10 +136,10 @@ export function buildStoryTimeline(params: {
   let next = 0;
   const take = (prefer?: number): StorySegment & { kind: "scene" } => {
     if (prefer !== undefined && prefer >= 0) {
-      return { start: 0, kind: "scene", scene: prefer, motion: SCENE_MOTION[scenes[prefer]] };
+      return { start: 0, kind: "scene", scene: prefer, motion: motionFor(scenes[prefer]) };
     }
     const pick = verseQueue.length ? verseQueue[next++ % verseQueue.length] : { role: "finale" as SceneRole, index: finale };
-    return { start: 0, kind: "scene", scene: pick.index, motion: SCENE_MOTION[pick.role] };
+    return { start: 0, kind: "scene", scene: pick.index, motion: motionFor(pick.role) };
   };
 
   const words = (params.words ?? []).filter((w) => typeof w.word === "string");
@@ -106,6 +156,12 @@ export function buildStoryTimeline(params: {
     segments.push(segment);
   };
 
+  // Pictures drawn from the verses: passage p of the lyrics is shown while it is sung.
+  const passagesPerVerse = versePassages(params.lyrics ?? "").map((v) => v.length);
+  const lyricScene = (passage: number) => scenes.indexOf(lyricRole(passage));
+  const hasLyricScenes = scenes.some((r) => r.startsWith("lyric-"));
+  let verseIndex = 0;
+
   if (sections.length >= 3) {
     sections.forEach((section, i) => {
       // A section's picture starts where the previous section ended (covers instrumental gaps).
@@ -114,6 +170,16 @@ export function buildStoryTimeline(params: {
         push({ ...card, start });
       } else if (section.tag.includes("bridge")) {
         push({ ...take(performers >= 0 ? performers : undefined), start });
+      } else if (hasLyricScenes) {
+        const first = passagesPerVerse.slice(0, verseIndex).reduce((a, b) => a + b, 0);
+        const count = passagesPerVerse[verseIndex++] ?? 0;
+        const a = lyricScene(first);
+        push({ ...take(a >= 0 ? a : undefined), start });
+        const b = count > 1 ? lyricScene(first + 1) : -1;
+        // The second half starts with its first sung line (the time midpoint without line marks).
+        const lines = section.lineStarts;
+        const mid = lines.length >= 2 ? lines[Math.ceil(lines.length / 2)] ?? (start + section.end) / 2 : (start + section.end) / 2;
+        if (b >= 0 && mid - start >= MIN_SEGMENT && section.end - mid >= MIN_SEGMENT) push({ ...take(b), start: mid });
       } else {
         const mid = (start + section.end) / 2;
         push({ ...take(), start });

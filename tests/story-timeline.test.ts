@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStoryTimeline, lyricsSectionTags, type AlignedWord } from "@/workflows/production/timeline";
+import { buildStoryTimeline, lyricPassages, lyricsSectionTags, type AlignedWord } from "@/workflows/production/timeline";
 import { buildScenePrompt } from "@/workflows/production/profiles";
 import { normalizeTimeline } from "../workers/video-renderer/story.mjs";
 import { seedAiConfig } from "./helpers/ai-config";
@@ -106,5 +106,52 @@ describe("scene prompts", () => {
   it("matches the mood scene to the relation", () => {
     expect(buildScenePrompt(cfg, { ...base, role: "mood", recipientType: "partnerka" })).toMatch(/romantic|pergola/);
     expect(buildScenePrompt(cfg, { ...base, role: "mood" })).toMatch(/living room|family garden/);
+  });
+});
+
+describe("pictures from the lyrics", () => {
+  const sung = ["[Chorus]", "a", "", "[Verse 1]", "kawa stygnie", "ciasto czeka", "w górach wiatr", "nad jeziorem", "",
+    "[Chorus]", "c", "", "[Verse 2]", "tańczymy", "do rana", "fajerwerki", "nad miastem", "", "[Chorus]", "e", "",
+    "[Bridge]", "f", "", "[Chorus]", "g", "", "[Final Chorus]", "h"].join("\n");
+
+  /** Like words(), but every section has four lines of 3 s. */
+  function lineWords(): AlignedWord[] {
+    const out: AlignedWord[] = [];
+    for (let s = 0; s < 8; s++) {
+      const t = 2 + s * 14;
+      for (let l = 0; l < 4; l++) {
+        const end = l === 3 ? (s < 7 ? "\n\n" : "\n") : "\n";
+        out.push({ word: `wers${end}`, startS: t + l * 3, endS: t + l * 3 + 3 });
+      }
+    }
+    return out;
+  }
+
+  it("splits the verses into halves in sung order", () => {
+    expect(lyricPassages(sung)).toEqual(["kawa stygnie / ciasto czeka", "w górach wiatr / nad jeziorem", "tańczymy / do rana", "fajerwerki / nad miastem"]);
+  });
+
+  it("shows each half-verse picture while that half is sung", () => {
+    const scenes = ["lyric-0", "lyric-1", "lyric-2", "lyric-3", "performers", "finale"] as const;
+    const t = buildStoryTimeline({ words: lineWords(), lyrics: sung, scenes: [...scenes] });
+    const name = (s: (typeof t)[number]) => (s.kind === "card" ? "card" : scenes[s.scene]);
+    expect(t.map((s) => [s.start, name(s)])).toEqual([
+      [0, "card"],
+      [14, "lyric-0"], [22, "lyric-1"],
+      [28, "card"],
+      [42, "lyric-2"], [50, "lyric-3"],
+      [56, "card"],
+      [70, "performers"],
+      [84, "card"],
+      [107, "finale"],
+    ]);
+  });
+
+  it("puts the lyric picture into the scene prompt", () => {
+    const enabled = { ...cfg, production: { ...cfg.production, lyricScenesEnabled: true } };
+    const prompt = buildScenePrompt(enabled, { role: "lyric-1", seed: "x", recipientType: "tata", lyricImage: "A cup of coffee next to cake." });
+    expect(prompt).toContain("\"A cup of coffee next to cake.\"");
+    expect(prompt).toContain("No people");
+    expect(prompt).toContain(cfg.scenes.style);
   });
 });

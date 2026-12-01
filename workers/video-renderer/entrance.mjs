@@ -12,12 +12,16 @@ export async function makeEntranceSequence({ scenePath, imagePath, duration, wid
   if (!Number.isFinite(sceneDuration) || sceneDuration <= 1) {
     throw new Error("Animacja wejścia jest zbyt krótka lub ma nieprawidłowy czas trwania.");
   }
-  const tailStart = Math.max(0, sceneDuration - 2);
+  // After the full clip, loop its settled second half forward and then backward (ping-pong):
+  // a long cycle with no jump at the seam, instead of a short GIF-like repeat.
+  const tailLength = Math.min(5, Math.max(2, sceneDuration / 2));
+  const tailStart = Math.max(0, sceneDuration - tailLength);
   const tailPath = path.join(workDir, "entrance-tail.mp4");
   const outputPath = path.join(workDir, "entrance-sequence.mp4");
   await execFileAsync("ffmpeg", [
     "-y", "-v", "error", "-ss", String(tailStart), "-i", scenePath,
-    "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "20", tailPath,
+    "-filter_complex", "[0:v]setpts=PTS-STARTPTS,split[f][r];[r]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[b];[f][b]concat=n=2:v=1:a=0[v]",
+    "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "20", tailPath,
   ]);
   const normalize = `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},fps=30,setsar=1,format=yuv420p,setpts=PTS-STARTPTS`;
   await execFileAsync("ffmpeg", [

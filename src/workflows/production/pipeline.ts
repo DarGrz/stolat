@@ -20,6 +20,7 @@ import {
   generateLyricsWithOpenAI,
   generateYouTubeMetaWithOpenAI,
   inflectCardLinesWithOpenAI,
+  pickLyricImagesWithOpenAI,
   getOpenAI,
 } from "@/services/openai/openai-service";
 import {
@@ -37,7 +38,7 @@ import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
 import type { SocialKind } from "@/lib/facebook-publication";
-import { buildStoryTimeline, type SceneRole } from "@/workflows/production/timeline";
+import { buildStoryTimeline, lyricPassages, lyricRole, type SceneRole } from "@/workflows/production/timeline";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import { aiConfigForOrder } from "@/lib/ai-config/store";
 import type { OrderRecord } from "@/types/order";
@@ -461,6 +462,36 @@ async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
 const STORY_ROLES_16X9: SceneRole[] = ["occasion", "mood", "interest", "performers", "finale"];
 // The Short covers the first chorus and the start of the first verse.
 const STORY_ROLES_9X16: SceneRole[] = ["occasion", "mood"];
+/** Two verses, each split in two halves. */
+const MAX_LYRIC_SCENES = 4;
+
+/** Scene roles of one format: pictures from the verses when the lyrics were illustrated. */
+function storyRoles(order: OrderRecord, orientation: Orientation): SceneRole[] {
+  const lyric = (order.lyricImages ?? []).map((_, i) => lyricRole(i));
+  if (!lyric.length) return orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
+  return orientation === "vertical" ? lyric.slice(0, 2) : [...lyric, "performers", "finale"];
+}
+
+/** Picks one picture per half verse from the lyrics (best effort: otherwise the usual scenes). */
+async function ensureLyricImages(order: OrderRecord, cfg: AiConfig) {
+  if (!cfg.production.lyricScenesEnabled || !cfg.production.storyScenesEnabled || order.lyricImages?.length) return;
+  const lyrics = order.lyricsResult?.lyrics;
+  if (!lyrics || !getOpenAI()) return;
+  const passages = lyricPassages(lyrics).slice(0, MAX_LYRIC_SCENES);
+  if (!passages.length) return;
+  try {
+    const { images, usage } = await pickLyricImagesWithOpenAI(cfg, {
+      passages,
+      occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
+      hobbies: order.hobbies,
+    });
+    logUsage(order, "lyric-images", usage);
+    order.lyricImages = images;
+    await orderStore.saveAsync(order);
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} lyric pictures failed (using the usual scenes):`, err);
+  }
+}
 
 async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntrance?: boolean }> {
   const url = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
@@ -490,6 +521,7 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
     performance: withPerformers ? order.performance : undefined,
     customScene: order.customPrompts?.graphic,
     orientation,
+    lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,
   });
   if (reference) {
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -512,7 +544,7 @@ async function ensureStoryScenes(order: OrderRecord, orientation: Orientation, c
   const key = orientation === "vertical" ? "story9x16" : "story16x9";
   if (order.assets?.[key]?.length) return;
   if (orientation === "vertical" && (!cfg.production.shortsEnabled || !order.assets?.verticalClip)) return;
-  const roles = orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
+  const roles = storyRoles(order, orientation);
   const dir = `video/${order.id}`;
   const results = await Promise.all(roles.map(async (role) => {
     try {
@@ -551,6 +583,7 @@ async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
 
 async function stepVisuals(order: OrderRecord, cfg: AiConfig) {
   await ensureCardLines(order, cfg);
+  await ensureLyricImages(order, cfg);
   // Scenes are generated only when the worker can montage them (otherwise they would be wasted).
   const story = (await workerFeatures()).storyScenes === true;
   await Promise.all([
@@ -890,11 +923,8 @@ async function recoverRawToken(order: OrderRecord): Promise<string | null> {
   return match?.metadata?.rawToken ?? null;
 }
 
-async function stepEmail(order: OrderRecord) {
-  if (order.emailSentAt) {
-    await save(order, "completed");
-    return;
-  }
+/** Sends the "your song is ready" e-mail over SMTP; throws when it was not sent. */
+export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> {
   const token = await recoverRawToken(order);
   if (!token) throw new Error("Brak tokenu zamówienia — nie można zbudować linku w e-mailu.");
   const orderUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/zamowienie/${token}`;
@@ -912,6 +942,32 @@ async function stepEmail(order: OrderRecord) {
     occasionLabel: occasionLabel(order),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");
+}
+
+/**
+ * The Railway runner cannot open SMTP connections (blocked on its plan), so it asks the
+ * site (Vercel) to send the e-mail and waits for the answer.
+ */
+async function sendReadyEmailViaSite(orderId: string): Promise<void> {
+  const endpoint = `${internalBaseUrl()}/api/production/email`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${internalSecret()}` },
+    body: JSON.stringify({ orderId }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (response.ok) return;
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  throw new Error(`Wysyłka e-maila przez stronę nie powiodła się (HTTP ${response.status}): ${body?.error ?? "brak szczegółów"}`);
+}
+
+async function stepEmail(order: OrderRecord) {
+  if (order.emailSentAt) {
+    await save(order, "completed");
+    return;
+  }
+  if (process.env.EMAIL_VIA_SITE === "true") await sendReadyEmailViaSite(order.id);
+  else await sendReadyEmailForOrder(order);
   await save(order, "completed", { emailSentAt: new Date().toISOString(), lastError: undefined });
 }
 

@@ -4,6 +4,8 @@
  * Needs the same environment variables as the web app.
  */
 process.env.PRODUCTION_RUNNER ??= "true";
+// Railway blocks outbound SMTP on Hobby, so the site (Vercel) sends the e-mails.
+process.env.EMAIL_VIA_SITE ??= "true";
 
 const { startRunner } = await import("@/workflows/production/runner");
 

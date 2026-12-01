@@ -264,6 +264,8 @@ export function buildScenePrompt(cfg: AiConfig, params: {
   performance?: Performance;
   customScene?: string;
   orientation?: "horizontal" | "vertical";
+  /** For lyric scenes: the picture chosen from the passage of the song. */
+  lyricImage?: string;
 }): string {
   const sc = cfg.scenes;
   const { role, seed } = params;
@@ -290,6 +292,8 @@ export function buildScenePrompt(cfg: AiConfig, params: {
     case "finale":
       subject = `${pick(sc.finales, seed, "finale")} ${sc.noPeople}`;
       break;
+    default:
+      subject = fill(sc.lyricSubject, { image: JSON.stringify(params.lyricImage ?? ""), noPeople: sc.noPeople });
   }
   return [subject, sc.style, direction, frame].filter(Boolean).join(" ");
 }

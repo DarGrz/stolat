@@ -35,7 +35,7 @@ export interface PromptPreview {
   cardCheck: string;
   animation16x9: string;
   animation9x16: string;
-  scenes: Record<SceneRole, string>;
+  scenes: Record<string, string>;
 }
 
 export function renderPromptPreview(cfg: AiConfig, sample: PreviewSample): PromptPreview {
@@ -79,6 +79,12 @@ export function renderPromptPreview(cfg: AiConfig, sample: PreviewSample): Promp
     scenes: {
       occasion: scene("occasion"), mood: scene("mood"), interest: scene("interest"),
       performers: scene("performers"), finale: scene("finale"),
+      [`z tekstu — wybór obrazów${cfg.production.lyricScenesEnabled ? "" : " (wyłączone)"}`]: cfg.scenes.lyricPicker,
+      "z tekstu — przykład": buildScenePrompt(cfg, {
+        role: "lyric-0", seed: `${seed}:horizontal:lyric-0`, recipientType: type,
+        occasion: occasionLabel, hobbies: sample.hobbies || undefined, orientation: "horizontal",
+        lyricImage: "A cup of coffee going cold next to a slice of cake on a festively laid table.",
+      }),
     },
   };
 }

@@ -340,3 +340,40 @@ export async function inflectCardLinesWithOpenAI(cfg: AiConfig, input: {
     usage: { model, inputTokens: inTok, outputTokens: outTok, usd: textTokensUsd(inTok, outTok) },
   };
 }
+
+/** One picture description per passage of the verses, in order (for the lyric scenes). */
+export async function pickLyricImagesWithOpenAI(cfg: AiConfig, input: {
+  passages: string[];
+  occasion?: string;
+  hobbies?: string;
+}): Promise<{ images: string[]; usage: Usage }> {
+  const client = getOpenAI();
+  if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
+  const model = cfg.models.text;
+  const res = await client.responses.create({
+    model,
+    instructions: cfg.scenes.lyricPicker,
+    input: JSON.stringify(input),
+    text: {
+      format: {
+        type: "json_schema",
+        name: "lyric_images",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: { images: { type: "array", items: { type: "string" } } },
+          required: ["images"],
+          additionalProperties: false,
+        },
+      },
+    },
+  });
+  const raw = JSON.parse(res.output_text) as { images: string[] };
+  const images = raw.images.map((i) => i.replace(/\s+/g, " ").trim().slice(0, 400));
+  if (images.length !== input.passages.length || images.some((i) => !i)) {
+    throw new Error(`Model zwrócił ${images.length} obrazów dla ${input.passages.length} fragmentów tekstu.`);
+  }
+  const inTok = res.usage?.input_tokens ?? 0;
+  const outTok = res.usage?.output_tokens ?? 0;
+  return { images, usage: { model, inputTokens: inTok, outputTokens: outTok, usd: textTokensUsd(inTok, outTok) } };
+}
