@@ -30,6 +30,10 @@ describe("film motif", () => {
     const gift = pickSurpriseGift("order-1");
     expect(motifScene({ motif: { kind: "niespodzianka", text: gift.label } })).toContain(gift.scene);
     expect(createOrderSchema.safeParse({ ...base, motif: "niespodzianka" }).success).toBe(true);
+    // What the person loves (customer's description) becomes the surprise, the drawn gift is the fallback.
+    const fromLikes = motifScene({ motif: { kind: "niespodzianka", text: gift.label }, hobbies: "Kocha motocykle" });
+    expect(fromLikes).toContain("Kocha motocykle");
+    expect(fromLikes).toContain(gift.scene);
   });
 
   it("needs a description for the customer's own idea", () => {
