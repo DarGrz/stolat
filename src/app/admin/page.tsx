@@ -12,6 +12,7 @@ import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
 import { instagramConfig, instagramEnabled, visibleSocialPublications } from "@/services/facebook/instagram-service";
+import { sourceLabel } from "@/lib/attribution";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,17 @@ export default async function AdminDashboardPage() {
   });
   const shortsToLink = orders.filter((o) => o.youtubeShortResult?.videoId && o.youtubeResult?.videoId && !o.youtubeShortResult.relatedLinkedAt).length;
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid" && !o.createdByAdmin);
+  // Where customers come from: orders started (form sent) and paid, per source.
+  const bySource = new Map<string, { started: number; paid: number }>();
+  for (const o of orders) {
+    if (o.createdByAdmin || !o.visitor) continue;
+    const key = sourceLabel(o.visitor);
+    const row = bySource.get(key) ?? { started: 0, paid: 0 };
+    row.started++;
+    if (o.paymentStatus === "paid") row.paid++;
+    bySource.set(key, row);
+  }
+  const sources = [...bySource.entries()].sort((a, b) => b[1].paid - a[1].paid || b[1].started - a[1].started);
   let facebookNotice: string | null = null;
   try {
     if (!facebookConfig()) facebookNotice = "Publikacja na Facebooku jest wyłączona.";
@@ -98,6 +110,32 @@ export default async function AdminDashboardPage() {
               {APP_CONFIG.musicProvider}
             </p>
           </div>
+        </section>
+
+        <section className="admin-card rounded-2xl p-4 sm:p-6">
+          <h2 className="text-xl font-bold mb-1">Skąd przychodzą klienci</h2>
+          <p className="admin-muted text-sm mb-4">
+            Ostatnie zamówienia według źródła wejścia na stronę (linki z UTM, kliknięcia reklam, strona, z której przyszli).
+          </p>
+          {sources.length ? (
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr><th className="py-1.5 pr-4">Źródło</th><th className="py-1.5 pr-4">Wysłane formularze</th><th className="py-1.5 pr-4">Opłacone</th><th className="py-1.5">Konwersja</th></tr>
+              </thead>
+              <tbody>
+                {sources.map(([label, s]) => (
+                  <tr key={label}>
+                    <td className="py-1.5 pr-4 font-semibold">{label}</td>
+                    <td className="py-1.5 pr-4">{s.started}</td>
+                    <td className="py-1.5 pr-4">{s.paid}</td>
+                    <td className="py-1.5">{Math.round((s.paid / s.started) * 100)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="admin-muted text-sm">Brak danych — źródła zapisują się od tej wersji, przy nowych zamówieniach.</p>
+          )}
         </section>
 
         <section className="admin-card rounded-2xl p-4 sm:p-6">

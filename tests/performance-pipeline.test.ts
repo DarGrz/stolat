@@ -25,7 +25,6 @@ const order: OrderRecord = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.snapshots.length = 0;
-  vi.stubEnv("PERFORMER_ENTRANCE_ENABLED", "true");
   mocks.claim.mockImplementation(async (claimed: OrderRecord, _from: string, to: OrderRecord["productionState"]) => {
     claimed.productionState = to;
     return true;
@@ -71,9 +70,8 @@ describe("production performer lineup", () => {
     expect(saved?.assets?.short9x16).toBeUndefined();
   });
 
-  it("keeps the existing production behavior while the feature is disabled", async () => {
-    vi.stubEnv("PERFORMER_ENTRANCE_ENABLED", "false");
-    mocks.find.mockResolvedValue(structuredClone(order));
+  it("leaves admin films made without singers as they are", async () => {
+    mocks.find.mockResolvedValue({ ...structuredClone(order), createdByAdmin: true });
     expect(await advanceProduction(order.id)).toBe(true);
     expect(mocks.snapshots.at(-1)?.performance).toBeUndefined();
     expect(mocks.submit.mock.calls[0][0].musicPrompt).toContain("male lead vocal only");

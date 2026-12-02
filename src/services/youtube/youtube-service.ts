@@ -183,3 +183,18 @@ export async function getYouTubeVideoStatus(videoId: string) {
 
   return res.data.items?.[0] ?? null;
 }
+
+/** Hides an older film (set to private) when a corrected version replaces it. */
+export async function hideYouTubeVideo(videoId: string): Promise<{ ok: boolean; error?: string }> {
+  const client = getOAuth2Client();
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN;
+  if (!client || !refreshToken) return { ok: false, error: "Brak konfiguracji OAuth YouTube." };
+  try {
+    client.setCredentials({ refresh_token: refreshToken });
+    const youtube = google.youtube({ version: "v3", auth: client });
+    await youtube.videos.update({ part: ["status"], requestBody: { id: videoId, status: { privacyStatus: "private" } } });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Nie udało się ukryć filmu na YouTube." };
+  }
+}

@@ -41,3 +41,18 @@ export const adminOrderSchema = z
   });
 
 export type AdminOrderInput = z.infer<typeof adminOrderSchema>;
+
+/** Corrected order data from the admin panel, for producing and sending the film again. */
+export const redoOrderSchema = z.object({
+  occasionType: occasionSchema,
+  customOccasion: z.string().trim().max(100).transform((v) => v || undefined).optional(),
+  recipientType: z.enum(RECIPIENT_TYPES, { error: "Wybierz, dla kogo jest piosenka." }),
+  recipientName: z.string().trim().min(2, "Podaj imię solenizanta (min. 2 znaki).").max(60).transform(capitalizeName),
+  senderName: z.string().trim().max(80).transform((v) => (v ? capitalizeFirst(v) : undefined)).optional(),
+  age: z.number().int().min(1).max(120).nullable().optional(),
+  hobbies: z.string().trim().max(400).transform((v) => v || undefined).optional(),
+  mood: songMoodSchema,
+  email: z.string().trim().email("Podaj poprawny adres e-mail.").max(160),
+});
+
+export type RedoOrderInput = z.infer<typeof redoOrderSchema>;

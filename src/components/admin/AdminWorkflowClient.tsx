@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { RedoOrderForm } from "@/components/admin/RedoOrderForm";
 import { formatPricePln } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
 import type { OrderRecord } from "@/types/order";
+import { sourceLabel } from "@/lib/attribution";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { FacebookPublication } from "@/workflows/production/facebook";
 
@@ -49,6 +51,48 @@ function costSummary(order: OrderRecord): string {
   return Object.entries(by)
     .map(([p, usd]) => `${p} $${usd.toFixed(3)}`)
     .join(" · ");
+}
+
+/** Short device name from the browser's user agent. */
+function deviceName(ua?: string): string | undefined {
+  if (!ua) return undefined;
+  const os = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "inne";
+  const app = /FBAN|FBAV|FB_IAB/.test(ua) ? " · apka Facebook" : /Instagram/.test(ua) ? " · apka Instagram" : /TikTok|musical_ly/i.test(ua) ? " · apka TikTok" : "";
+  return os + app;
+}
+
+/** E-mail, IP, device and source of the buyer, and how many other orders share the e-mail or IP. */
+function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[] }) {
+  if (order.createdByAdmin) return null;
+  const v = order.visitor;
+  const email = order.email?.trim().toLowerCase();
+  const sameEmail = email ? orders.filter((o) => o.id !== order.id && o.email?.trim().toLowerCase() === email).length : 0;
+  const sameIp = v?.ip ? orders.filter((o) => o.id !== order.id && o.visitor?.ip === v.ip).length : 0;
+  return (
+    <div className="mt-1.5 space-y-0.5 text-xs font-normal">
+      <div className="wrap-anywhere">{order.email}</div>
+      <div className="admin-muted">
+        {new Date(order.createdAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+        {v?.ip ? ` · IP ${v.ip}` : ""}
+        {deviceName(v?.userAgent) ? ` · ${deviceName(v?.userAgent)}` : ""}
+      </div>
+      <div>
+        Źródło: <span className="font-semibold">{v ? sourceLabel(v) : "brak danych"}</span>
+        {v?.referrer && v.referrer !== v.source ? <span className="admin-muted"> (z {v.referrer})</span> : null}
+      </div>
+      {(sameEmail > 0 || sameIp > 0) && (
+        <div className="font-semibold text-amber-900">
+          {[sameEmail && `ten sam e-mail: ${sameEmail} inne`, sameIp && `to samo IP: ${sameIp} inne`].filter(Boolean).join(" · ")}
+        </div>
+      )}
+      {/* Orders from the step-by-step form (they carry `visitor`) get name forms from the names table. */}
+      {v && !order.nameForms && (
+        <div className="font-semibold text-amber-900">
+          Imię spoza słownika ({order.recipientType === undefined ? "płeć nieznana" : order.recipientType}): sprawdź odmianę w tekście i na kartce
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function AdminWorkflowClient({ initialOrders, facebookPublications }: { initialOrders: OrderRecord[]; facebookPublications: FacebookPublication[] }) {
@@ -158,6 +202,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         {order.lyricsResult.title}
                       </div>
                     )}
+                    <BuyerInfo order={order} orders={orders} />
                   </td>
                   <td className="py-3 pr-4">{order.occasionType}</td>
                   <td className="py-3 pr-4">
@@ -236,6 +281,18 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         YouTube ↗
                       </a>
                     )}
+                    {order.redo && (
+                      <div className="mt-1.5 text-xs font-semibold text-amber-900">
+                        Poprawione i wysłane ponownie{order.redo.count > 1 ? ` (${order.redo.count}×)` : ""}: {new Date(order.redo.at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+                      </div>
+                    )}
+                    <RedoOrderForm
+                      order={order}
+                      onDone={(updated, message) => {
+                        if (updated) setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+                        setFeedback(message);
+                      }}
+                    />
                   </td>
                 </tr>
               );

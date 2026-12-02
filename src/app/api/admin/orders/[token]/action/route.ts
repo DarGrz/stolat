@@ -4,6 +4,10 @@ import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { kickFacebookPublication, kickProduction } from "@/workflows/production/pipeline";
 import { retryFacebookPublication } from "@/workflows/production/facebook";
 import { SOCIAL_KINDS, type SocialKind } from "@/lib/facebook-publication";
+import { redoOrderSchema } from "@/lib/validation/admin-order";
+import { genderOf, lookupName } from "@/lib/names";
+import { hideYouTubeVideo } from "@/services/youtube/youtube-service";
+import { RECIPIENT_PROFILES } from "@/workflows/production/profiles";
 import type { OrderRecord } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -84,7 +88,19 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     return NextResponse.json({ error: "Zamówienie nie jest opłacone." }, { status: 409 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string; linked?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string; linked?: boolean; data?: unknown };
+  const inProgress = ["lyrics_generating", "audio_generating", "video_rendering", "youtube_uploading", "email_sending"];
+  const busy = inProgress.includes(order.productionState ?? "") && Date.now() - new Date(order.updatedAt).getTime() < 5 * 60 * 1000;
+  if (body.action === "redo") {
+    const parsed = redoOrderSchema.safeParse(body.data);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || "Nieprawidłowe dane." }, { status: 400 });
+    }
+    if (busy) return NextResponse.json({ error: "Film właśnie powstaje — spróbuj za kilka minut." }, { status: 409 });
+    const warnings = await redo(order, parsed.data);
+    await kickProduction(order.id);
+    return NextResponse.json({ ok: true, order, warnings });
+  }
   if (body.action === "short_related") {
     // Only a note for the admin: the link itself is set by hand in YouTube Studio.
     if (!order.youtubeShortResult?.videoId || typeof body.linked !== "boolean") {
@@ -118,9 +134,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     return NextResponse.json({ error: "Można ponowić tylko nieudany Short po przesłaniu pełnego filmu na YouTube." }, { status: 409 });
   }
 
-  const inProgress = ["lyrics_generating", "audio_generating", "video_rendering", "youtube_uploading", "email_sending"];
-  const idleMs = Date.now() - new Date(order.updatedAt).getTime();
-  if (inProgress.includes(order.productionState ?? "") && idleMs < 5 * 60 * 1000) {
+  if (busy) {
     return NextResponse.json({ error: "Ten etap właśnie trwa — spróbuj za kilka minut." }, { status: 409 });
   }
 
@@ -134,4 +148,54 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
   await kickProduction(order.id);
 
   return NextResponse.json({ ok: true, order });
+}
+
+/**
+ * Corrected data, then the whole film again: new lyrics, music, cards, film and YouTube
+ * upload, and an e-mail that apologises and replaces the old link. The old YouTube films are
+ * hidden. A redone film is always the customer's version: no ad graphic, no "Subskrybuj".
+ */
+async function redo(order: OrderRecord, data: import("@/lib/validation/admin-order").RedoOrderInput): Promise<string[]> {
+  const warnings: string[] = [];
+  for (const old of [order.youtubeResult?.videoId, order.youtubeShortResult?.videoId]) {
+    if (!old) continue;
+    const hidden = await hideYouTubeVideo(old);
+    if (!hidden.ok) warnings.push(`Nie udało się ukryć starego filmu ${old} na YouTube: ${hidden.error}`);
+  }
+  const known = lookupName(data.recipientName, genderOf(data.recipientType));
+  Object.assign(order, {
+    occasionType: data.occasionType,
+    customOccasion: data.occasionType === "custom" ? data.customOccasion : undefined,
+    recipientType: data.recipientType,
+    recipientName: known?.nominative ?? data.recipientName,
+    nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
+    senderName: data.senderName,
+    age: data.age ?? null,
+    hobbies: data.hobbies,
+    mood: data.mood,
+    email: data.email,
+  } satisfies Partial<OrderRecord>);
+  // Singers keep their kind; the lead is again the opposite sex of the (maybe corrected) recipient.
+  if (order.performance) order.performance = { ...order.performance, lead: RECIPIENT_PROFILES[data.recipientType].vocal };
+  order.subscribeButton = false;
+  order.lyricsResult = undefined;
+  order.musicJob = undefined;
+  order.lyricImages = undefined;
+  order.cardLines = undefined;
+  order.assets = {};
+  order.assetsPurgedAt = undefined;
+  order.publishHold = undefined;
+  // The film is made with the current AI configuration, not the one of the first attempt.
+  order.aiConfig = undefined;
+  order.youtubeResult = undefined;
+  order.youtubeShortResult = undefined;
+  order.emailSentAt = undefined;
+  order.redo = { at: new Date().toISOString(), count: (order.redo?.count ?? 0) + 1 };
+  order.productionState = "paid";
+  order.fulfillmentStatus = "queued";
+  order.pipelineAttempts = 0;
+  order.lastError = undefined;
+  order.updatedAt = new Date().toISOString();
+  await orderStore.saveAsync(order);
+  return warnings;
 }

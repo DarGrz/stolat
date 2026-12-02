@@ -27,7 +27,7 @@ export interface Usage {
 
 const SECTION_ORDER = ["chorus", "verse 1", "chorus", "verse 2", "chorus", "bridge", "chorus", "final chorus"];
 
-export function validateOpenAILyrics(lyrics: string, recipientName: string, bannedPhrases: readonly string[]): string[] {
+export function validateOpenAILyrics(lyrics: string, recipientName: string, bannedPhrases: readonly string[], vocative?: string): string[] {
   const errors: string[] = [];
   const sections: Array<{ tag: string; lines: string[] }> = [];
   for (const raw of lyrics.split("\n")) {
@@ -45,8 +45,9 @@ export function validateOpenAILyrics(lyrics: string, recipientName: string, bann
     if (s.lines.length !== 4) errors.push(`Sekcja [${s.tag}] musi mieć dokładnie 4 wersy (ma ${s.lines.length}).`);
   }
   const chorus = sections.find((s) => s.tag === "chorus");
-  const stem = recipientName.trim().toLowerCase().slice(0, Math.max(3, recipientName.trim().length - 2));
-  if (!chorus || !chorus.lines.join(" ").toLowerCase().includes(stem)) {
+  const stems = [recipientName, vocative].filter((n): n is string => Boolean(n?.trim()))
+    .map((n) => n.trim().toLowerCase().slice(0, Math.max(3, n.trim().length - 2)));
+  if (!chorus || !stems.some((stem) => chorus.lines.join(" ").toLowerCase().includes(stem))) {
     errors.push("Imię solenizanta (w poprawnej formie) musi pojawić się w refrenie.");
   }
   const lower = lyrics.toLowerCase();
@@ -60,6 +61,8 @@ export function validateOpenAILyrics(lyrics: string, recipientName: string, bann
 /** The order data the lyrics model receives (also shown in the admin preview). */
 export function lyricsRequestData(input: {
   recipientName: string;
+  /** How the song addresses the recipient ("Krzysiu"), from the names table. */
+  vocative?: string;
   occasion?: string;
   relation: string;
   age?: number | null;
@@ -70,6 +73,7 @@ export function lyricsRequestData(input: {
 }): string {
   return JSON.stringify({
     imie_solenizanta: input.recipientName,
+    ...(input.vocative ? { zwracaj_sie_do_solenizanta: input.vocative } : {}),
     okazja: input.occasion ?? null,
     relacja: input.relation,
     wiek: input.age ?? null,
@@ -88,6 +92,7 @@ export function lyricsUserMessage(cfg: AiConfig, input: Parameters<typeof lyrics
 
 export async function generateLyricsWithOpenAI(cfg: AiConfig, input: {
   recipientName: string;
+  vocative?: string;
   occasion?: string;
   relation: string;
   age?: number | null;
@@ -132,7 +137,7 @@ export async function generateLyricsWithOpenAI(cfg: AiConfig, input: {
     usage.push({ model, inputTokens: inTok, outputTokens: outTok, usd: textTokensUsd(inTok, outTok) });
     try {
       const parsed = JSON.parse(res.output_text) as { title: string; lyrics: string };
-      const errors = validateOpenAILyrics(parsed.lyrics, input.recipientName, cfg.lyrics.bannedPhrases);
+      const errors = validateOpenAILyrics(parsed.lyrics, input.recipientName, cfg.lyrics.bannedPhrases, input.vocative);
       last = { title: parsed.title.trim(), lyrics: parsed.lyrics.trim(), errors };
       if (errors.length === 0) return { ...last, attempts: attempt, usage };
     } catch (err) {

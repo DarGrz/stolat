@@ -68,6 +68,9 @@ type DbProductionRow = {
     jobIds?: OrderRecord["jobIds"];
     youtubeShortResult?: OrderRecord["youtubeShortResult"];
     pipelineAttempts?: number;
+    visitor?: OrderRecord["visitor"];
+    nameForms?: OrderRecord["nameForms"];
+    redo?: OrderRecord["redo"];
   } | null;
 };
 
@@ -116,6 +119,9 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     jobIds: extra.jobIds,
     youtubeShortResult: extra.youtubeShortResult,
     pipelineAttempts: extra.pipelineAttempts,
+    visitor: extra.visitor,
+    nameForms: extra.nameForms,
+    redo: extra.redo,
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -214,6 +220,9 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             jobIds: order.jobIds,
             youtubeShortResult: order.youtubeShortResult,
             pipelineAttempts: order.pipelineAttempts,
+            visitor: order.visitor,
+            nameForms: order.nameForms,
+            redo: order.redo,
           },
           updated_at: order.updatedAt,
         },

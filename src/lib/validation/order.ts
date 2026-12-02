@@ -26,8 +26,16 @@ export const songMoodSchema = z.enum([
   "uroczysta",
 ]);
 
+/** First page of the visit, sent by the order form (see lib/attribution). */
+const entrySchema = z.object({
+  search: z.string().max(500).optional(),
+  referrer: z.string().max(500).optional(),
+  landing: z.string().max(120).optional(),
+}).optional().catch(undefined);
+
 export const createOrderSchema = z
   .object({
+    entry: entrySchema,
     occasionType: occasionSchema.default("custom"),
     recipientType: recipientTypeSchema.optional(),
     customOccasion: z.string().trim().max(100).transform((value) => value || undefined).optional(),

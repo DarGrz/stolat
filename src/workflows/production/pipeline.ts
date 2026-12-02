@@ -264,7 +264,9 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
   if (provider.name === "mock" && process.env.NODE_ENV === "production") {
     throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
   }
-  if (!order.performance && process.env.PERFORMER_ENTRANCE_ENABLED === "true") {
+  // Customer films always get singers, drawn like "Losowo" in the admin panel (solo, duet or
+  // with a band; the lead is the opposite sex of the recipient).
+  if (!order.performance && !order.createdByAdmin) {
     order.performance = order.musicJob
       ? { kind: "solo", lead: profile.vocal }
       : selectPerformance(order.id, profile.vocal);
@@ -284,6 +286,7 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
     if (getOpenAI()) {
       const res = await generateLyricsWithOpenAI(cfg, {
         recipientName: order.recipientName,
+        vocative: order.nameForms?.vocative,
         occasion: order.occasionType === "custom" && !order.customOccasion ? undefined : occasionLabel(order),
         relation: profile.relation,
         age: order.age,
@@ -630,7 +633,8 @@ async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
       sender: order.senderName?.trim() || undefined,
     });
     logUsage(order, "card-lines", usage);
-    order.cardLines = lines;
+    // A name from the names table is printed in its known form, not the model's guess.
+    order.cardLines = order.nameForms ? { ...lines, recipient: `dla ${order.nameForms.genitive}` } : lines;
     await orderStore.saveAsync(order);
   } catch (err) {
     console.error(`[pipeline] ${order.id} card lines inflection failed (models will inflect):`, err);
@@ -794,7 +798,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   // Only when the typography failed verification does the worker draw the name.
   const nameInGraphic = order.assets?.textInGraphic !== false;
   // Admin films only: our ad graphic over the end of the Short, each film the next one in turn.
-  const endCard = order.createdByAdmin && verticalSigned
+  const endCard = order.createdByAdmin && !order.redo && verticalSigned
     ? await orderStore.countAdminFilmsBefore(order.createdAt).catch((e) => {
         console.warn(`[pipeline] ${order.id} end card skipped:`, e);
         return undefined;
@@ -817,7 +821,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       verticalStory: story9x16,
       shortSeconds: cfg.production.shortSeconds,
       // Admin films: animated "Subskrybuj" button in the 16:9 film (ignored by older workers).
-      subscribeButton: Boolean(order.subscribeButton),
+      subscribeButton: Boolean(order.subscribeButton && !order.redo),
       endCard,
       allowShorts: false,
   });
@@ -1087,6 +1091,7 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),
     share: shareLinks(order),
+    corrected: Boolean(order.redo),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");
 }

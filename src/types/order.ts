@@ -92,6 +92,18 @@ export interface OrderRecord {
   termsVersion: string;
   facebookConsentVersion?: string;
   performance?: Performance;
+  /** Who placed the order: IP and device at checkout, and where they came from (admin panel only). */
+  visitor?: import("@/lib/attribution").Visitor;
+  /**
+   * The name from the names table at checkout: "dla kogo" for the card and the form the song
+   * addresses. Missing for names outside the table (they are used as typed).
+   */
+  nameForms?: { genitive: string; vocative: string };
+  /**
+   * The admin corrected the order and produced the film again: the customer gets the new film
+   * with an apology, without our ad graphic or "Subskrybuj" button.
+   */
+  redo?: { at: string; count: number };
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */

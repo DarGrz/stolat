@@ -234,6 +234,8 @@ export async function sendOrderConfirmationEmail(params: {
   }
 }
 
+const CORRECTED_TEXT = "Czasem zdarza się, że coś pójdzie nie tak, dlatego przesyłamy Ci nową, poprawioną wersję piosenki. Ten link zastępuje poprzedni.";
+
 export async function sendSongReadyEmail(params: {
   to: string;
   recipientName: string;
@@ -251,6 +253,8 @@ export async function sendSongReadyEmail(params: {
   occasionLabel?: string;
   /** Wishes with the film link for the person celebrating (SMS page and WhatsApp). */
   share?: { smsUrl: string; whatsappUrl: string; filmUrl: string };
+  /** A corrected film sent again after the admin fixed the order: apologise and explain. */
+  corrected?: boolean;
 }): Promise<EmailSendResult> {
   const transporter = getTransporter();
   if (!transporter) {
@@ -374,8 +378,10 @@ export async function sendSongReadyEmail(params: {
       from: fromAddr,
       replyTo: APP_CONFIG.supportEmail,
       to: params.to,
-      subject: `Twoja piosenka „${params.songTitle}” jest gotowa!`,
-      text: `Cześć!\n\nTwoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\nPobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nWyślij film z życzeniami SMS-em: ${params.share.smsUrl}\nLink do filmu dla obdarowanej osoby: ${params.share.filmUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
+      subject: params.corrected
+        ? `Nowa, poprawiona wersja piosenki „${params.songTitle}”`
+        : `Twoja piosenka „${params.songTitle}” jest gotowa!`,
+      text: `Cześć!\n\n${params.corrected ? `${CORRECTED_TEXT}\n\n` : ""}Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\nPobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nWyślij film z życzeniami SMS-em: ${params.share.smsUrl}\nLink do filmu dla obdarowanej osoby: ${params.share.filmUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
       attachments: [
         await brandLogoAttachment(),
         ...(params.thumbnailAttachment
@@ -390,9 +396,13 @@ export async function sendSongReadyEmail(params: {
         : []),
       ],
       html: wrapBrandHtml({
-        preheader: `Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa!`,
-        heading: "Twoja piosenka jest gotowa! &#127881;",
-        lead: "Z radością przekazujemy Ci link do wyjątkowego filmu z muzycznymi życzeniami od <strong>StoLatCi.pl</strong>.",
+        preheader: params.corrected
+          ? `Przesyłamy nową, poprawioną wersję piosenki dla ${params.recipientName}.`
+          : `Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa!`,
+        heading: params.corrected ? "Nowa wersja Twojej piosenki &#127881;" : "Twoja piosenka jest gotowa! &#127881;",
+        lead: params.corrected
+          ? `${escapeHtml(CORRECTED_TEXT)} Przepraszamy za kłopot i życzymy wielu wzruszeń!`
+          : "Z radością przekazujemy Ci link do wyjątkowego filmu z muzycznymi życzeniami od <strong>StoLatCi.pl</strong>.",
         bodyHtml,
       }),
     });

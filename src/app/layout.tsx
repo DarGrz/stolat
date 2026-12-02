@@ -4,6 +4,7 @@ import "./globals.css";
 import { APP_CONFIG } from "@/lib/config";
 import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
 import { CookieConsent } from "@/components/consent/CookieConsent";
+import { EntryCapture } from "@/components/EntryCapture";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className="antialiased selection:bg-[#d8b06a]/30 selection:text-white">
         {children}
         <CookieConsent />
+        <EntryCapture />
       </body>
     </html>
   );

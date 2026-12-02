@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { APP_CONFIG, FACEBOOK_CONSENT_VERSION } from "@/lib/config";
+import { genderOf, lookupName } from "@/lib/names";
 import { orderStore } from "@/lib/orders-store";
 import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
   const recipientType = resolveRecipientType(input.recipientType, input.recipientName);
   const id = randomUUID();
+  const known = lookupName(input.recipientName, genderOf(recipientType));
   // The lead singer is always the opposite sex of the recipient (a duet is a man and a woman).
   const lead = RECIPIENT_PROFILES[recipientType].vocal;
   const performance = input.performers === "none" ? undefined
@@ -42,7 +44,8 @@ export async function POST(req: Request) {
       occasionType: input.occasionType,
       customOccasion: input.occasionType === "custom" ? input.customOccasion : undefined,
       recipientType,
-      recipientName: input.recipientName,
+      recipientName: known?.nominative ?? input.recipientName,
+      nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
       senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,

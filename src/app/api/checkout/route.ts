@@ -1,3 +1,4 @@
+import { genderOf, lookupName } from "@/lib/names";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import Stripe from "stripe";
@@ -9,6 +10,7 @@ import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
+import { parseEntry } from "@/lib/attribution";
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
         );
       }
     }
+    // The customer clicks who the song is for; the names table gives the right forms of the name.
+    const known = input.recipientType ? lookupName(input.recipientName, genderOf(input.recipientType)) : null;
     const rawToken = generateOrderToken();
     const tokenHash = hashToken(rawToken);
     const now = new Date().toISOString();
@@ -56,7 +60,8 @@ export async function POST(request: Request) {
       occasionType: input.occasionType,
       recipientType: input.recipientType,
       customOccasion: input.customOccasion,
-      recipientName: input.recipientName,
+      recipientName: known?.nominative ?? input.recipientName,
+      nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
       senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,
@@ -76,6 +81,12 @@ export async function POST(request: Request) {
       termsVersion: APP_CONFIG.termsVersion,
       facebookConsentVersion: input.allowPublicDistribution ? input.facebookConsentVersion : undefined,
       accessTokenEnc: encryptSecret(rawToken),
+      // Shown only in the admin panel: to see where buyers come from and spot repeat buyers.
+      visitor: {
+        ip: getClientIp(request) === "unknown" ? undefined : getClientIp(request).slice(0, 64),
+        userAgent: request.headers.get("user-agent")?.slice(0, 300) || undefined,
+        ...parseEntry(input.entry, new URL(APP_CONFIG.siteUrl).hostname),
+      },
       createdAt: now,
       updatedAt: now,
     });
