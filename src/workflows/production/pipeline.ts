@@ -44,8 +44,22 @@ import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import { aiConfigForOrder } from "@/lib/ai-config/store";
 import { surpriseScene } from "@/lib/surprise-gifts";
 import { findProfanity } from "@/lib/moderation/profanity";
+import { filmUrl, sendSmsUrl, shareMessage } from "@/lib/share-link";
 import { moderateFields } from "@/lib/moderation/moderate";
 import type { OrderRecord } from "@/types/order";
+
+/**
+ * "Wyślij życzenia z teledyskiem" in the delivery e-mail: the wishes with the YouTube link to
+ * copy right from the e-mail, and the page with a copy button (none when links cannot be signed).
+ */
+function sendWishesLink(order: OrderRecord): { sendUrl: string; message: string } | undefined {
+  try {
+    return { sendUrl: sendSmsUrl(order.id), message: shareMessage(order, order.youtubeResult?.url || filmUrl(order.id)) };
+  } catch (err) {
+    console.error(`[pipeline] ${order.id} send-wishes link skipped:`, err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}
 
 /**
  * Fully automatic production pipeline. Each call to `advanceProduction` runs at most ONE
@@ -1116,6 +1130,7 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),
     corrected: Boolean(order.redo),
+    share: sendWishesLink(order),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");
 }
