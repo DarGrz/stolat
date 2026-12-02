@@ -89,7 +89,11 @@ export function OrderForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step < SUMMARY) return next();
+    if (step < SUMMARY) {
+      // "Ali", "krzyska" → the name as it is written ("Ala", "Krzysiek").
+      if (step === 2 && known) setName(known.nominative);
+      return next();
+    }
     const custom = occasion === "Inna okazja" ? customOccasion.trim() : occasion === "Bez okazji" ? "" : occasion;
     const occasionType = occasion === "Urodziny" ? "urodziny" : custom.toLowerCase() === "imieniny" ? "imieniny" : "custom";
     setBusy(true);

@@ -12,6 +12,7 @@ describe("lookupName", () => {
     expect(lookupName("kaski", "female")?.nominative).toBe("Kaśka");
     expect(lookupName("KRZYSKA", "male")?.nominative).toBe("Krzysiek");
     expect(lookupName("lukasz", "male")?.nominative).toBe("Łukasz");
+    expect(lookupName("Ali", "female")?.nominative).toBe("Ala");
   });
 
   it("uses the chosen gender to tell names apart", () => {
