@@ -86,6 +86,11 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
           {[sameEmail && `ten sam e-mail: ${sameEmail} inne`, sameIp && `to samo IP: ${sameIp} inne`].filter(Boolean).join(" · ")}
         </div>
       )}
+      {order.paymentReminderAt && (
+        <div className="admin-muted">
+          Przypomnienie o płatności: {new Date(order.paymentReminderAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+        </div>
+      )}
       {/* Orders from the step-by-step form (they carry `visitor`) get name forms from the names table. */}
       {v && !order.nameForms && (
         <div className="font-semibold text-amber-900">

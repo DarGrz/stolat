@@ -31,6 +31,8 @@ describe("payuPaysFor", () => {
 
   it("matches our order, amount, currency and point of sale", () => {
     expect(payuPaysFor(order, payment, "300746")).toBe(true);
+    expect(payuPaysFor(order, { ...payment, extOrderId: "o-1.mx3k2" }, "300746")).toBe(true);
+    expect(payuPaysFor(order, { ...payment, extOrderId: "o-12" }, "300746")).toBe(false);
   });
 
   it("rejects another order, a smaller amount or another point of sale", () => {

@@ -85,7 +85,8 @@ export async function confirmCheckoutSession(
 
 /** A PayU payment that really pays for this order: our order id, our amount, PLN, our point of sale. */
 export function payuPaysFor(order: OrderRecord, payment: PayUOrder, posId: string): boolean {
-  return payment.extOrderId === order.id
+  // A repeated payment (reminder link) uses "<order id>.<suffix>".
+  return (payment.extOrderId === order.id || Boolean(payment.extOrderId?.startsWith(`${order.id}.`)))
     && (!payment.merchantPosId || payment.merchantPosId === posId)
     && Number(payment.totalAmount) === order.amountGrosze
     && payment.currencyCode === "PLN";

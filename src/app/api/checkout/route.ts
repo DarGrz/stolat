@@ -1,7 +1,6 @@
 import { genderOf, lookupName } from "@/lib/names";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import Stripe from "stripe";
 import { createOrderSchema } from "@/lib/validation/order";
 import { findProfanity } from "@/lib/moderation/profanity";
 import { APP_CONFIG } from "@/lib/config";
@@ -9,9 +8,8 @@ import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
-import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { parseEntry } from "@/lib/attribution";
-import { createPayUOrder, payuConfig } from "@/services/payments/payu";
+import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -94,106 +92,10 @@ export async function POST(request: Request) {
 
     // PAYMENT_PROVIDER=payu sends every customer to PayU's page (BLIK, cards, transfers);
     // otherwise Stripe. One button for the customer either way.
-    const payu = process.env.PAYMENT_PROVIDER === "payu" ? payuConfig() : null;
-    if (payu) {
-      const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
-      const ip = getClientIp(request);
-      const payment = await createPayUOrder(payu, {
-        extOrderId: order.id,
-        totalAmount: order.amountGrosze,
-        description: `${APP_CONFIG.productName} dla: ${order.recipientName}`,
-        productName: `${APP_CONFIG.productName} — ${order.recipientName}`,
-        email: order.email,
-        customerIp: ip === "unknown" ? "127.0.0.1" : ip,
-        notifyUrl: `${site}/api/payments/payu/notify`,
-        continueUrl: `${site}/api/payments/payu/return?o=${order.id}`,
-      });
-      order.jobIds = { ...order.jobIds, payu: payment.orderId };
-      await orderStore.saveAsync(order);
-      const response = NextResponse.json({ orderId: order.id, checkoutUrl: payment.redirectUri, mode: payu.sandbox ? "payu_sandbox" : "payu" });
-      response.cookies.set(pendingCookieName(`payu:${order.id}`), encodeCheckoutConfirmation({
-        orderId: order.id,
-        orderToken: rawToken,
-        amountGrosze: order.amountGrosze,
-        currency: "PLN",
-        expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000,
-      }), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: CHECKOUT_PENDING_MAX_AGE,
-      });
-      return response;
-    }
-
-    const stripeSecret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
-    const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";
-
-    if (stripeSecret && paymentsEnabled) {
-      const stripe = new Stripe(stripeSecret);
-      const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
-      const productId = process.env.NEXT_STRIPE_PRODUCT_PIOSENKA;
-      const taxRateId = process.env.NEXT_STRIPE_TAX_RATE;
-
-      const session = await stripe.checkout.sessions.create({
-        mode: "payment",
-        // Always Polish, whatever the customer's browser language.
-        locale: "pl",
-        customer_email: order.email,
-        client_reference_id: order.id,
-        line_items: [
-          {
-            price_data: {
-              currency: "pln",
-              unit_amount: order.amountGrosze,
-              ...(productId
-                ? { product: productId }
-                : {
-                    product_data: {
-                      name: `${APP_CONFIG.productName} — ${order.recipientName}`,
-                    },
-                  }),
-            },
-            quantity: 1,
-            ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
-          },
-        ],
-        metadata: {
-          orderId: order.id,
-          tokenHash,
-          rawToken,
-        },
-        success_url: `${siteUrl}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${siteUrl}/#zamow?cancelled=1`,
-      });
-
-      const response = NextResponse.json({
-        orderId: order.id,
-        checkoutUrl: session.url || `/zamowienie/${rawToken}`,
-        mode: "stripe_live_checkout",
-      });
-      response.cookies.set(pendingCookieName(session.id), encodeCheckoutConfirmation({
-        orderId: order.id,
-        orderToken: rawToken,
-        amountGrosze: order.amountGrosze,
-        currency: order.currency,
-        expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000,
-      }), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: CHECKOUT_PENDING_MAX_AGE,
-      });
-      return response;
-    }
-
-    return NextResponse.json({
-      orderId: order.id,
-      checkoutUrl: `/zamowienie/${rawToken}`,
-      mode: stripeSecret ? "stripe_configured_awaiting_enable" : "sandbox_preview",
-    });
+    const payment = await createPaymentSession(order, rawToken, getClientIp(request));
+    const response = NextResponse.json({ orderId: order.id, checkoutUrl: payment.checkoutUrl, mode: payment.mode });
+    if (payment.cookie) response.cookies.set(payment.cookie.name, payment.cookie.value, pendingCookieOptions(payment.cookie.maxAge));
+    return response;
   } catch (err) {
     console.error("[checkout] POST error:", err);
     return NextResponse.json(

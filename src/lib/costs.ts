@@ -19,8 +19,11 @@ export const PRICES = {
   openaiImageTextInput: () => num("PRICE_OPENAI_IMAGE_TEXT_INPUT_PER_M", 5.0),
   /** Fallback when the Images API response carries no usage. */
   openaiImageFlat: () => num("PRICE_OPENAI_IMAGE_FLAT", 0.2),
-  /** Gemini Omni Flash video, per second of 720p output. */
-  videoPerSecond: () => num("PRICE_VIDEO_PER_SECOND", 0.07),
+  /**
+   * Gemini Omni Flash video, per second of output. Google's bill came to about $0.11 per
+   * second of clip (30.11–2.12.2026); rounded up so the panel never shows less than we pay.
+   */
+  videoPerSecond: () => num("PRICE_VIDEO_PER_SECOND", 0.12),
   /** Kie.ai / Suno — credits per song and USD per credit. */
   kieCreditsPerSong: () => num("PRICE_KIE_CREDITS_PER_SONG", 12),
   kieUsdPerCredit: () => num("PRICE_KIE_USD_PER_CREDIT", 0.005),

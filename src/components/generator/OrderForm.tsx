@@ -223,6 +223,7 @@ export function OrderForm() {
         <label>Twój adres e-mail *
           <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="Tu wyślemy link do teledysku" />
+          <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy jedno przypomnienie z linkiem do płatności.</small>
         </label>
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         {error && <p role="alert">{error}</p>}

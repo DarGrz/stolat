@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { APP_CONFIG } from "@/lib/config";
+import { orderStore } from "@/lib/orders-store";
+import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
+import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
+import { hashToken } from "@/lib/security/tokens";
+
+export const runtime = "nodejs";
+
+/** How long the "finish your order" link of the payment reminder stays valid. */
+const RESUME_DAYS = 7;
+
+function redirect(url: string) {
+  const response = NextResponse.redirect(url, 303);
+  response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+/**
+ * "Dokończ zamówienie" from the payment reminder: opens a new payment page for the same,
+ * still unpaid order. A paid order goes to its order page instead.
+ */
+export async function GET(request: Request) {
+  const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  const token = new URL(request.url).searchParams.get("t") ?? "";
+  if (!/^[A-Za-z0-9_-]{20,128}$/.test(token)) return redirect(`${site}/#zamow`);
+  const ip = getClientIp(request);
+  if (!rateLimit(`resume:${ip}`, 10, 10 * 60 * 1000).ok) return redirect(`${site}/#zamow`);
+
+  const order = await orderStore.findByTokenHashAsync(hashToken(token));
+  if (!order) return redirect(`${site}/#zamow`);
+  const orderPage = `${site}/zamowienie/${encodeURIComponent(token)}`;
+  if (order.paymentStatus !== "pending") return redirect(orderPage);
+  if (Date.now() - new Date(order.createdAt).getTime() > RESUME_DAYS * 24 * 60 * 60 * 1000) return redirect(`${site}/#zamow`);
+
+  try {
+    const payment = await createPaymentSession(order, token, ip, true);
+    const response = redirect(payment.checkoutUrl.startsWith("http") ? payment.checkoutUrl : `${site}${payment.checkoutUrl}`);
+    if (payment.cookie) response.cookies.set(payment.cookie.name, payment.cookie.value, pendingCookieOptions(payment.cookie.maxAge));
+    return response;
+  } catch (error) {
+    console.error("[resume] payment page failed:", order.id, error);
+    return redirect(orderPage);
+  }
+}

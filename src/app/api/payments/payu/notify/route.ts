@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!payment?.extOrderId || (payment.status !== "COMPLETED" && payment.status !== "WAITING_FOR_CONFIRMATION")) {
     return NextResponse.json({ ok: true });
   }
-  const order = await orderStore.findByIdAsync(payment.extOrderId);
+  const order = await orderStore.findByIdAsync(payment.extOrderId.split(".")[0]);
   if (!order) return NextResponse.json({ ok: true });
   try {
     await confirmPayUPayment(order, payment);

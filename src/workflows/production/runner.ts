@@ -3,6 +3,7 @@ import { cleanupExpiredOrderAssets } from "@/workflows/reconciliation/cleanup-ex
 import {
   STALE_MS,
   isInProgressState,
+  postInternal,
   retryYouTubeUploads,
   runProductionSteps,
 } from "@/workflows/production/pipeline";
@@ -56,6 +57,8 @@ export function pickRunnable(
 const YOUTUBE_RETRY_EVERY_MS = 10 * 60 * 1000;
 /** Media files of delivered orders are deleted after 10 days; checked a few times a day. */
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
+/** Unfinished payments: the site (which can send e-mail) is asked to send reminders. */
+const REMINDERS_EVERY_MS = 5 * 60 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
@@ -67,6 +70,7 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   // First cleanup a few minutes after start, not during a deploy.
   let lastCleanup = Date.now() - CLEANUP_EVERY_MS + 5 * 60 * 1000;
   let lastHeartbeat = 0;
+  let lastReminders = 0;
 
   const track = (work: Promise<void>) => {
     running.add(work);
@@ -104,6 +108,16 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
         track(cleanupExpiredOrderAssets()
           .then((s) => { if (s.eligibleOrders) console.log(`[runner] cleanup: ${s.eligibleOrders} orders, ${s.deletedObjects} files deleted`); })
           .catch((err) => console.error("[runner] cleanup failed:", err)));
+      }
+      if (Date.now() - lastReminders > REMINDERS_EVERY_MS) {
+        lastReminders = Date.now();
+        track(postInternal("/api/production/payment-reminders", {}, AbortSignal.timeout(60_000))
+          .then(async (r) => {
+            const body = (await r.json().catch(() => ({}))) as { sent?: number; error?: string };
+            if (!r.ok) console.error("[runner] payment reminders failed:", r.status, body.error ?? "");
+            else if (body.sent) console.log(`[runner] payment reminders sent: ${body.sent}`);
+          })
+          .catch((err) => console.error("[runner] payment reminders failed:", err)));
       }
       if (Date.now() - lastHeartbeat > 60_000) {
         lastHeartbeat = Date.now();

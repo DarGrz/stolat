@@ -468,3 +468,66 @@ export async function sendAdminPurchaseEmail(params: {
     return { sent: false, provider: "smtp", error: err instanceof Error ? err.message : "SMTP send error" };
   }
 }
+
+/**
+ * One reminder for an order whose payment was not finished: the button opens a new
+ * payment page for the same order (no need to fill the form again).
+ */
+export async function sendPaymentReminderEmail(params: {
+  to: string;
+  /** "dla Krzyśka" or "dla: Brajan". */
+  forWhom: string;
+  resumeUrl: string;
+  priceLabel: string;
+}): Promise<EmailSendResult> {
+  const transporter = getTransporter();
+  if (!transporter) return { sent: false, provider: "mock", error: "Brak konfiguracji SMTP." };
+  try {
+    const fromAddr = process.env.RESEND_FROM_EMAIL || `StoLatCi.pl <${APP_CONFIG.supportEmail}>`;
+    const forWhom = escapeHtml(params.forWhom);
+    const url = escapeHtml(params.resumeUrl);
+    const price = escapeHtml(params.priceLabel);
+    const bodyHtml = `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fcf6f0;border:1px solid #e8d4c6;border-radius:12px;">
+        <tr>
+          <td style="padding:18px 20px;font-size:14px;line-height:1.6;color:#38282a;">
+            Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
+            Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut,
+            razem z linkiem do YouTube i gotowymi życzeniami do wysłania SMS-em lub na WhatsAppie.
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
+        <tr>
+          <td align="center">
+            <a href="${url}" style="display:inline-block;padding:15px 34px;border-radius:9999px;background-color:#66102a;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">
+              &#127925;&nbsp; Dokończ zamówienie &ndash; ${price}
+            </a>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:16px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#68544e;">
+        Możesz zapłacić BLIK-iem, kartą lub szybkim przelewem. Jeśli płatność się nie udała albo masz pytanie,
+        po prostu odpowiedz na tę wiadomość.<br>
+        To jedyne przypomnienie &ndash; jeśli zmieniłeś zdanie, nie musisz nic robić.
+      </p>
+    `;
+    const info = await transporter.sendMail({
+      from: fromAddr,
+      replyTo: APP_CONFIG.supportEmail,
+      to: params.to,
+      subject: `Twoja piosenka ${params.forWhom} czeka 🎵`,
+      attachments: [await brandLogoAttachment()],
+      text: `Dzień dobry!\n\nTwoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. To jedyne przypomnienie – jeśli zmieniłeś zdanie, nie musisz nic robić.\n\nStoLatCi.pl`,
+      html: wrapBrandHtml({
+        preheader: `Zamówienie piosenki ${params.forWhom} czeka na płatność – wystarczy jedno kliknięcie.`,
+        heading: "Twoja piosenka czeka &#127925;",
+        lead: `Zostało tylko jedno kliknięcie do wyjątkowego prezentu <strong>${forWhom}</strong>.`,
+        bodyHtml,
+      }),
+    });
+    return { sent: true, provider: "smtp", messageId: info.messageId };
+  } catch (err) {
+    return { sent: false, provider: "smtp", error: err instanceof Error ? err.message : "SMTP send error" };
+  }
+}

@@ -104,6 +104,8 @@ export interface OrderRecord {
    * with an apology, without our ad graphic or "Subskrybuj" button.
    */
   redo?: { at: string; count: number };
+  /** When the one "your song is waiting" e-mail for an unfinished payment was sent. */
+  paymentReminderAt?: string;
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */
