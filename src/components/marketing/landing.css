@@ -61,7 +61,7 @@
 .wizard-progress { display: flex; gap: 4px; margin-top: -2px; }
 .wizard-progress span { flex: 1; height: 4px; border-radius: 9px; background: #ead9cc; transition: background .3s; }
 .wizard-progress span.done { background: linear-gradient(90deg,#a64151,#601028); }
-.wizard-step { display: grid; gap: 12px; min-width: 0; }
+.wizard-step { display: grid; gap: 16px; min-width: 0; }
 .wizard .wizard-step, .wizard .wizard-progress { width: 100%; max-width: 640px; justify-self: center; }
 .wizard-step.from-right { animation: wizard-in-right .32s ease-out; }
 .wizard-step.from-left { animation: wizard-in-left .32s ease-out; }
@@ -69,7 +69,7 @@
 @keyframes wizard-in-left { from { opacity: 0; transform: translateX(-28px); } }
 @media (prefers-reduced-motion: reduce) { .wizard-step.from-right, .wizard-step.from-left { animation: none; } }
 .wizard legend, .wizard-title { font-size: 17px !important; font-weight: 700; margin-bottom: 4px; text-align: center; width: 100%; }
-.wizard .occasions { gap: 8px; grid-template-columns: 1fr 1fr; }
+.wizard .occasions { gap: 10px; grid-template-columns: 1fr 1fr; }
 @media (min-width: 700px) { .wizard .occasions { grid-template-columns: repeat(4, 1fr); } }
 .wizard .occasions button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: center; }
 .wizard .occasions button span { display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 64px; font-size: 14px; font-weight: 600; transition: transform .12s; }
@@ -234,4 +234,6 @@
 .wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
 .wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }
 @media (min-width: 700px) { .wizard .motifs { grid-template-columns: 1fr 1fr; max-width: 520px; margin-inline: auto; } }
-.wizard .wizard-next { width: 100%; margin-top: 10px; }
+.wizard .wizard-next { width: 100%; margin-top: 12px; }
+.song-form.wizard { gap: 14px; }
+.wizard label > input, .wizard label > .notes { margin-top: 6px !important; }

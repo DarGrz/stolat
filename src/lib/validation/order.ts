@@ -80,6 +80,9 @@ export const createOrderSchema = z
     allowPublicDistribution: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
+    if (data.motifText && (/@|https?:|www\./i.test(data.motifText) || /(\d[\s-]?){7,}/.test(data.motifText))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["motifText"], message: "W opisie motywu nie podawaj e-maila, linku ani numeru telefonu." });
+    }
     if (data.motif === "wlasny" && (!data.motifText || data.motifText.length < 3)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["motifText"], message: "Opisz, co ma być na teledysku (min. 3 znaki)." });
     }

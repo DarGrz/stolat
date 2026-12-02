@@ -17,6 +17,9 @@ describe("film motif", () => {
     // People are performers, set at checkout, not card direction.
     expect(motifScene({ motif: { kind: "mezczyzna" } })).toBeUndefined();
     expect(motifScene({})).toBeUndefined();
+    // An e-mail typed (or filled in by the phone) is not a motif: plain card instead.
+    expect(motifScene({ motif: { kind: "wlasny", text: "Kmaras@interia.eu" } })).toBeUndefined();
+    expect(motifScene({ motif: { kind: "wlasny", text: "tel 600 123 456" } })).toBeUndefined();
   });
 
   it("draws one of 15 surprise gifts, the same one for the same order, and paints it", () => {
@@ -34,5 +37,6 @@ describe("film motif", () => {
     expect(createOrderSchema.safeParse({ ...base, motif: "wlasny", motifText: "kabriolet nad morzem" }).success).toBe(true);
     expect(createOrderSchema.safeParse({ ...base, motif: "tort" }).success).toBe(true);
     expect(createOrderSchema.safeParse({ ...base, motif: "smok" }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...base, motif: "wlasny", motifText: "jan@wp.pl" }).success).toBe(false);
   });
 });
