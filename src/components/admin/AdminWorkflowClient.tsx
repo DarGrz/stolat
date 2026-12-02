@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { nameKey } from "@/lib/names";
 import { RedoOrderForm } from "@/components/admin/RedoOrderForm";
 import { formatPricePln } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
@@ -108,6 +109,22 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [stageByOrder, setStageByOrder] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
+  // Live search: every word must appear somewhere in the order (Polish letters optional).
+  const shown = useMemo(() => {
+    const words = nameKey(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return orders;
+    return orders.filter((o) => {
+      const text = nameKey([
+        o.recipientName, o.senderName, o.email, o.lyricsResult?.title, o.id, o.tokenHash.slice(0, 12),
+        o.occasionType, o.customOccasion, o.paymentStatus, o.productionState, o.fulfillmentStatus,
+        o.recipientType, o.visitor?.ip, o.visitor ? sourceLabel(o.visitor) : "", o.visitor?.referrer,
+        new Date(o.createdAt).toLocaleDateString("pl-PL"), o.createdByAdmin ? "admin" : "klient",
+        o.jobIds?.payu ? "payu" : "", o.youtubeResult?.videoId,
+      ].filter(Boolean).join(" "));
+      return words.every((w) => text.includes(w));
+    });
+  }, [orders, query]);
 
   async function retryFacebook(order: OrderRecord, kind: FacebookPublication["kind"]) {
     setBusyToken(order.tokenHash);
@@ -177,6 +194,20 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Szukaj: imię, e-mail, IP, tytuł, źródło, data (2.12.2026), paid / pending…"
+          aria-label="Szukaj zamówień"
+          className="admin-field w-full max-w-xl px-3 py-2 text-sm"
+        />
+        <span className="admin-muted text-sm">
+          {query.trim() ? `Znaleziono ${shown.length} z ${orders.length}` : `${orders.length} zamówień`}
+        </span>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="text-sm">
@@ -190,7 +221,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
             </tr>
           </thead>
           <tbody>
-            {orders.map((order) => {
+            {shown.map((order) => {
               const isBusy = busyToken === order.tokenHash;
               const state = order.productionState || order.fulfillmentStatus;
               return (
