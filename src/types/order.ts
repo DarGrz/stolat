@@ -226,6 +226,8 @@ export interface OrderRecord {
     url?: string;
     error?: string;
     attemptedAt?: string;
+    /** When the admin set the full film as the Short's "related video" in YouTube Studio (no API for it). */
+    relatedLinkedAt?: string;
   };
   createdAt: string;
   updatedAt: string;

@@ -84,7 +84,17 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     return NextResponse.json({ error: "Zamówienie nie jest opłacone." }, { status: 409 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string; linked?: boolean };
+  if (body.action === "short_related") {
+    // Only a note for the admin: the link itself is set by hand in YouTube Studio.
+    if (!order.youtubeShortResult?.videoId || typeof body.linked !== "boolean") {
+      return NextResponse.json({ error: "To zamówienie nie ma Shorta na YouTube." }, { status: 409 });
+    }
+    order.youtubeShortResult = { ...order.youtubeShortResult, relatedLinkedAt: body.linked ? new Date().toISOString() : undefined };
+    order.updatedAt = new Date().toISOString();
+    await orderStore.saveAsync(order);
+    return NextResponse.json({ ok: true, relatedLinkedAt: order.youtubeShortResult.relatedLinkedAt ?? null });
+  }
   if (body.action === "retry_facebook" && SOCIAL_KINDS.includes(body.kind as SocialKind)) {
     const kind = body.kind as SocialKind;
     try {

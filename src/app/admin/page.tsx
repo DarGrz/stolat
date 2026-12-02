@@ -32,6 +32,7 @@ export default async function AdminDashboardPage() {
     const kicked = await kickStalledProductions();
     if (kicked) console.warn(`[admin] restarted ${kicked} stalled production(s)`);
   });
+  const shortsToLink = orders.filter((o) => o.youtubeShortResult?.videoId && o.youtubeResult?.videoId && !o.youtubeShortResult.relatedLinkedAt).length;
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid" && !o.createdByAdmin);
   let facebookNotice: string | null = null;
   try {
@@ -64,6 +65,9 @@ export default async function AdminDashboardPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/admin/ai-config" className="admin-primary px-4 py-2 text-sm">
               Konfiguracja AI
+            </Link>
+            <Link href="/admin/youtube" className="admin-secondary px-4 py-2 text-sm">
+              Powiązania YouTube{shortsToLink ? ` (${shortsToLink})` : ""}
             </Link>
             <Link
               href="/"
