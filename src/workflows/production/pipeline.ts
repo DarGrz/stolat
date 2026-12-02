@@ -45,18 +45,7 @@ import { aiConfigForOrder } from "@/lib/ai-config/store";
 import { surpriseScene } from "@/lib/surprise-gifts";
 import { findProfanity } from "@/lib/moderation/profanity";
 import { moderateFields } from "@/lib/moderation/moderate";
-import { filmUrl, sendSmsUrl, shareMessage, whatsappHref } from "@/lib/share-link";
 import type { OrderRecord } from "@/types/order";
-
-/** Buttons in the delivery e-mail for sending the film on (best effort: none without a key). */
-function shareLinks(order: OrderRecord): { smsUrl: string; whatsappUrl: string; filmUrl: string } | undefined {
-  try {
-    return { smsUrl: sendSmsUrl(order.id), whatsappUrl: whatsappHref(shareMessage(order)), filmUrl: filmUrl(order.id) };
-  } catch (err) {
-    console.error(`[pipeline] ${order.id} share links skipped:`, err instanceof Error ? err.message : err);
-    return undefined;
-  }
-}
 
 /**
  * Fully automatic production pipeline. Each call to `advanceProduction` runs at most ONE
@@ -1120,7 +1109,6 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
     youtubeUrl: order.youtubeResult?.url,
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),
-    share: shareLinks(order),
     corrected: Boolean(order.redo),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");

@@ -27,7 +27,7 @@ export interface Usage {
 
 const SECTION_ORDER = ["chorus", "verse 1", "chorus", "verse 2", "chorus", "bridge", "chorus", "final chorus"];
 
-export function validateOpenAILyrics(lyrics: string, recipientName: string, bannedPhrases: readonly string[], vocative?: string): string[] {
+export function validateOpenAILyrics(lyrics: string, recipientName: string, bannedPhrases: readonly string[], vocative?: string, allowChildren = false): string[] {
   const errors: string[] = [];
   const sections: Array<{ tag: string; lines: string[] }> = [];
   for (const raw of lyrics.split("\n")) {
@@ -52,10 +52,24 @@ export function validateOpenAILyrics(lyrics: string, recipientName: string, bann
   }
   const lower = lyrics.toLowerCase();
   for (const b of bannedPhrases) if (lower.includes(b)) errors.push(`Zakazana klisza: „${b}”.`);
+  const children = allowChildren ? [] : childMentions(lyrics);
+  if (children.length) errors.push(`Nie pisz nic o dzieciach (${children.join(", ")}) — usuń te wersy i zastąp je czymś innym.`);
   if (/\(\s*\d+\s*\)/.test(lyrics)) errors.push("Usuń liczby sylab w nawiasach.");
   const vulgar = findProfanity(lyrics);
   if (vulgar.length) errors.push(`Usuń wulgaryzmy (${vulgar.join(", ")}) — piosenka nie może ich zawierać, nawet jeśli są w danych.`);
   return errors;
+}
+
+/** Words about children: songs never mention children, grandchildren or babies. */
+const CHILD_WORDS = /(?<![\p{L}])(dzieci\p{L}*|dziecko|dziecka|dziecku|dzieckiem|dziecię\p{L}*|dzieciak\p{L}*|dziecin\p{L}*|malu(ch|sz)\p{L}*|bobas\p{L}*|niemowl\p{L}*|wnu(k|cz)\p{L}*|pociech\p{L}*|przedszkol\p{L}*)(?![\p{L}])/giu;
+
+export function childMentions(text: string): string[] {
+  return [...new Set(Array.from(text.matchAll(CHILD_WORDS), (m) => m[0].toLowerCase()))];
+}
+
+/** Children may appear in the song only when the customer wrote about them (dedication or description). */
+export function childrenAllowed(input: { dedication?: string; hobbies?: string }): boolean {
+  return childMentions(`${input.dedication ?? ""} ${input.hobbies ?? ""}`).length > 0;
 }
 
 /** The order data the lyrics model receives (also shown in the admin preview). */
@@ -81,6 +95,7 @@ export function lyricsRequestData(input: {
     dedykacja: input.dedication ?? null,
     nastroj: input.mood ?? null,
     perspektywa_i_ton: input.perspective,
+    ...(childrenAllowed(input) ? {} : { zakazane_tematy: "dzieci, wnuki, maluchy, niemowlęta i rodzicielstwo — nie wspominaj o nich w żadnym wersie" }),
   });
 }
 
@@ -137,7 +152,7 @@ export async function generateLyricsWithOpenAI(cfg: AiConfig, input: {
     usage.push({ model, inputTokens: inTok, outputTokens: outTok, usd: textTokensUsd(inTok, outTok) });
     try {
       const parsed = JSON.parse(res.output_text) as { title: string; lyrics: string };
-      const errors = validateOpenAILyrics(parsed.lyrics, input.recipientName, cfg.lyrics.bannedPhrases, input.vocative);
+      const errors = validateOpenAILyrics(parsed.lyrics, input.recipientName, cfg.lyrics.bannedPhrases, input.vocative, childrenAllowed(input));
       last = { title: parsed.title.trim(), lyrics: parsed.lyrics.trim(), errors };
       if (errors.length === 0) return { ...last, attempts: attempt, usage };
     } catch (err) {

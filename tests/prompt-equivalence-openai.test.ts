@@ -29,7 +29,9 @@ it("OpenAI requests (lyrics, card lines, YouTube metadata, images) match the pre
     { recipientName: "Grzesiek", occasion: "Urodziny", relation: "tata", age: 50, hobbies: "wędkarstwo", dedication: "Od dzieci", mood: "wesola", perspective: "P1" },
     { recipientName: "Ola", relation: "mama", perspective: "P2", extraInstructions: "żartobliwie o spóźnianiu" },
   ]) await generateLyricsWithOpenAI(cfg, input);
-  expect(JSON.parse(JSON.stringify(lyricsRequests))).toEqual(baseline.lyricsRequests);
+  // "zakazane_tematy" (no children in songs) was added after the baseline; checked in lyrics-no-children.
+  const withoutNewRule = JSON.stringify(lyricsRequests).replace(/,\\"zakazane_tematy\\":\\"[^\\]*\\"/g, "");
+  expect(JSON.parse(withoutNewRule)).toEqual(baseline.lyricsRequests);
 
   const lineRequests: unknown[] = [];
   mocks.create.mockImplementation(async (req: unknown) => {

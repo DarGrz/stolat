@@ -493,7 +493,7 @@ export async function sendPaymentReminderEmail(params: {
           <td style="padding:18px 20px;font-size:14px;line-height:1.6;color:#38282a;">
             Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
             Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut,
-            razem z linkiem do YouTube i gotowymi życzeniami do wysłania SMS-em lub na WhatsAppie.
+            razem z linkiem do teledysku na YouTube.
           </td>
         </tr>
       </table>
