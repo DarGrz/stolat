@@ -111,6 +111,8 @@ export const aiConfigSchema = z.object({
     fallbackNoPeople: text.default("No people, faces, hands or silhouettes."),
     // Added after version 8: the song is for someone of this age (when the order gives one).
     ageHint: text.default("The person this song is for is about {{age}} years old: the main people shown are about that age, with family and friends of fitting ages."),
+    /** Added to every scene with people: nobody older than about 42, nicely dressed smart-casual. */
+    maxAgeHint: text.default("Nobody shown is older than about 42: no elderly, grey-haired or wrinkled people. Everyone is nicely dressed smart-casual: men in shirts, women in dresses or blouses; no sweaters, cardigans, jumpers or hoodies, no suits or ties."),
   }),
   checks: z.object({
     card: z.object({ intro: text, accept: text, spelling: text, badge: text, performers: text, noPeople: text, reply: text }),

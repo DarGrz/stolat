@@ -13,6 +13,10 @@ export const RECIPIENT_TYPES = [
 ] as const;
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
+/** Main motif of the card chosen in the order form: an object, a person, or the customer's own idea. */
+export const ORDER_MOTIFS = ["tort", "balony", "mezczyzna", "kobieta", "wlasny"] as const;
+export type OrderMotif = (typeof ORDER_MOTIFS)[number];
+
 export interface CustomPrompts {
   graphic?: string;
   animation?: string;
@@ -106,6 +110,8 @@ export interface OrderRecord {
   redo?: { at: string; count: number };
   /** When the one "your song is waiting" e-mail for an unfinished payment was sent. */
   paymentReminderAt?: string;
+  /** What the customer chose to be the main motif of the card and film. */
+  motif?: { kind: OrderMotif; text?: string };
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */

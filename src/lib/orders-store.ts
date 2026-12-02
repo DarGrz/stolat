@@ -72,6 +72,7 @@ type DbProductionRow = {
     nameForms?: OrderRecord["nameForms"];
     redo?: OrderRecord["redo"];
     paymentReminderAt?: string;
+    motif?: OrderRecord["motif"];
   } | null;
 };
 
@@ -124,6 +125,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     nameForms: extra.nameForms,
     redo: extra.redo,
     paymentReminderAt: extra.paymentReminderAt,
+    motif: extra.motif,
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -226,6 +228,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             nameForms: order.nameForms,
             redo: order.redo,
             paymentReminderAt: order.paymentReminderAt,
+            motif: order.motif,
           },
           updated_at: order.updatedAt,
         },

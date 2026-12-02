@@ -86,6 +86,9 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
           {[sameEmail && `ten sam e-mail: ${sameEmail} inne`, sameIp && `to samo IP: ${sameIp} inne`].filter(Boolean).join(" · ")}
         </div>
       )}
+      {order.motif && (
+        <div>Na teledysku: <span className="font-semibold">{{ tort: "tort", balony: "balony", mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", wlasny: order.motif.text ?? "własny pomysł" }[order.motif.kind]}</span></div>
+      )}
       {order.paymentReminderAt && (
         <div className="admin-muted">
           Przypomnienie o płatności: {new Date(order.paymentReminderAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}

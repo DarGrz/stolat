@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     // Vulgar words never go into a song (or onto our channels): ask the customer to fix them.
     const fields: Array<[string, string | undefined]> = [
       ["Imię", input.recipientName], ["Od kogo", input.senderName],
-      ["Okazja", input.customOccasion], ["Szczegóły", input.hobbies],
+      ["Okazja", input.customOccasion], ["Szczegóły", input.hobbies], ["Motyw", input.motifText],
     ];
     for (const [label, value] of fields) {
       const words = findProfanity(value);
@@ -61,6 +61,9 @@ export async function POST(request: Request) {
       customOccasion: input.customOccasion,
       recipientName: known?.nominative ?? input.recipientName,
       nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
+      motif: input.motif ? { kind: input.motif, text: input.motif === "wlasny" ? input.motifText : undefined } : undefined,
+      // The person the customer chose is shown on the card and sings the song.
+      performance: input.motif === "mezczyzna" ? { kind: "solo", lead: "male" } : input.motif === "kobieta" ? { kind: "solo", lead: "female" } : undefined,
       senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,

@@ -96,8 +96,12 @@ function pick<T>(items: readonly T[], seed: string, salt: string): T {
   return items[h.readUInt32BE(0) % items.length];
 }
 
-export function selectPerformance(seed: string, lead: Performance["lead"]): Performance {
-  return { kind: pick(["solo", "duet", "orchestra"] as const, seed, "performers"), lead };
+/**
+ * The default lineup: one attractive person of the opposite sex of the recipient (a handsome
+ * man for a woman, a beautiful woman for a man). A duet or a band only when chosen by hand.
+ */
+export function selectPerformance(_seed: string, lead: Performance["lead"]): Performance {
+  return { kind: "solo", lead };
 }
 
 export function performerDescription(cfg: AiConfig, performance: Performance): string {
@@ -161,6 +165,8 @@ export function lookAge(look: string): number | null {
 /** Singers are always between these ages, as close to the recipient's age as they allow. */
 export const SINGER_MIN_AGE = 28;
 export const SINGER_MAX_AGE = 45;
+/** People in the extra scenes never look older than this, whatever the recipient's age. */
+export const SCENE_MAX_AGE = 42;
 
 /** Positions of the looks a singer may take: within the singer ages, nearest the recipient's age. */
 function nearAge(looks: string[], age?: number | null): number[] {
@@ -355,6 +361,6 @@ export function buildScenePrompt(cfg: AiConfig, params: {
       subject = fill(sc.lyricSubject, { image: JSON.stringify(params.lyricImage ?? ""), noPeople: people });
   }
   const peopleShown = !params.forceNoPeople && !["performers", "finale", "occasion"].includes(role);
-  const ageHint = peopleShown && params.age && params.age > 0 ? fill(sc.ageHint, { age: params.age }) : "";
-  return [subject, ageHint, sc.style, direction, frame].filter(Boolean).join(" ");
+  const ageHint = peopleShown && params.age && params.age > 0 ? fill(sc.ageHint, { age: Math.min(params.age, SCENE_MAX_AGE) }) : "";
+  return [subject, ageHint, peopleShown ? sc.maxAgeHint : "", sc.style, direction, frame].filter(Boolean).join(" ");
 }

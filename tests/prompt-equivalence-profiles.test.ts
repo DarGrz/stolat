@@ -15,6 +15,8 @@ import { verifyGraphicText, verifySceneAnatomy } from "@/services/visuals/visual
 /** Prompts produced by the code before they moved to the database (see tests/prompt-cases.ts). */
 const baseline = JSON.parse(readFileSync("tests/fixtures/prompts/profiles.json", "utf8"));
 const cfg = seedAiConfig();
+// Added after the baseline was recorded (people in scenes at most 45); checked in performer-variety.
+cfg.scenes.maxAgeHint = "";
 
 describe("prompts from the database configuration match the previous code exactly", () => {
   it("card graphics", () => {

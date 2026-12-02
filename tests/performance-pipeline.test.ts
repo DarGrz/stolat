@@ -38,7 +38,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("production performer lineup", () => {
+  it("makes customer films without singers by default", async () => {
+    mocks.find.mockResolvedValue(structuredClone(order));
+    expect(await advanceProduction(order.id)).toBe(true);
+    expect(mocks.snapshots.at(-1)?.performance).toBeUndefined();
+  });
+
   it("persists the selected lineup before submitting matching music", async () => {
+    vi.stubEnv("CUSTOMER_PERFORMERS", "true");
     mocks.find.mockResolvedValue(structuredClone(order));
     const expected = selectPerformance(order.id, RECIPIENT_PROFILES.przyjaciolka.vocal);
     mocks.submit.mockImplementation(async (input: { musicPrompt: string }) => {
@@ -55,6 +62,7 @@ describe("production performer lineup", () => {
   });
 
   it("retains a solo voice and discards old clips when regenerating legacy music", async () => {
+    vi.stubEnv("CUSTOMER_PERFORMERS", "true");
     mocks.find.mockResolvedValue({
       ...structuredClone(order),
       musicJob: { provider: "kie", providerJobId: "old", status: "completed", licenseVersion: "v1" },

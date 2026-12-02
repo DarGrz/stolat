@@ -11,11 +11,8 @@ describe("random performers", () => {
     expect(selectPerformance(randomUUID(), "female").lead).toBe("female");
   });
 
-  it("draws all three kinds about equally and the same one for the same order", () => {
-    const counts = { solo: 0, duet: 0, orchestra: 0 };
-    for (let i = 0; i < 3000; i++) counts[selectPerformance(randomUUID(), "male").kind]++;
-    for (const n of Object.values(counts)) expect(n).toBeGreaterThan(850);
-    const id = randomUUID();
-    expect(selectPerformance(id, "male")).toEqual(selectPerformance(id, "male"));
+  it("is always one person of the opposite sex: a handsome man for a woman, a beautiful woman for a man", () => {
+    expect(selectPerformance(randomUUID(), RECIPIENT_PROFILES.mama.vocal)).toEqual({ kind: "solo", lead: "male" });
+    expect(selectPerformance(randomUUID(), RECIPIENT_PROFILES.tata.vocal)).toEqual({ kind: "solo", lead: "female" });
   });
 });

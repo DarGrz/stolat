@@ -2,7 +2,7 @@ import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
-import { RECIPIENT_TYPES } from "@/types/order";
+import { ORDER_MOTIFS, RECIPIENT_TYPES } from "@/types/order";
 
 export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
 export const recipientTypeSchema = z.enum(RECIPIENT_TYPES, { error: "Wybierz, dla kogo jest piosenka." });
@@ -38,6 +38,8 @@ export const createOrderSchema = z
     entry: entrySchema,
     occasionType: occasionSchema.default("custom"),
     recipientType: recipientTypeSchema.optional(),
+    motif: z.enum(ORDER_MOTIFS).optional(),
+    motifText: z.string().trim().max(200, "Opis motywu może mieć maksymalnie 200 znaków.").transform((v) => v || undefined).optional(),
     customOccasion: z.string().trim().max(100).transform((value) => value || undefined).optional(),
     recipientName: z
       .string()
@@ -78,6 +80,9 @@ export const createOrderSchema = z
     allowPublicDistribution: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
+    if (data.motif === "wlasny" && (!data.motifText || data.motifText.length < 3)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["motifText"], message: "Opisz, co ma być na teledysku (min. 3 znaki)." });
+    }
     if (data.occasionType === "custom" && data.customOccasion && data.customOccasion.length < 2) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

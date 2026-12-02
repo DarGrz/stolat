@@ -73,9 +73,11 @@ describe("performers and scene people close to the recipient's age", () => {
     }
   });
 
-  it("tells scenes with people the recipient's real age, but not the finale", () => {
+  it("tells scenes with people the recipient's age, at most 42, but not the finale", () => {
     const params = { seed: "x", recipientType: "mama" as const, age: 70, lyricImage: "Tea in the kitchen." };
-    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never })).toContain("about 70 years old");
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never })).toContain("about 42 years old");
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never })).toContain("Nobody shown is older than about 42");
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never, age: 30 })).toContain("about 30 years old");
     expect(buildScenePrompt(base, { ...params, role: "finale" })).not.toContain("years old");
     expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never, forceNoPeople: true })).not.toContain("years old");
     expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never, age: undefined })).not.toContain("years old");

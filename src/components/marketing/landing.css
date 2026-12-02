@@ -230,3 +230,4 @@
 .order-price b { font-size: 18px; }
 .order-note { font-size: 12px; color: #736267; }
 .payment-strip { display: block; width: min(92vw, 760px); height: auto; margin: 4px auto 16px; }
+.wizard .motifs .wide { grid-column: 1 / -1; }
