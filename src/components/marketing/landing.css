@@ -231,3 +231,7 @@
 .order-note { font-size: 12px; color: #736267; }
 .payment-strip { display: block; width: min(92vw, 760px); height: auto; margin: 4px auto 16px; }
 .wizard .motifs .wide { grid-column: 1 / -1; }
+.wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
+.wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }
+@media (min-width: 700px) { .wizard .motifs { grid-template-columns: 1fr 1fr; max-width: 520px; margin-inline: auto; } }
+.wizard .wizard-next { width: 100%; margin-top: 10px; }

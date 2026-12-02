@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, SparklesIcon, StarIcon, UserIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserIcon } from "@heroicons/react/24/outline";
 import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
@@ -41,9 +41,9 @@ const moods = [
 const motifs: Array<{ value: OrderMotif; label: string; Icon: typeof CakeIcon; wide?: boolean }> = [
   { value: "tort", label: "Tort", Icon: CakeIcon },
   { value: "balony", label: "Balony", Icon: SparklesIcon },
+  { value: "niespodzianka", label: "Niespodzianka", Icon: GiftIcon, wide: true },
   { value: "mezczyzna", label: "Przystojny mężczyzna", Icon: UserIcon },
   { value: "kobieta", label: "Piękna kobieta", Icon: HeartIcon },
-  { value: "wlasny", label: "Własny pomysł", Icon: PencilSquareIcon, wide: true },
 ];
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
@@ -64,7 +64,6 @@ export function OrderForm() {
   const [notes, setNotes] = useState("");
   const [mood, setMood] = useState("");
   const [motif, setMotif] = useState<OrderMotif | "">("");
-  const [motifText, setMotifText] = useState("");
   const [email, setEmail] = useState("");
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,7 +117,7 @@ export function OrderForm() {
           recipientType: recipientType || undefined,
           recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
           age: age ? Number(age) : null,
-          motif: motif || "tort", motifText: motif === "wlasny" ? motifText.trim() : undefined,
+          motif: motif || "tort",
           mood: mood || "wesola", musicStyle: "biesiadna", email: email.trim(),
           acceptTerms: terms, acceptImmediateDelivery: terms,
           facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
@@ -167,6 +166,7 @@ export function OrderForm() {
           </label>
           <button className="wine-button">Dalej</button>
         </>}
+        {occasion && occasion !== "Inna okazja" && <NextButton />}
       </fieldset>}
 
       {step === 1 && <fieldset>
@@ -177,6 +177,7 @@ export function OrderForm() {
             <span>{r.label}{r.hint && <small>{r.hint}</small>}</span>
           </button>)}
         </div>
+        {recipientType && <NextButton />}
       </fieldset>}
 
       {step === 2 && <>
@@ -214,23 +215,18 @@ export function OrderForm() {
             <span>{m.label}</span>
           </button>)}
         </div>
+        {mood && <NextButton />}
       </fieldset>}
 
       {step === 5 && <fieldset>
-        <legend>Co ma być na teledysku?</legend>
+        <legend>Wybierz prezent w teledysku</legend>
         <div className="occasions motifs">
           {motifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
-            onClick={() => { setMotif(value); if (value !== "wlasny") next(); }}>
+            onClick={() => { setMotif(value); next(); }}>
             <span><Icon />{label}</span>
           </button>)}
         </div>
-        {motif === "wlasny" && <>
-          <label>Opisz, co ma być na teledysku
-            <input autoFocus required minLength={3} maxLength={200} value={motifText} onChange={(e) => setMotifText(capitalizeFirst(e.target.value))}
-              placeholder="Np. czerwony kabriolet nad morzem, bukiet słoneczników" />
-          </label>
-          <button className="wine-button">Dalej</button>
-        </>}
+        {motif && <NextButton />}
       </fieldset>}
 
       {step === SUMMARY && <>
@@ -243,7 +239,7 @@ export function OrderForm() {
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
-          <Row label="Na teledysku" value={motif === "wlasny" ? motifText.trim() || "Własny pomysł" : motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
         <div className="order-product">
           <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
@@ -273,4 +269,9 @@ function Row({ label, value, onEdit }: { label: string; value: ReactNode; onEdit
     <dd>{value}</dd>
     <button type="button" onClick={onEdit}>Zmień</button>
   </div>;
+}
+
+/** Shown under a choice that is already made (e.g. after "Wstecz"): go on without clicking it again. */
+function NextButton() {
+  return <button className="wine-button wizard-next">Dalej</button>;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createOrderSchema } from "@/lib/validation/order";
 import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 import { motifScene } from "@/workflows/production/pipeline";
+import { SURPRISE_GIFTS, pickSurpriseGift } from "@/lib/surprise-gifts";
 
 const base = {
   occasionType: "urodziny", recipientName: "Anna", recipientType: "mama", email: "a@example.pl",
@@ -16,6 +17,16 @@ describe("film motif", () => {
     // People are performers, set at checkout, not card direction.
     expect(motifScene({ motif: { kind: "mezczyzna" } })).toBeUndefined();
     expect(motifScene({})).toBeUndefined();
+  });
+
+  it("draws one of 15 surprise gifts, the same one for the same order, and paints it", () => {
+    expect(SURPRISE_GIFTS).toHaveLength(15);
+    expect(pickSurpriseGift("order-1")).toEqual(pickSurpriseGift("order-1"));
+    const drawn = new Set(Array.from({ length: 200 }, (_, i) => pickSurpriseGift(`o-${i}`).label));
+    expect(drawn.size).toBeGreaterThan(10);
+    const gift = pickSurpriseGift("order-1");
+    expect(motifScene({ motif: { kind: "niespodzianka", text: gift.label } })).toContain(gift.scene);
+    expect(createOrderSchema.safeParse({ ...base, motif: "niespodzianka" }).success).toBe(true);
   });
 
   it("needs a description for the customer's own idea", () => {

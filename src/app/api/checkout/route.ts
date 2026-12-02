@@ -10,6 +10,7 @@ import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { parseEntry } from "@/lib/attribution";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
+import { pickSurpriseGift } from "@/lib/surprise-gifts";
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -49,19 +50,21 @@ export async function POST(request: Request) {
     }
     // The customer clicks who the song is for; the names table gives the right forms of the name.
     const known = input.recipientType ? lookupName(input.recipientName, genderOf(input.recipientType)) : null;
+    const orderId = randomUUID();
     const rawToken = generateOrderToken();
     const tokenHash = hashToken(rawToken);
     const now = new Date().toISOString();
 
     const order = await orderStore.saveAsync({
-      id: randomUUID(),
+      id: orderId,
       tokenHash,
       occasionType: input.occasionType,
       recipientType: input.recipientType,
       customOccasion: input.customOccasion,
       recipientName: known?.nominative ?? input.recipientName,
       nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
-      motif: input.motif ? { kind: input.motif, text: input.motif === "wlasny" ? input.motifText : undefined } : undefined,
+      // "Niespodzianka": the gift is drawn here, so the order always keeps the same one.
+      motif: input.motif ? { kind: input.motif, text: input.motif === "wlasny" ? input.motifText : input.motif === "niespodzianka" ? pickSurpriseGift(orderId).label : undefined } : undefined,
       // The person the customer chose is shown on the card and sings the song.
       performance: input.motif === "mezczyzna" ? { kind: "solo", lead: "male" } : input.motif === "kobieta" ? { kind: "solo", lead: "female" } : undefined,
       senderName: input.senderName,
