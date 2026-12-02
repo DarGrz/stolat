@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { describe, expect, it } from "vitest";
 import { aiConfigSchema } from "@/lib/ai-config/schema";
-import { buildGraphicPrompt, performerVariety } from "@/workflows/production/profiles";
+import { buildGraphicPrompt, buildScenePrompt, performerVariety } from "@/workflows/production/profiles";
 import seed from "../supabase/seed/ai-config-v1.json";
 
 const base = aiConfigSchema.parse(seed);
@@ -40,5 +40,44 @@ describe("performer variety", () => {
 
   it("adds nothing when the configuration has no lists", () => {
     expect(performerVariety(base, { kind: "duet", lead: "male" }, randomUUID())).toBe("");
+  });
+});
+
+describe("performers and scene people close to the recipient's age", () => {
+  const aged = {
+    ...base,
+    card: {
+      ...base.card,
+      expressions: ["E1"],
+      looksMale: ["in his late twenties, A", "in his mid-thirties, B", "in his mid-forties, C", "in his sixties, X"],
+      looksFemale: ["in her late twenties, D", "in her mid-thirties, E", "in her mid-forties, F", "in her sixties, Y"],
+    },
+  };
+
+  it("reads the age of a look", async () => {
+    const { lookAge } = await import("@/workflows/production/profiles");
+    expect(lookAge("in his late twenties, short hair")).toBe(28);
+    expect(lookAge("in her fifties, grey bob")).toBe(55);
+    expect(lookAge("tall, no age")).toBeNull();
+  });
+
+  it("keeps singers between 28 and 45, nearest the recipient's age, a matching duet included", () => {
+    for (let i = 0; i < 40; i++) {
+      const id = randomUUID();
+      expect(performerVariety(aged, { kind: "solo", lead: "male" }, id, 80)).toContain("forties, C");
+      expect(performerVariety(aged, { kind: "solo", lead: "female" }, id, 18)).toContain("twenties, D");
+      const duet = performerVariety(aged, { kind: "duet", lead: "male" }, id, 36);
+      expect(duet).toContain("thirties, B");
+      expect(duet).toContain("thirties, E");
+      expect(performerVariety(aged, { kind: "duet", lead: "male" }, id)).not.toMatch(/sixties/);
+    }
+  });
+
+  it("tells scenes with people the recipient's real age, but not the finale", () => {
+    const params = { seed: "x", recipientType: "mama" as const, age: 70, lyricImage: "Tea in the kitchen." };
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never })).toContain("about 70 years old");
+    expect(buildScenePrompt(base, { ...params, role: "finale" })).not.toContain("years old");
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never, forceNoPeople: true })).not.toContain("years old");
+    expect(buildScenePrompt(base, { ...params, role: "lyric-0" as never, age: undefined })).not.toContain("years old");
   });
 });

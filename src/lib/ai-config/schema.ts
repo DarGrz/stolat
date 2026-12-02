@@ -109,6 +109,8 @@ export const aiConfigSchema = z.object({
     lyricSubject: text.default(LYRIC_SUBJECT),
     // Added after version 2: used when a scene must not show people (empty stage, failed checks).
     fallbackNoPeople: text.default("No people, faces, hands or silhouettes."),
+    // Added after version 8: the song is for someone of this age (when the order gives one).
+    ageHint: text.default("The person this song is for is about {{age}} years old: the main people shown are about that age, with family and friends of fitting ages."),
   }),
   checks: z.object({
     card: z.object({ intro: text, accept: text, spelling: text, badge: text, performers: text, noPeople: text, reply: text }),
@@ -153,6 +155,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<string, string[]> = {
   "scenes.interestWith": ["hobby", "noPeople"],
   "scenes.interestWithout": ["noPeople"],
   "scenes.lyricSubject": ["image", "noPeople"],
+  "scenes.ageHint": ["age"],
   "checks.card.performers": ["performers"],
 };
 

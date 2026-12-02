@@ -349,6 +349,8 @@ export async function pickLyricImagesWithOpenAI(cfg: AiConfig, input: {
   passages: string[];
   occasion?: string;
   hobbies?: string;
+  /** Age of the person the song is for: the people pictured are shown about that age. */
+  recipientAge?: number;
 }): Promise<{ images: string[]; usage: Usage }> {
   const client = getOpenAI();
   if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");

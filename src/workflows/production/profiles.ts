@@ -150,13 +150,43 @@ export function dedicationInstructions(cfg: AiConfig, data: CardDedication) {
  * Who exactly sings on this card and how they react, drawn per order from the configuration,
  * so cards do not all show the same singer with the same wink.
  */
-export function performerVariety(cfg: AiConfig, performance: Performance, seed: string): string {
+/** Age a look describes ("in his late forties" → 48), or null when it names none. */
+export function lookAge(look: string): number | null {
+  const m = /\bin (?:his|her) (early |mid-|late )?(twenties|thirties|forties|fifties|sixties|seventies|eighties)\b/i.exec(look);
+  if (!m) return null;
+  const decade = { twenties: 20, thirties: 30, forties: 40, fifties: 50, sixties: 60, seventies: 70, eighties: 80 }[m[2].toLowerCase() as "twenties"];
+  return decade + (m[1]?.startsWith("early") ? 2 : m[1]?.startsWith("late") ? 8 : 5);
+}
+
+/** Singers are always between these ages, as close to the recipient's age as they allow. */
+export const SINGER_MIN_AGE = 28;
+export const SINGER_MAX_AGE = 45;
+
+/** Positions of the looks a singer may take: within the singer ages, nearest the recipient's age. */
+function nearAge(looks: string[], age?: number | null): number[] {
+  const all = [...looks.keys()];
+  const ages = all.map((i) => lookAge(looks[i]));
+  // A look without an age counts as fitting; one outside the singer ages is never used.
+  const allowed = all.filter((i) => ages[i] === null || (ages[i]! >= SINGER_MIN_AGE - 2 && ages[i]! <= SINGER_MAX_AGE + 2));
+  if (!allowed.length) return all;
+  if (!age || age < 1) return allowed;
+  const target = Math.min(Math.max(age, SINGER_MIN_AGE), SINGER_MAX_AGE);
+  const dist = allowed.map((i) => (ages[i] === null ? 0 : Math.abs(ages[i]! - target)));
+  const near = allowed.filter((_, k) => dist[k] <= 5);
+  if (near.length) return near;
+  const best = Math.min(...dist);
+  return allowed.filter((_, k) => dist[k] === best);
+}
+
+export function performerVariety(cfg: AiConfig, performance: Performance, seed: string, age?: number | null): string {
   const c = cfg.card;
   // A duet is a matching pair: the two lists are ordered by age, so it takes the same position.
   const pair = Math.min(c.looksMale.length, c.looksFemale.length);
-  const duetIndex = performance.kind === "duet" && pair ? pick([...Array(pair).keys()], seed, "look-duet") : -1;
-  const male = duetIndex >= 0 ? c.looksMale[duetIndex] : c.looksMale.length ? pick(c.looksMale, seed, "look-male") : "";
-  const female = duetIndex >= 0 ? c.looksFemale[duetIndex] : c.looksFemale.length ? pick(c.looksFemale, seed, "look-female") : "";
+  const duetIndex = performance.kind === "duet" && pair
+    ? pick(nearAge(c.looksMale.slice(0, pair), age), seed, "look-duet")
+    : -1;
+  const male = duetIndex >= 0 ? c.looksMale[duetIndex] : c.looksMale.length ? c.looksMale[pick(nearAge(c.looksMale, age), seed, "look-male")] : "";
+  const female = duetIndex >= 0 ? c.looksFemale[duetIndex] : c.looksFemale.length ? c.looksFemale[pick(nearAge(c.looksFemale, age), seed, "look-female")] : "";
   const looks = performance.kind === "duet"
     ? [male && `The male singer: ${male}`, female && `The female singer: ${female}`]
     : [performance.lead === "male" ? male && `The singer: ${male}` : female && `The singer: ${female}`];
@@ -164,13 +194,13 @@ export function performerVariety(cfg: AiConfig, performance: Performance, seed: 
   return [...looks, expression].filter(Boolean).map((l) => (/[.!]$/.test(l) ? l : `${l}.`)).join(" ");
 }
 
-function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orderSeed: string): string {
+function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orderSeed: string, age?: number | null): string {
   const h = cfg.card.horizontal;
   const who = performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
   return [
     fill(h.intro, { performers: performerDescription(cfg, performance) }),
     h.attire,
-    performerVariety(cfg, performance, orderSeed),
+    performerVariety(cfg, performance, orderSeed, age),
     h.layout,
     who,
     h.decor,
@@ -193,6 +223,8 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
   orientation?: "horizontal" | "vertical";
   /** Admin's own art direction (scene, people, style). */
   customScene?: string;
+  /** The recipient's age: the singers are drawn close to it. */
+  age?: number | null;
 }): string {
   const c = cfg.card;
   const vertical = params.orientation === "vertical";
@@ -206,9 +238,9 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
     params.customScene ? fill(c.customScene, { scene: JSON.stringify(params.customScene) }) : "",
     params.performance && vertical
       // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
-      ? `${fill(c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed)}`.trim()
+      ? `${fill(c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed, params.age)}`.trim()
       : params.performance
-      ? horizontalPerformerLayout(cfg, params.performance, orderSeed)
+      ? horizontalPerformerLayout(cfg, params.performance, orderSeed, params.age)
       : params.customScene
         ? ""
         : c.noPeople,
@@ -289,6 +321,8 @@ export function buildScenePrompt(cfg: AiConfig, params: {
   lyricImage?: string;
   /** No people at all (after failed scene checks). */
   forceNoPeople?: boolean;
+  /** The recipient's age: people in the scenes are shown about that age. */
+  age?: number | null;
 }): string {
   const sc = cfg.scenes;
   // What the configuration says about people in scenes (may allow adults and animals).
@@ -320,5 +354,7 @@ export function buildScenePrompt(cfg: AiConfig, params: {
     default:
       subject = fill(sc.lyricSubject, { image: JSON.stringify(params.lyricImage ?? ""), noPeople: people });
   }
-  return [subject, sc.style, direction, frame].filter(Boolean).join(" ");
+  const peopleShown = !params.forceNoPeople && !["performers", "finale", "occasion"].includes(role);
+  const ageHint = peopleShown && params.age && params.age > 0 ? fill(sc.ageHint, { age: params.age }) : "";
+  return [subject, ageHint, sc.style, direction, frame].filter(Boolean).join(" ");
 }

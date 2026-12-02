@@ -399,7 +399,7 @@ async function produceGraphic(
     for (let attempt = 1; attempt <= cfg.production.cardAttemptsPerLineup; attempt++) {
       const res = await generateGraphic(
         cfg,
-        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene }),
+        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene, age: order.age }),
         orientation
       );
       logUsage(order, step, res.usage);
@@ -521,6 +521,7 @@ async function ensureLyricImages(order: OrderRecord, cfg: AiConfig) {
       passages,
       occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
       hobbies: order.hobbies,
+      recipientAge: order.age ?? undefined,
     });
     logUsage(order, "lyric-images", usage);
     order.lyricImages = images;
@@ -561,6 +562,7 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
     orientation,
     lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,
     forceNoPeople,
+    age: order.age,
   });
   if (reference) {
     for (let attempt = 1; attempt <= 2; attempt++) {
