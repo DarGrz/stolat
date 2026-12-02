@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GiftIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { orderStore } from "@/lib/orders-store";
-import { orderIdFromShareCode, shareMessage } from "@/lib/share-link";
+import { filmUrl, orderIdFromShareCode, shareMessage } from "@/lib/share-link";
+import { ShareBox } from "@/components/order/ShareBox";
 import { signedStorageUrl } from "@/lib/storage";
 import { facebookFilmUrl } from "@/workflows/production/facebook-film-url";
 
-/** Public page with the film and the wishes, for the person celebrating (link from the buyer's message). */
+/**
+ * The film page. The person celebrating (link in the wishes) sees the film, the YouTube and
+ * Facebook links and the wishes; the buyer (button in the delivery e-mail, "?wyslij=1") also
+ * gets the box for sending the wishes by SMS or copying them.
+ */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Piosenka dla Ciebie",
@@ -14,8 +19,12 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function FilmPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function FilmPage({ params, searchParams }: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ wyslij?: string }>;
+}) {
   const id = orderIdFromShareCode((await params).code);
+  const forBuyer = (await searchParams).wyslij === "1";
   const order = id ? await orderStore.findByIdAsync(id) : null;
   if (!order || order.paymentStatus === "refunded") notFound();
 
@@ -76,14 +85,21 @@ export default async function FilmPage({ params }: { params: Promise<{ code: str
           </div>
         )}
 
-        <section className="mt-8 rounded-3xl border border-[#e8d4c6] bg-[#fffaf5] p-6 text-center shadow-[0_6px_18px_#6935140f]">
+        {forBuyer && (
+          <section className="mt-8 rounded-3xl border-2 border-[#d4a65a] bg-[#fffaf5] p-5 shadow-[0_6px_18px_#6935140f] sm:p-6">
+            <h2 className="mb-5 text-center font-serif text-[1.7rem] font-semibold leading-tight text-[#66102a]">Wyślij życzenia z&nbsp;teledyskiem</h2>
+            <ShareBox message={shareMessage(order, youtubeUrl || filmUrl(order.id))} />
+          </section>
+        )}
+
+        {!forBuyer && <section className="mt-8 rounded-3xl border border-[#e8d4c6] bg-[#fffaf5] p-6 text-center shadow-[0_6px_18px_#6935140f]">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#b66a19]">Życzenia</p>
           <div className="mt-3 space-y-2 font-serif text-[1.2rem] leading-relaxed text-[#38282a]">
             {wishes.map((line, i) => (
               <p key={i} className={line.startsWith("–") ? "pt-1 italic text-[#8e5419]" : undefined}>{line}</p>
             ))}
           </div>
-        </section>
+        </section>}
       </div>
     </main>
   );

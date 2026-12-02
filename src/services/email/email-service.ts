@@ -255,7 +255,7 @@ export async function sendSongReadyEmail(params: {
   occasionLabel?: string;
   /** Wishes with the film link for the person celebrating (SMS page and WhatsApp). */
   /** Page with the wishes and the film link to copy into an SMS, a messenger or an e-mail. */
-  share?: { sendUrl: string; message: string };
+  share?: { pageUrl: string };
   /** A corrected film sent again after the admin fixed the order: apologise and explain. */
   corrected?: boolean;
 }): Promise<EmailSendResult> {
@@ -269,7 +269,8 @@ export async function sendSongReadyEmail(params: {
     const safeName = escapeHtml(params.recipientName);
     const safeTitle = escapeHtml(params.songTitle);
     const safeOrderUrl = escapeHtml(params.orderUrl);
-    const primaryWatchUrl = escapeHtml(params.youtubeUrl || params.orderUrl);
+    // The film page has the film and the buttons for sending the wishes (SMS, copy).
+    const primaryWatchUrl = escapeHtml(params.share?.pageUrl || params.youtubeUrl || params.orderUrl);
     const previewUrl = params.hasAudioPreview ? `${params.orderUrl}#odsluch` : null;
     const durationText = escapeHtml(params.durationLabel || "ok. 2–3 min");
     const occasionText = escapeHtml(params.occasionLabel || "Wyjątkowa okazja");
@@ -354,31 +355,9 @@ export async function sendSongReadyEmail(params: {
       </table>
 
       ${params.share ? `
-      <!-- Send the film to the person celebrating -->
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:18px;background-color:#fcf6f0;border:1px solid #e8d4c6;border-radius:12px;">
-        <tr>
-          <td align="center" style="padding:16px 14px 6px;">
-            <div style="font-size:17px;font-weight:800;color:#66102a;">&#127873; Wyślij życzenia z teledyskiem</div>
-            <div style="margin-top:8px;font-size:14px;line-height:1.55;color:#38282a;text-align:left;">
-              <b>1.</b> Przytrzymaj palec na tekście w ramce poniżej i wybierz <b>„Kopiuj”</b>.<br>
-              <b>2.</b> Otwórz SMS, Messengera, WhatsAppa albo e-mail i wybierz, do kogo wysyłasz.<br>
-              <b>3.</b> Przytrzymaj palec w polu wiadomości, wybierz <b>„Wklej”</b> i <b>„Wyślij”</b>.
-            </div>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:8px 14px 4px;">
-            <div style="font-size:12px;font-weight:700;color:#8e5419;">To skopiujesz:</div>
-            <div style="margin-top:4px;padding:14px;border:2px dashed #d4a65a;border-radius:12px;background-color:#ffffff;font-size:15px;line-height:1.55;color:#38282a;white-space:pre-line;word-break:break-word;">${escapeHtml(params.share.message)}</div>
-          </td>
-        </tr>
-        <tr>
-          <td align="center" style="padding:10px 14px 16px;">
-            <div style="font-size:12px;color:#59433d;margin-bottom:6px;">Wolisz prościej? Na telefonie otworzysz SMS z gotowymi życzeniami jednym kliknięciem:</div>
-            <a href="${escapeHtml(params.share.sendUrl)}" style="display:inline-block;margin:4px;padding:14px 28px;border-radius:9999px;background-color:#66102a;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">&#128172;&nbsp; Wyślij SMS-em lub skopiuj</a>
-          </td>
-        </tr>
-      </table>` : ""}
+      <p style="margin:14px 0 0;text-align:center;font-size:14px;line-height:1.55;color:#38282a;">
+        &#127873; Na stronie filmu jednym kliknięciem <b>wyślesz życzenia SMS-em</b> albo je <b>skopiujesz</b> do Messengera, WhatsAppa lub e-maila.
+      </p>` : ""}
 
       <div style="margin-top:16px;text-align:center;">
         <div style="font-size:12px;line-height:1.5;color:#59433d;word-break:break-all;">
@@ -400,7 +379,7 @@ export async function sendSongReadyEmail(params: {
       subject: params.corrected
         ? `Nowa, poprawiona wersja piosenki „${params.songTitle}”`
         : `Twoja piosenka „${params.songTitle}” jest gotowa!`,
-      text: `Cześć!\n\n${params.corrected ? `${CORRECTED_TEXT}\n\n` : ""}Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\n${params.facebookUrl ? `Film na Facebooku: ${params.facebookUrl}\n` : ""}Pobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nŻyczenia do skopiowania i wysłania SMS-em lub w komunikatorze:\n\n${params.share.message}\n\nKopiuj jednym kliknięciem: ${params.share.sendUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
+      text: `Cześć!\n\n${params.corrected ? `${CORRECTED_TEXT}\n\n` : ""}Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\n${params.facebookUrl ? `Film na Facebooku: ${params.facebookUrl}\n` : ""}Pobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nFilm i życzenia do wysłania SMS-em lub skopiowania: ${params.share.pageUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
       attachments: [
         await brandLogoAttachment(),
         ...(params.thumbnailAttachment

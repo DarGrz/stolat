@@ -45,19 +45,16 @@ import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import { aiConfigForOrder } from "@/lib/ai-config/store";
 import { surpriseScene } from "@/lib/surprise-gifts";
 import { findProfanity } from "@/lib/moderation/profanity";
-import { filmUrl, sendSmsUrl, shareMessage } from "@/lib/share-link";
+import { filmUrl } from "@/lib/share-link";
 import { moderateFields } from "@/lib/moderation/moderate";
 import type { OrderRecord } from "@/types/order";
 
-/**
- * "Wyślij życzenia z teledyskiem" in the delivery e-mail: the wishes with the YouTube link to
- * copy right from the e-mail, and the page with a copy button (none when links cannot be signed).
- */
-function sendWishesLink(order: OrderRecord): { sendUrl: string; message: string } | undefined {
+/** "Obejrzyj swój film" in the delivery e-mail: the film page with the buttons for sending the wishes. */
+function sendWishesLink(order: OrderRecord): { pageUrl: string } | undefined {
   try {
-    return { sendUrl: sendSmsUrl(order.id), message: shareMessage(order, order.youtubeResult?.url || filmUrl(order.id)) };
+    return { pageUrl: `${filmUrl(order.id)}?wyslij=1` };
   } catch (err) {
-    console.error(`[pipeline] ${order.id} send-wishes link skipped:`, err instanceof Error ? err.message : err);
+    console.error(`[pipeline] ${order.id} film page link skipped:`, err instanceof Error ? err.message : err);
     return undefined;
   }
 }
