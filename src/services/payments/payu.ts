@@ -109,6 +109,24 @@ export async function retrievePayUOrder(cfg: PayUConfig, orderId: string): Promi
 }
 
 /**
+ * Receives ("odbierz") a payment waiting for the shop's receipt, as when automatic receipt
+ * is switched off for the point of sale. Afterwards PayU reports it COMPLETED.
+ */
+export async function capturePayUOrder(cfg: PayUConfig, orderId: string): Promise<void> {
+  const token = await accessToken(cfg);
+  const res = await fetch(`${cfg.baseUrl}/api/v2_1/orders/${encodeURIComponent(orderId)}/status`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ orderId, orderStatus: "COMPLETED" }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { status?: { statusCode?: string; statusDesc?: string } };
+  if (data.status?.statusCode !== "SUCCESS") {
+    throw new Error(`PayU: nie udało się odebrać płatności (HTTP ${res.status}, ${data.status?.statusCode ?? "brak statusu"} ${data.status?.statusDesc ?? ""})`.trim());
+  }
+}
+
+/**
  * Checks the OpenPayU-Signature header of a notification:
  * "sender=checkout;signature=…;algorithm=MD5;content=DOCUMENT", signature = hash(body + second key).
  */

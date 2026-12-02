@@ -26,7 +26,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Nieprawidłowe dane." }, { status: 400 });
   }
   // Unknown or not completed payments need no action; answer 200 so PayU stops resending.
-  if (!payment?.extOrderId || payment.status !== "COMPLETED") return NextResponse.json({ ok: true });
+  // WAITING_FOR_CONFIRMATION: paid, waiting for our receipt (automatic receipt off) — receive it.
+  if (!payment?.extOrderId || (payment.status !== "COMPLETED" && payment.status !== "WAITING_FOR_CONFIRMATION")) {
+    return NextResponse.json({ ok: true });
+  }
   const order = await orderStore.findByIdAsync(payment.extOrderId);
   if (!order) return NextResponse.json({ ok: true });
   try {

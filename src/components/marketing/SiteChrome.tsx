@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Bars3Icon, GiftIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
@@ -20,5 +21,8 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
 }
 
 export function SiteFooter() {
-  return <footer className="gift-footer"><div><Link href="/jak-to-dziala">Jak to działa</Link><Link href="/faq">FAQ</Link><Link href="/kontakt">Kontakt</Link><Link href="/regulamin">Regulamin</Link><Link href="/polityka-prywatnosci">Polityka prywatności</Link><CookieSettingsLink /></div><small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}</small></footer>;
+  return <footer className="gift-footer">
+    {/* Official PayU strip of accepted payment methods (poland.payu.com, "Pliki do pobrania"). */}
+    <Image className="payment-strip" src="/images/payments/payu-metody-platnosci.png" width={1600} height={378} sizes="(max-width: 800px) 92vw, 760px" alt="Płatności obsługuje PayU: Visa, Mastercard, BLIK, Google Pay i szybkie przelewy z banków" />
+    <div><Link href="/jak-to-dziala">Jak to działa</Link><Link href="/faq">FAQ</Link><Link href="/regulamin#platnosci">Płatności i realizacja</Link><Link href="/regulamin#odstapienie">Zwroty i reklamacje</Link><Link href="/kontakt">Kontakt</Link><Link href="/regulamin">Regulamin</Link><Link href="/polityka-prywatnosci">Polityka prywatności</Link><CookieSettingsLink /></div><small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}{LEGAL_ENTITY.regon ? ` · REGON ${LEGAL_ENTITY.regon}` : ""} · CEIDG · {LEGAL_ENTITY.email}</small></footer>;
 }

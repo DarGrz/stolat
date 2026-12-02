@@ -215,13 +215,18 @@ export function OrderForm() {
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
         </dl>
+        <div className="order-product">
+          <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
+          <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln()} brutto</b></p>
+          <p className="order-note">Bez dodatkowych opłat i subskrypcji. Płatność: BLIK, szybki przelew, karta, Google Pay lub Apple Pay.</p>
+        </div>
         <label>Twój adres e-mail *
           <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="Tu wyślemy link do teledysku" />
         </label>
-        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin">regulamin</Link> i <Link href="/polityka-prywatnosci">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
+        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         {error && <p role="alert">{error}</p>}
-        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{busy ? "Przekierowanie do płatności…" : `Zamawiam za ${formatPricePln()}`}</button>
+        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln()}`}</button>
       </>}
     </div>
 

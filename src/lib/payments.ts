@@ -3,7 +3,7 @@ import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { sendAdminPurchaseEmail, sendOrderConfirmationEmail } from "@/services/email/email-service";
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
-import { payuConfig, retrievePayUOrder, type PayUOrder } from "@/services/payments/payu";
+import { capturePayUOrder, payuConfig, retrievePayUOrder, type PayUOrder } from "@/services/payments/payu";
 import { startProduction } from "@/workflows/production/pipeline";
 import type { OrderRecord } from "@/types/order";
 
@@ -100,8 +100,14 @@ export async function confirmPayUPayment(order: OrderRecord, payment?: PayUOrder
   const cfg = payuConfig();
   const payuOrderId = payment?.orderId ?? order.jobIds?.payu;
   if (!cfg || !payuOrderId) return order;
-  const current = await retrievePayUOrder(cfg, payuOrderId);
-  if (!current || current.status !== "COMPLETED" || !payuPaysFor(order, current, cfg.posId)) return order;
+  let current = await retrievePayUOrder(cfg, payuOrderId);
+  if (!current || !payuPaysFor(order, current, cfg.posId)) return order;
+  // Automatic receipt switched off in PayU: receive the paid money ourselves.
+  if (current.status === "WAITING_FOR_CONFIRMATION") {
+    await capturePayUOrder(cfg, current.orderId);
+    current = await retrievePayUOrder(cfg, payuOrderId);
+  }
+  if (current?.status !== "COMPLETED") return order;
   const rawToken = order.accessTokenEnc ? decryptSecret(order.accessTokenEnc) : undefined;
   return markOrderPaid(order, rawToken);
 }

@@ -43,6 +43,8 @@ export const LEGAL_ENTITY = {
   city: "Kraków",
   country: "Polska",
   nip: "6782978644",
+  /** Fill in to show it on the site and in the terms (required by PayU). */
+  regon: "366228219",
   email: "spiewam@stolatci.pl",
 } as const;
 

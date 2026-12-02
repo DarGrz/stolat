@@ -31,9 +31,11 @@ export default function TermsPage() {
               <strong>stolatci.pl</strong> (dalej: „Serwis”) oraz zasady zamawiania i dostarczania treści cyfrowych.
             </li>
             <li>
-              Serwis prowadzi <strong>{LEGAL_ENTITY.name}</strong>, {LEGAL_ADDRESS}, NIP {LEGAL_ENTITY.nip}{" "}
-              (dalej: „Usługodawca”). Kontakt: {mail}.
+              Serwis prowadzi <strong>{LEGAL_ENTITY.name}</strong>, {LEGAL_ADDRESS}, prowadzący jednoosobową działalność gospodarczą
+              wpisaną do Centralnej Ewidencji i Informacji o Działalności Gospodarczej (CEIDG), NIP {LEGAL_ENTITY.nip}
+              {LEGAL_ENTITY.regon ? `, REGON ${LEGAL_ENTITY.regon}` : ""} (dalej: „Usługodawca”). Kontakt: {mail}.
             </li>
+            <li>Reklamacje, oświadczenia o odstąpieniu od umowy i inną korespondencję Klient może kierować na adres e-mail {mail} lub na adres Usługodawcy podany powyżej.</li>
             <li>
               Regulamin jest udostępniany nieodpłatnie przed zawarciem umowy w sposób umożliwiający jego pozyskanie,
               odtworzenie i utrwalenie (np. wydruk lub zapis do pliku PDF).
@@ -56,6 +58,8 @@ export default function TermsPage() {
           <LegalList>
             <li>Do korzystania z Serwisu potrzebne jest urządzenie z dostępem do internetu, aktualna przeglądarka internetowa z włączoną obsługą JavaScript oraz aktywny adres e-mail.</li>
             <li>Do odtworzenia Utworu potrzebne jest oprogramowanie obsługujące pliki MP3 i MP4 lub dostęp do serwisu YouTube.</li>
+            <li>Utwór (treść cyfrowa) to plik wideo MP4 (Full HD, 16:9) z piosenką i teledyskiem oraz plik dźwiękowy MP3. Pliki można odtwarzać, zapisywać na własnym urządzeniu i przesyłać dalej w ramach licencji z §7. Działają na typowych komputerach, telefonach, tabletach i telewizorach z odtwarzaczem MP3/MP4 (np. Windows, macOS, Android, iOS) bez dodatkowych programów.</li>
+            <li>Pliki nie są objęte technicznymi zabezpieczeniami (np. DRM) ograniczającymi ich odtwarzanie lub kopiowanie.</li>
             <li>Zakazane jest dostarczanie przez Klienta treści o charakterze bezprawnym, w tym treści obraźliwych, naruszających dobra osobiste lub prawa osób trzecich.</li>
           </LegalList>
         </LegalSection>
@@ -66,20 +70,23 @@ export default function TermsPage() {
             <li>Tekst, muzyka i animacje Utworu są tworzone z wykorzystaniem narzędzi sztucznej inteligencji. Każdy Utwór jest unikalny, a jego ostateczna forma artystyczna (melodia, aranżacja, dobór słów) należy do Usługodawcy i może różnić się od oczekiwań Klienta, o ile odpowiada danym z Zamówienia.</li>
             <li>Cena Utworu wynosi <strong>{formatPricePln()}</strong> brutto i jest ceną ostateczną, zawierającą podatek VAT. Usługodawca nie pobiera dodatkowych opłat.</li>
             <li>Ceny prezentowane w Serwisie nie wiążą w odniesieniu do Zamówień złożonych przed ich zmianą.</li>
+            <li>Umowa jest zawierana na czas oznaczony i ma charakter jednorazowy: wygasa z chwilą dostarczenia Utworu. Nie jest to subskrypcja i nie wiąże się z żadnymi płatnościami cyklicznymi ani minimalnym okresem zobowiązania Klienta.</li>
           </LegalList>
         </LegalSection>
 
-        <LegalSection title="§5. Składanie zamówień i płatność">
+        <LegalSection id="platnosci" title="§5. Składanie zamówień i płatność">
           <LegalList>
             <li>W celu złożenia Zamówienia Klient wypełnia formularz, akceptuje Regulamin i Politykę prywatności oraz dokonuje płatności.</li>
             <li>Płatności obsługują operatorzy: Stripe Payments Europe Ltd. (BLIK, karty płatnicze, portfele cyfrowe) oraz PayU S.A. z siedzibą w Poznaniu, ul. Grunwaldzka 186, 60-166 Poznań (szybkie przelewy bankowe i inne metody PayU). Dostępne metody płatności są wyświetlane w formularzu Zamówienia i na stronie płatności operatora.</li>
+            <li>Dostępne formy płatności: BLIK, szybki przelew internetowy (pay-by-link), karta płatnicza (Visa, Mastercard) oraz portfele cyfrowe (Google Pay, Apple Pay) — w zakresie udostępnianym przez operatora płatności na danym urządzeniu. Usługodawca nie pobiera dodatkowych opłat za wybór formy płatności.</li>
+            <li>Płatność następuje z góry, w chwili składania Zamówienia, przez przycisk „Zamawiam i płacę”, który oznacza złożenie Zamówienia z obowiązkiem zapłaty. Zamówienie nieopłacone w ciągu 24 godzin wygasa i nie jest realizowane.</li>
             <li>Umowa zostaje zawarta z chwilą otrzymania przez Usługodawcę potwierdzenia płatności. Potwierdzenie zawarcia umowy wraz z linkiem do strony Zamówienia Klient otrzymuje na podany adres e-mail.</li>
             <li>Klient odpowiada za poprawność danych podanych w Zamówieniu, w szczególności pisowni imienia Solenizanta i adresu e-mail. Utwór jest generowany automatycznie na podstawie tych danych, dlatego Usługodawca nie wprowadza zmian ani poprawek na życzenie Klienta (np. zmiany tekstu, melodii, stylu lub błędów w danych podanych przez Klienta). Każda zmiana wymaga złożenia nowego Zamówienia.</li>
             <li>Dokument sprzedaży (paragon lub faktura) przesyłany jest w formie elektronicznej, na co Klient wyraża zgodę.</li>
           </LegalList>
         </LegalSection>
 
-        <LegalSection title="§6. Dostarczenie Utworu i publikacja">
+        <LegalSection id="realizacja" title="§6. Dostarczenie Utworu i publikacja">
           <LegalList>
             <li>Utwór jest generowany automatycznie, a jego realizacja rozpoczyna się natychmiast po zaksięgowaniu płatności. Utwór dostarczany jest zazwyczaj w ciągu kilku minut, a w przypadku problemów technicznych nie później niż w ciągu 48 godzin od zawarcia umowy. Klient otrzymuje e-mail z linkiem do strony Zamówienia, na której znajdują się pliki MP3 i MP4 oraz link do teledysku w serwisie YouTube.</li>
             <li>
@@ -112,31 +119,45 @@ export default function TermsPage() {
           </LegalList>
         </LegalSection>
 
-        <LegalSection title="§9. Reklamacje">
+        <LegalSection id="reklamacje" title="§9. Reklamacje">
           <LegalList>
             <li>Usługodawca odpowiada za zgodność Utworu z umową na zasadach określonych w rozdziale 5b ustawy o prawach konsumenta (wobec Konsumentów i Przedsiębiorców na prawach konsumenta).</li>
             <li>Reklamację można złożyć na adres {mail}, podając adres e-mail użyty przy Zamówieniu, opis problemu oraz oczekiwany sposób rozwiązania.</li>
             <li>Usługodawca odpowiada na reklamację w terminie 14 dni od jej otrzymania.</li>
             <li>Niezgodnością z umową jest w szczególności: użycie w Utworze innego imienia lub okazji niż podane w Zamówieniu, brak dostarczenia Utworu lub wady techniczne plików uniemożliwiające ich odtworzenie. Niezgodnością z umową nie są: błędy w danych podanych przez Klienta ani subiektywna ocena walorów artystycznych Utworu (melodii, wokalu, doboru słów).</li>
             <li>W razie uznania reklamacji Usługodawca dostarczy Utwór zgodny z umową albo — jeżeli ponowne wygenerowanie byłoby niemożliwe lub wymagałoby nadmiernych kosztów — zwróci Klientowi cenę. Nie ogranicza to uprawnień Konsumenta wynikających z rozdziału 5b ustawy o prawach konsumenta.</li>
+            <li>Zwrot ceny następuje niezwłocznie, nie później niż w terminie 14 dni, przy użyciu takiej samej metody płatności, jakiej użył Klient, chyba że Klient zgodzi się na inny sposób niewiążący się dla niego z kosztami.</li>
           </LegalList>
         </LegalSection>
 
-        <LegalSection title="§10. Pozasądowe rozwiązywanie sporów">
+        <LegalSection title="§10. Ograniczenia realizacji, gwarancja i obsługa posprzedażna">
+          <LegalList>
+            <li>Usługa jest świadczona wyłącznie drogą elektroniczną, bez ograniczeń terytorialnych; utwory powstają w języku polskim, a płatności przyjmowane są w złotych polskich (PLN).</li>
+            <li>Usługodawca może odmówić realizacji Zamówienia lub publikacji Utworu, jeżeli dane w Zamówieniu zawierają treści bezprawne, wulgarne, obraźliwe lub naruszające prawa osób trzecich (§3 ust. 5). W takim przypadku Klient otrzymuje zwrot całej zapłaconej ceny.</li>
+            <li>Usługodawca nie udziela gwarancji handlowej na Utwór. Odpowiedzialność za zgodność Utworu z umową wynika z przepisów prawa (§9).</li>
+            <li>Obsługa posprzedażna obejmuje pomoc przy pobieraniu i odtwarzaniu plików, ponowne przesłanie linku do Zamówienia oraz wycofanie publikacji (§6 ust. 4) — na życzenie zgłoszone na adres {mail}.</li>
+            <li>Usługodawca nie stosuje kodeksu dobrych praktyk w rozumieniu ustawy z dnia 23 sierpnia 2007 r. o przeciwdziałaniu nieuczciwym praktykom rynkowym.</li>
+          </LegalList>
+        </LegalSection>
+
+        <LegalSection title="§11. Pozasądowe rozwiązywanie sporów">
           <p>
             Konsument może skorzystać z pozasądowych sposobów rozpatrywania reklamacji i dochodzenia roszczeń, w tym zwrócić się o pomoc do miejskiego lub powiatowego rzecznika konsumentów albo do Wojewódzkiego Inspektoratu Inspekcji Handlowej. Informacje dostępne są na stronie{" "}
             <a href="https://uokik.gov.pl" target="_blank" rel="noopener noreferrer" className="underline">uokik.gov.pl</a>.
           </p>
         </LegalSection>
 
-        <LegalSection title="§11. Dane osobowe">
-          <p>
-            Administratorem danych osobowych jest Usługodawca. Szczegółowe informacje zawiera{" "}
-            <Link href="/polityka-prywatnosci" className="underline font-semibold">Polityka prywatności</Link>.
-          </p>
+        <LegalSection title="§12. Dane osobowe">
+          <LegalList>
+            <li>Administratorem danych osobowych Klientów jest Usługodawca. Dane są przetwarzane zgodnie z rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 (RODO) w celu zawarcia i wykonania umowy (art. 6 ust. 1 lit. b RODO), wypełnienia obowiązków prawnych, np. podatkowych (art. 6 ust. 1 lit. c RODO), oraz w prawnie uzasadnionym interesie Usługodawcy, np. dochodzenia roszczeń i oceny skuteczności źródeł zamówień (art. 6 ust. 1 lit. f RODO). Dane nie są wykorzystywane do wysyłki newslettera.</li>
+            <li>W celu realizacji płatności dane są przekazywane operatorom płatności — PayU S.A. z siedzibą w Poznaniu oraz Stripe Payments Europe Ltd. — którzy są odrębnymi administratorami danych w zakresie płatności. Dane mogą być powierzone także dostawcom usług technicznych (hosting, poczta e-mail, narzędzia AI) wymienionym w Polityce prywatności.</li>
+            <li>Usługodawca stosuje środki techniczne i organizacyjne chroniące dane, w szczególności szyfrowane połączenie (HTTPS) i ograniczony dostęp do danych.</li>
+            <li>Klient ma prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz wniesienia sprzeciwu, a także skargi do Prezesa UODO. Wnioski można kierować na adres {mail}. Szczegółowe informacje zawiera{" "}
+              <Link href="/polityka-prywatnosci" className="underline font-semibold">Polityka prywatności</Link>.</li>
+          </LegalList>
         </LegalSection>
 
-        <LegalSection title="§12. Postanowienia końcowe">
+        <LegalSection title="§13. Postanowienia końcowe">
           <LegalList>
             <li>Usługodawca może zmienić Regulamin z ważnych przyczyn (zmiana przepisów, zmiana sposobu świadczenia usług). Do Zamówień złożonych przed zmianą stosuje się Regulamin w brzmieniu z dnia złożenia Zamówienia.</li>
             <li>W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego, w szczególności Kodeksu cywilnego i ustawy o prawach konsumenta.</li>

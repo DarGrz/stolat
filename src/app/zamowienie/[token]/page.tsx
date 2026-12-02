@@ -166,7 +166,7 @@ export default async function OrderStatusPage({
           <Link href="/polityka-prywatnosci" className="hover:underline">Polityka prywatności</Link>
           <CookieSettingsLink className="hover:underline" />
         </div>
-        <small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}</small>
+        <small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}{LEGAL_ENTITY.regon ? ` · REGON ${LEGAL_ENTITY.regon}` : ""} · CEIDG</small>
       </footer>
     </div>
   );
