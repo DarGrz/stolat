@@ -110,6 +110,8 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
 
   const [stageByOrder, setStageByOrder] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
+  /** Phones: orders shown as short cards; "Więcej" opens buyer info, publications and actions. */
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Live search: every word must appear somewhere in the order (Polish letters optional).
   const shown = useMemo(() => {
     const words = nameKey(query).split(/\s+/).filter(Boolean);
@@ -209,8 +211,8 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[48rem] text-left text-sm">
-          <thead className="text-sm">
+        <table className="block w-full text-left text-sm md:table md:min-w-[48rem]">
+          <thead className="hidden text-sm md:table-header-group">
             <tr>
               <th className="py-2 pr-4">Solenizant</th>
               <th className="py-2 pr-4">Okazja</th>
@@ -220,29 +222,41 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
               <th className="py-2">Wznów etap</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {shown.map((order) => {
               const isBusy = busyToken === order.tokenHash;
               const state = order.productionState || order.fulfillmentStatus;
+              const open = Boolean(expanded[order.id]);
+              const more = open ? "block md:block" : "hidden md:block";
               return (
-                <tr key={order.id} className="align-top">
-                  <td className="py-3 pr-4 font-semibold">
-                    {order.recipientName}
+                <tr key={order.id} className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-black/10 px-3 py-2 text-xs align-top md:mb-0 md:table-row md:rounded-none md:border-0 md:p-0 md:text-sm">
+                  <td className="w-full font-semibold md:w-auto md:py-3 md:pr-4 md:align-top">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span>{order.recipientName}</span>
+                      <button
+                        type="button"
+                        onClick={() => setExpanded((p) => ({ ...p, [order.id]: !open }))}
+                        className="admin-accent shrink-0 text-xs font-normal underline md:hidden"
+                        aria-expanded={open}
+                      >
+                        {open ? "Mniej ▴" : "Więcej ▾"}
+                      </button>
+                    </div>
                     {order.lyricsResult?.title && (
-                      <div className="admin-muted font-normal mt-0.5">
+                      <div className="admin-muted mt-0.5 truncate font-normal md:whitespace-normal">
                         {order.lyricsResult.title}
                       </div>
                     )}
-                    <BuyerInfo order={order} orders={orders} />
+                    <div className={more}><BuyerInfo order={order} orders={orders} /></div>
                   </td>
-                  <td className="py-3 pr-4">{order.occasionType}</td>
-                  <td className="py-3 pr-4">
+                  <td className="md:py-3 md:pr-4 md:align-top">{order.occasionType}</td>
+                  <td className="md:py-3 md:pr-4 md:align-top">
                     <div>{order.paymentStatus}</div>
-                    <div className={order.allowPublicDistribution ? "text-emerald-800" : "text-amber-900"}>
+                    <div className={`${more} ${order.allowPublicDistribution ? "text-emerald-800" : "text-amber-900"}`}>
                       {order.allowPublicDistribution ? "Zgoda YT: TAK" : "Zgoda YT: BRAK"}
                     </div>
                   </td>
-                  <td className="py-3 pr-4">
+                  <td className="md:py-3 md:pr-4 md:align-top">
                     <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">
                       {state}
                     </span>
@@ -257,6 +271,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         YouTube Short: {order.youtubeShortResult.error || "Nie udało się przesłać."}
                       </div>
                     )}
+                    <div className={more}>
                     {facebook.filter((item) => item.order_id === order.id).map((item) => (
                       <div key={item.kind} className="mt-1 text-xs">
                         {SOCIAL_LABELS[item.kind].name}: {
@@ -276,15 +291,16 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         )}
                       </div>
                     ))}
+                    </div>
                   </td>
-                  <td className="py-3 pr-4">
-                    <div className="text-sm">{order.createdByAdmin ? "Admin · gratis" : formatPricePln(order.amountGrosze)}</div>
-                    <div className="admin-accent mt-1 font-semibold">
+                  <td className="md:py-3 md:pr-4 md:align-top">
+                    <div className="inline md:block md:text-sm">{order.createdByAdmin ? "Admin · gratis" : formatPricePln(order.amountGrosze)}</div>
+                    <div className="admin-accent ml-2 inline font-semibold md:ml-0 md:mt-1 md:block">
                       {order.costs ? `$${order.costs.totalUsd.toFixed(3)}` : "—"}
                     </div>
-                    <div className="admin-muted max-w-[14rem]">{costSummary(order)}</div>
+                    <div className={`${more} admin-muted max-w-[14rem]`}>{costSummary(order)}</div>
                   </td>
-                  <td className="py-3">
+                  <td className={`${open ? "block" : "hidden"} w-full pt-1 md:table-cell md:w-auto md:py-3 md:align-top`}>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={stageByOrder[order.tokenHash] ?? suggestedStage(order)}

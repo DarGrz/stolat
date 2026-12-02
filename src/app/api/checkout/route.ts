@@ -138,6 +138,8 @@ export async function POST(request: Request) {
 
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
+        // Always Polish, whatever the customer's browser language.
+        locale: "pl",
         customer_email: order.email,
         client_reference_id: order.id,
         line_items: [
