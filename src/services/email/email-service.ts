@@ -243,6 +243,8 @@ export async function sendSongReadyEmail(params: {
   orderUrl: string;
   hasAudioPreview?: boolean;
   youtubeUrl?: string;
+  /** The full film on our Facebook page, once published there. */
+  facebookUrl?: string;
   thumbnailUrl?: string;
   thumbnailAttachment?: {
     filename: string;
@@ -343,6 +345,12 @@ export async function sendSongReadyEmail(params: {
             </a>
           </td>
         </tr>
+        ${params.youtubeUrl || params.facebookUrl ? `<tr>
+          <td align="center" style="padding-top:10px;">
+            ${params.youtubeUrl ? `<a href="${escapeHtml(params.youtubeUrl)}" style="display:inline-block;margin:4px;padding:11px 22px;border-radius:9999px;border:2px solid #66102a;color:#66102a;font-size:14px;font-weight:700;text-decoration:none;">&#9654;&nbsp; Obejrzyj na YouTube</a>` : ""}
+            ${params.facebookUrl ? `<a href="${escapeHtml(params.facebookUrl)}" style="display:inline-block;margin:4px;padding:11px 22px;border-radius:9999px;border:2px solid #66102a;color:#66102a;font-size:14px;font-weight:700;text-decoration:none;">&#9654;&nbsp; Obejrzyj na Facebooku</a>` : ""}
+          </td>
+        </tr>` : ""}
       </table>
 
       ${params.share ? `
@@ -366,8 +374,8 @@ export async function sendSongReadyEmail(params: {
         </tr>
         <tr>
           <td align="center" style="padding:10px 14px 16px;">
-            <div style="font-size:12px;color:#59433d;margin-bottom:6px;">Wolisz jednym przyciskiem? Otwórz stronę z przyciskiem „Kopiuj”:</div>
-            <a href="${escapeHtml(params.share.sendUrl)}" style="display:inline-block;margin:4px;padding:14px 28px;border-radius:9999px;background-color:#66102a;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">&#128203;&nbsp; Kopiuj życzenia jednym kliknięciem</a>
+            <div style="font-size:12px;color:#59433d;margin-bottom:6px;">Wolisz prościej? Na telefonie otworzysz SMS z gotowymi życzeniami jednym kliknięciem:</div>
+            <a href="${escapeHtml(params.share.sendUrl)}" style="display:inline-block;margin:4px;padding:14px 28px;border-radius:9999px;background-color:#66102a;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">&#128172;&nbsp; Wyślij SMS-em lub skopiuj</a>
           </td>
         </tr>
       </table>` : ""}
@@ -392,7 +400,7 @@ export async function sendSongReadyEmail(params: {
       subject: params.corrected
         ? `Nowa, poprawiona wersja piosenki „${params.songTitle}”`
         : `Twoja piosenka „${params.songTitle}” jest gotowa!`,
-      text: `Cześć!\n\n${params.corrected ? `${CORRECTED_TEXT}\n\n` : ""}Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\nPobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nŻyczenia do skopiowania i wysłania SMS-em lub w komunikatorze:\n\n${params.share.message}\n\nKopiuj jednym kliknięciem: ${params.share.sendUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
+      text: `Cześć!\n\n${params.corrected ? `${CORRECTED_TEXT}\n\n` : ""}Twoja piosenka „${params.songTitle}” dla ${params.recipientName} jest już gotowa.\n\n${previewUrl ? `Posłuchaj fragmentu piosenki (30 sekund): ${previewUrl}\n` : ""}Obejrzyj film: ${params.youtubeUrl || params.orderUrl}\n${params.facebookUrl ? `Film na Facebooku: ${params.facebookUrl}\n` : ""}Pobierz pliki (MP3 i MP4): ${params.orderUrl}\n${params.share ? `\nŻyczenia do skopiowania i wysłania SMS-em lub w komunikatorze:\n\n${params.share.message}\n\nKopiuj jednym kliknięciem: ${params.share.sendUrl}\n` : ""}\nPliki są dostępne przez 10 dni.\n\nDziękujemy, że wybrałeś StoLatCi.pl!`,
       attachments: [
         await brandLogoAttachment(),
         ...(params.thumbnailAttachment

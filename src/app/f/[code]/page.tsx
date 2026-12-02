@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GiftIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { orderStore } from "@/lib/orders-store";
-import { orderIdFromShareCode } from "@/lib/share-link";
+import { orderIdFromShareCode, shareMessage } from "@/lib/share-link";
 import { signedStorageUrl } from "@/lib/storage";
+import { facebookFilmUrl } from "@/workflows/production/facebook-film-url";
 
-/** Public page with just the film, for the person celebrating (link from the buyer's SMS). */
+/** Public page with the film and the wishes, for the person celebrating (link from the buyer's message). */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Piosenka dla Ciebie",
@@ -19,23 +20,30 @@ export default async function FilmPage({ params }: { params: Promise<{ code: str
   if (!order || order.paymentStatus === "refunded") notFound();
 
   const hours = 60 * 60 * 6;
-  const [videoUrl, posterUrl] = await Promise.all([
+  const [videoUrl, posterUrl, facebookUrl] = await Promise.all([
     order.assets?.video16x9 ? signedStorageUrl(order.assets.video16x9, hours) : null,
     order.assets?.card16x9 ? signedStorageUrl(order.assets.card16x9, hours) : null,
+    facebookFilmUrl(order.id),
   ]);
   const youtubeId = order.youtubeResult?.videoId;
+  const youtubeUrl = order.youtubeResult?.url ?? null;
   const title = order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`;
   const lines = [order.cardLines?.occasion, order.cardLines?.sender].filter(Boolean).join(" · ");
+  // The same wishes the buyer sends, without the link line.
+  const wishes = shareMessage(order, "").split("\n").filter(Boolean);
+  const button = "flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[16px] font-bold";
 
   return (
-    <main className="bg-navy-bokeh min-h-screen px-4 pb-14 pt-10 sm:pt-14">
+    <main className="min-h-screen bg-[radial-gradient(ellipse_at_50%_25%,#fffdfa_0%,#fcf6f0_70%)] px-4 pb-14 pt-8 text-[#38282a] sm:pt-12">
       <div className="mx-auto max-w-3xl">
-        <p className="text-center text-sm font-extrabold tracking-wide text-[var(--gold-light)]">StoLatCi.pl</p>
-        <p className="mt-6 text-center text-xs font-bold uppercase tracking-[0.3em] text-[var(--gold)]">Piosenka dla Ciebie</p>
-        <h1 className="mt-3 text-center font-serif text-[2rem] leading-tight text-white sm:text-5xl">{title}</h1>
-        {lines ? <p className="mt-3 text-center font-serif italic text-[var(--gold-light)]">{lines}</p> : null}
+        <p className="flex items-center justify-center gap-1.5 font-serif text-xl font-semibold text-[#66102a]">
+          <GiftIcon className="h-6 w-6 text-[#b66a19]" /> StoLatCi.pl
+        </p>
+        <p className="mt-6 text-center text-xs font-bold uppercase tracking-[0.3em] text-[#b66a19]">Piosenka dla Ciebie</p>
+        <h1 className="mt-3 text-center font-serif text-[2rem] font-semibold leading-tight text-[#66102a] sm:text-5xl">{title}</h1>
+        {lines ? <p className="mt-3 text-center font-serif text-lg italic text-[#8e5419]">{lines}</p> : null}
 
-        <div className="mt-8 overflow-hidden rounded-3xl border border-[var(--gold)]/40 bg-black shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+        <div className="mt-7 overflow-hidden rounded-3xl border border-[#e8d4c6] bg-black shadow-[0_14px_40px_#6b29182e]">
           {videoUrl ? (
             <video src={videoUrl} poster={posterUrl ?? undefined} controls playsInline preload="metadata" className="aspect-video w-full" />
           ) : youtubeId ? (
@@ -47,18 +55,35 @@ export default async function FilmPage({ params }: { params: Promise<{ code: str
               className="aspect-video w-full"
             />
           ) : (
-            <div className="flex aspect-video items-center justify-center p-6 text-center text-[var(--gold-light)]">
+            <div className="flex aspect-video items-center justify-center bg-[#f8eee5] p-6 text-center text-[#66102a]">
               {order.assetsPurgedAt ? "Ten film nie jest już dostępny." : "Film jest jeszcze przygotowywany. Zajrzyj tu za kilka minut."}
             </div>
           )}
         </div>
 
-        <div className="mt-12 text-center">
-          <p className="text-sm text-white/65">Chcesz komuś sprawić taką niespodziankę?</p>
-          <Link href="/" className="btn-gold mt-4 px-7 py-3.5 text-[15px]">
-            Zamów piosenkę z teledyskiem
-          </Link>
-        </div>
+        {(youtubeUrl || facebookUrl) && (
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {youtubeUrl && (
+              <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" className={`${button} bg-gradient-to-b from-[#a53d50] to-[#601028] text-white shadow-md`}>
+                <PlayIcon className="h-5 w-5" /> Obejrzyj na YouTube
+              </a>
+            )}
+            {facebookUrl && (
+              <a href={facebookUrl} target="_blank" rel="noopener noreferrer" className={`${button} border-2 border-[#66102a] text-[#66102a]`}>
+                <PlayIcon className="h-5 w-5" /> Obejrzyj na Facebooku
+              </a>
+            )}
+          </div>
+        )}
+
+        <section className="mt-8 rounded-3xl border border-[#e8d4c6] bg-[#fffaf5] p-6 text-center shadow-[0_6px_18px_#6935140f]">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#b66a19]">Życzenia</p>
+          <div className="mt-3 space-y-2 font-serif text-[1.2rem] leading-relaxed text-[#38282a]">
+            {wishes.map((line, i) => (
+              <p key={i} className={line.startsWith("–") ? "pt-1 italic text-[#8e5419]" : undefined}>{line}</p>
+            ))}
+          </div>
+        </section>
       </div>
     </main>
   );

@@ -38,6 +38,7 @@ import { PRICES, addCost } from "@/lib/costs";
 import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
+import { facebookFilmUrl } from "@/workflows/production/facebook-film-url";
 import type { SocialKind } from "@/lib/facebook-publication";
 import { buildStoryTimeline, lyricPassages, lyricRole, type SceneRole } from "@/workflows/production/timeline";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
@@ -1130,6 +1131,7 @@ export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> 
     thumbnailAttachment: thumb ? { filename: "teledysk.png", content: thumb, contentType: "image/png" } : undefined,
     occasionLabel: occasionLabel(order),
     corrected: Boolean(order.redo),
+    facebookUrl: (await facebookFilmUrl(order.id)) ?? undefined,
     share: sendWishesLink(order),
   });
   if (!sent.sent) throw new Error(sent.error || "Wysyłka e-maila nie powiodła się.");

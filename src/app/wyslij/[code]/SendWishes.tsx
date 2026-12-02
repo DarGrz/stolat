@@ -1,7 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircleIcon, DocumentDuplicateIcon, PlayIcon } from "@heroicons/react/24/solid";
+import { useState, useSyncExternalStore } from "react";
+import { ChatBubbleLeftRightIcon, CheckCircleIcon, DocumentDuplicateIcon, PlayIcon } from "@heroicons/react/24/solid";
+
+const noSubscribe = () => () => {};
+
+/** On a phone: a link that opens the SMS app with the text filled in (null on a computer). */
+function smsLink(body: string): string | null {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  if (!ios && !/Android/i.test(ua)) return null;
+  return `sms:${ios ? "&" : "?"}body=${encodeURIComponent(body)}`;
+}
 
 /** Copies text, also in older browsers without the Clipboard API. */
 async function copyText(text: string): Promise<boolean> {
@@ -27,6 +37,8 @@ async function copyText(text: string): Promise<boolean> {
  * shown in a frame, and three plain steps for pasting it into an SMS, a messenger or an e-mail.
  */
 export function SendWishes({ message, watchUrl, title }: { message: string; watchUrl: string; title: string }) {
+  // The device is only known in the browser (null while rendering on the server).
+  const sms = useSyncExternalStore(noSubscribe, () => smsLink(message), () => null);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -55,10 +67,22 @@ export function SendWishes({ message, watchUrl, title }: { message: string; watc
           {message}
         </div>
 
+        {sms && (
+          <a
+            href={sms}
+            className="mt-5 flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#a53d50] to-[#601028] px-6 py-5 text-[20px] font-extrabold text-white shadow-lg active:translate-y-px"
+          >
+            <ChatBubbleLeftRightIcon className="h-7 w-7" /> Wyślij SMS-em
+          </a>
+        )}
+        {sms && <p className="mt-2 text-center text-[15px] text-[#6a5459]">Otworzy się SMS z gotowymi życzeniami — wybierz odbiorcę i wyślij.</p>}
+
         <button
           type="button"
           onClick={copy}
-          className="mt-5 flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#a53d50] to-[#601028] px-6 py-5 text-[20px] font-extrabold text-white shadow-lg active:translate-y-px"
+          className={sms
+            ? "mt-4 flex w-full items-center justify-center gap-3 rounded-full border-2 border-[#66102a] bg-white px-6 py-4 text-[18px] font-extrabold text-[#66102a] active:translate-y-px"
+            : "mt-5 flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#a53d50] to-[#601028] px-6 py-5 text-[20px] font-extrabold text-white shadow-lg active:translate-y-px"}
         >
           {copied ? <CheckCircleIcon className="h-7 w-7" /> : <DocumentDuplicateIcon className="h-7 w-7" />}
           {copied ? "Skopiowane!" : "Kopiuj życzenia"}
