@@ -86,6 +86,10 @@ export const aiConfigSchema = z.object({
     wishes: z.object({ nameday: text, birthday: text, wedding: text, default: text }),
     performers: z.object({ duet: text, orchestra: text, solo: text, singerMale: text, singerFemale: text }),
     anatomy: text,
+    // Added after version 7: one drawn per order so performers differ from card to card.
+    expressions: z.array(text).default([]),
+    looksMale: z.array(text).default([]),
+    looksFemale: z.array(text).default([]),
   }),
   animation: z.object({
     intro: text, direction: text, keepPeople: text, objectsOnly: text, objects: texts,

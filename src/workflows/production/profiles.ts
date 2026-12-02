@@ -146,18 +146,37 @@ export function dedicationInstructions(cfg: AiConfig, data: CardDedication) {
  * 16:9 with performers: a central dedication badge with the performers standing just behind
  * its side edges (seen from the waist up), so the card has depth as in the 9:16 version.
  */
-function horizontalPerformerLayout(cfg: AiConfig, performance: Performance): string {
+/**
+ * Who exactly sings on this card and how they react, drawn per order from the configuration,
+ * so cards do not all show the same singer with the same wink.
+ */
+export function performerVariety(cfg: AiConfig, performance: Performance, seed: string): string {
+  const c = cfg.card;
+  // A duet is a matching pair: the two lists are ordered by age, so it takes the same position.
+  const pair = Math.min(c.looksMale.length, c.looksFemale.length);
+  const duetIndex = performance.kind === "duet" && pair ? pick([...Array(pair).keys()], seed, "look-duet") : -1;
+  const male = duetIndex >= 0 ? c.looksMale[duetIndex] : c.looksMale.length ? pick(c.looksMale, seed, "look-male") : "";
+  const female = duetIndex >= 0 ? c.looksFemale[duetIndex] : c.looksFemale.length ? pick(c.looksFemale, seed, "look-female") : "";
+  const looks = performance.kind === "duet"
+    ? [male && `The male singer: ${male}`, female && `The female singer: ${female}`]
+    : [performance.lead === "male" ? male && `The singer: ${male}` : female && `The singer: ${female}`];
+  const expression = c.expressions.length ? `Expression and gesture on this card: ${pick(c.expressions, seed, "expression")}` : "";
+  return [...looks, expression].filter(Boolean).map((l) => (/[.!]$/.test(l) ? l : `${l}.`)).join(" ");
+}
+
+function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orderSeed: string): string {
   const h = cfg.card.horizontal;
   const who = performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
   return [
     fill(h.intro, { performers: performerDescription(cfg, performance) }),
     h.attire,
+    performerVariety(cfg, performance, orderSeed),
     h.layout,
     who,
     h.decor,
     cfg.card.anatomy,
     h.readability,
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
 /**
@@ -178,6 +197,8 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
   const c = cfg.card;
   const vertical = params.orientation === "vertical";
   const { dedication, seed } = params;
+  // The same singers in both formats and on every retry: drawn from the order id only.
+  const orderSeed = seed.split(":")[0];
   return [
     dedication.occasion ? fill(c.openingOccasion, { occasion: JSON.stringify(dedication.occasion) }) : c.openingGeneral,
     c.style,
@@ -185,9 +206,9 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
     params.customScene ? fill(c.customScene, { scene: JSON.stringify(params.customScene) }) : "",
     params.performance && vertical
       // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
-      ? fill(c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })
+      ? `${fill(c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed)}`.trim()
       : params.performance
-      ? horizontalPerformerLayout(cfg, params.performance)
+      ? horizontalPerformerLayout(cfg, params.performance, orderSeed)
       : params.customScene
         ? ""
         : c.noPeople,
