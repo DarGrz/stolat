@@ -72,7 +72,7 @@ export default function TermsPage() {
         <LegalSection title="§5. Składanie zamówień i płatność">
           <LegalList>
             <li>W celu złożenia Zamówienia Klient wypełnia formularz, akceptuje Regulamin i Politykę prywatności oraz dokonuje płatności.</li>
-            <li>Płatności obsługuje operator Stripe Payments Europe Ltd. Dostępne metody płatności są wyświetlane w formularzu płatności.</li>
+            <li>Płatności obsługują operatorzy: Stripe Payments Europe Ltd. (BLIK, karty płatnicze, portfele cyfrowe) oraz PayU S.A. z siedzibą w Poznaniu, ul. Grunwaldzka 186, 60-166 Poznań (szybkie przelewy bankowe i inne metody PayU). Dostępne metody płatności są wyświetlane w formularzu Zamówienia i na stronie płatności operatora.</li>
             <li>Umowa zostaje zawarta z chwilą otrzymania przez Usługodawcę potwierdzenia płatności. Potwierdzenie zawarcia umowy wraz z linkiem do strony Zamówienia Klient otrzymuje na podany adres e-mail.</li>
             <li>Klient odpowiada za poprawność danych podanych w Zamówieniu, w szczególności pisowni imienia Solenizanta i adresu e-mail. Utwór jest generowany automatycznie na podstawie tych danych, dlatego Usługodawca nie wprowadza zmian ani poprawek na życzenie Klienta (np. zmiany tekstu, melodii, stylu lub błędów w danych podanych przez Klienta). Każda zmiana wymaga złożenia nowego Zamówienia.</li>
             <li>Dokument sprzedaży (paragon lub faktura) przesyłany jest w formie elektronicznej, na co Klient wyraża zgodę.</li>

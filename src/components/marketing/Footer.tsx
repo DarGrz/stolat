@@ -15,9 +15,6 @@ export function Footer() {
             <Link href="/jak-to-dziala" className="hover:text-[#e8c98b] transition-colors">
               Jak to działa
             </Link>
-            <Link href="/przyklady" className="hover:text-[#e8c98b] transition-colors">
-              Przykłady
-            </Link>
             <Link href="/faq" className="hover:text-[#e8c98b] transition-colors">
               FAQ
             </Link>

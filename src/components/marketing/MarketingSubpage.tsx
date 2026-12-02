@@ -1,9 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { MusicalNoteIcon } from "@heroicons/react/24/solid";
-import { Header } from "@/components/marketing/Header";
-import { Footer } from "@/components/marketing/Footer";
+import { ArrowRightIcon, MusicalNoteIcon } from "@heroicons/react/24/outline";
+import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { formatPricePln } from "@/lib/config";
+import "./landing.css";
 
 interface MarketingSubpageProps {
   title: string;
@@ -12,42 +12,33 @@ interface MarketingSubpageProps {
   showCta?: boolean;
 }
 
-export function MarketingSubpage({
-  title,
-  lead,
-  children,
-  showCta = true,
-}: MarketingSubpageProps) {
+/** Subpages (FAQ, contact, terms…) in the same look as the home page. */
+export function MarketingSubpage({ title, lead, children, showCta = true }: MarketingSubpageProps) {
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      <main className="flex-1">
-        <section className="bg-navy-bokeh py-12 sm:py-16 text-center">
-          <div className="max-w-4xl w-[92%] mx-auto">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-              {title}
-            </h1>
-            <p className="mt-4 text-base sm:text-lg text-white/85 max-w-2xl mx-auto">
-              {lead}
-            </p>
+    <div className="gift-site subpage">
+      <SiteHeader />
+      <main>
+        <section className="subpage-hero">
+          <div className="gift-wrap">
+            <p className="eyebrow">StoLatCi.pl · Piosenki na prezent</p>
+            <h1>{title}</h1>
+            <p className="subpage-lead">{lead}</p>
             {showCta && (
-              <div className="mt-7">
-                <Link href="/#zamow" className="btn-gold px-7 py-3.5 text-base sm:text-lg">
-                  <MusicalNoteIcon className="h-5 w-5" />
-                  <span>Stwórz piosenkę za {formatPricePln()}</span>
-                </Link>
-              </div>
+              <Link href="/#zamow" className="wine-button">
+                <MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon />
+              </Link>
             )}
           </div>
         </section>
-
-        <section className="bg-cream-section py-10 sm:py-14">
-          <div className="max-w-4xl w-[92%] mx-auto text-[#101a2b] space-y-6">
-            {children}
-          </div>
-        </section>
+        <div className="gift-wrap subpage-content">{children}</div>
+        {showCta && (
+          <section className="gift-banner">
+            <div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div>
+            <Link href="/#zamow" className="wine-button"><MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon /></Link>
+          </section>
+        )}
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
   );
 }

@@ -74,6 +74,7 @@ export default function PrivacyPage() {
             <li><strong>Vercel Inc.</strong> — hosting Serwisu,</li>
             <li><strong>Supabase Inc.</strong> — baza danych i przechowywanie plików,</li>
             <li><strong>Stripe Payments Europe Ltd.</strong> — obsługa płatności (jako odrębny administrator w zakresie danych płatniczych),</li>
+            <li><strong>PayU S.A.</strong> (Poznań) — obsługa płatności przelewem i innymi metodami PayU (jako odrębny administrator w zakresie danych płatniczych),</li>
             <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu,</li>
             <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini) oraz publikacja na YouTube,</li>
             <li><strong>Meta Platforms</strong> — publikacja teledysku i jego fragmentów na Facebooku oraz fragmentów na Instagramie,</li>

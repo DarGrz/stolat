@@ -2,7 +2,8 @@ import Stripe from "stripe";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { sendAdminPurchaseEmail, sendOrderConfirmationEmail } from "@/services/email/email-service";
-import { encryptSecret } from "@/lib/security/crypto";
+import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+import { payuConfig, retrievePayUOrder, type PayUOrder } from "@/services/payments/payu";
 import { startProduction } from "@/workflows/production/pipeline";
 import type { OrderRecord } from "@/types/order";
 
@@ -80,4 +81,27 @@ export async function confirmCheckoutSession(
     console.error("[payments] Checkout session verification failed:", err);
   }
   return order;
+}
+
+/** A PayU payment that really pays for this order: our order id, our amount, PLN, our point of sale. */
+export function payuPaysFor(order: OrderRecord, payment: PayUOrder, posId: string): boolean {
+  return payment.extOrderId === order.id
+    && (!payment.merchantPosId || payment.merchantPosId === posId)
+    && Number(payment.totalAmount) === order.amountGrosze
+    && payment.currencyCode === "PLN";
+}
+
+/**
+ * Marks an order paid when PayU reports its payment COMPLETED (asked directly, so it works
+ * without the notification, e.g. on return from PayU or locally).
+ */
+export async function confirmPayUPayment(order: OrderRecord, payment?: PayUOrder): Promise<OrderRecord> {
+  if (order.paymentStatus === "paid") return order;
+  const cfg = payuConfig();
+  const payuOrderId = payment?.orderId ?? order.jobIds?.payu;
+  if (!cfg || !payuOrderId) return order;
+  const current = await retrievePayUOrder(cfg, payuOrderId);
+  if (!current || current.status !== "COMPLETED" || !payuPaysFor(order, current, cfg.posId)) return order;
+  const rawToken = order.accessTokenEnc ? decryptSecret(order.accessTokenEnc) : undefined;
+  return markOrderPaid(order, rawToken);
 }

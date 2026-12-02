@@ -8,7 +8,7 @@ import { OrderStatusClient } from "@/components/order/OrderStatusClient";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
-import { confirmCheckoutSession } from "@/lib/payments";
+import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
@@ -37,6 +37,13 @@ export default async function OrderStatusPage({
   }
   if (order && sessionId && order.paymentStatus === "pending") {
     order = await confirmCheckoutSession(order, sessionId, token);
+  }
+  // A PayU bank transfer may complete after the customer came back: ask PayU on each visit.
+  if (order && order.paymentStatus === "pending" && order.jobIds?.payu) {
+    order = await confirmPayUPayment(order).catch((error: unknown) => {
+      console.error("[payu] order page check failed:", error);
+      return order!;
+    });
   }
 
   let media: OrderMedia | null = null;
@@ -153,7 +160,6 @@ export default async function OrderStatusPage({
       </main>
       <footer className="px-5 py-6 text-center text-xs text-[#6a5459]">
         <div className="mb-2 flex flex-wrap justify-center gap-x-5 gap-y-2">
-          <Link href="/przyklady" className="hover:underline">Przykładowe teledyski</Link>
           <Link href="/faq" className="hover:underline">FAQ</Link>
           <Link href="/kontakt" className="hover:underline">Kontakt</Link>
           <Link href="/regulamin" className="hover:underline">Regulamin</Link>

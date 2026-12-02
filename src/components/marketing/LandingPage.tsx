@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { Dancing_Script } from "next/font/google";
-import { ArrowRightIcon, Bars3Icon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon, XMarkIcon } from "@heroicons/react/24/outline";
-import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
-import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
+import { formatPricePln } from "@/lib/config";
 import "./landing.css";
 
 const script = Dancing_Script({ subsets: ["latin", "latin-ext"], weight: "700", display: "swap", variable: "--script" });
@@ -33,16 +32,9 @@ function OrderLink() {
 }
 
 export function LandingPage() {
-  const [menu, setMenu] = useState(false);
   const [review, setReview] = useState(0);
   return <div className={`gift-site ${script.variable}`}>
-    <header className="gift-header"><div className="gift-wrap">
-      <Link className="gift-brand" href="/" aria-label="Strona główna StoLatCi.pl"><GiftIcon /><span>StoLatCi.pl<small>Piosenki na prezent</small></span></Link>
-      <button className="menu-toggle" onClick={() => setMenu(!menu)} aria-label={menu ? "Zamknij menu" : "Otwórz menu"} aria-controls="gift-nav" aria-expanded={menu}>{menu ? <XMarkIcon /> : <Bars3Icon />}</button>
-      <nav id="gift-nav" aria-label="Menu główne" data-open={menu} onClick={() => setMenu(false)}>
-        <a href="#jak">Jak to działa?</a><a href="#dla-kogo">Okazje</a><a href="#opinie">Opinie</a><Link href="/faq">FAQ</Link><a className="wine-button" href="#zamow"><GiftIcon /> Zamów piosenkę</a>
-      </nav>
-    </div></header>
+    <SiteHeader home />
     <main>
       <section className="gift-hero"><div className="gift-wrap hero-pitch">
           <div className="hero-art" aria-hidden="true" />
@@ -78,6 +70,6 @@ export function LandingPage() {
       </div>
       <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div><OrderLink /></section>
     </main>
-    <footer className="gift-footer"><div><Link href="/przyklady" id="przyklady">Przykładowe teledyski</Link><Link href="/faq" id="faq">FAQ</Link><Link href="/kontakt">Kontakt</Link><Link href="/regulamin">Regulamin</Link><Link href="/polityka-prywatnosci">Polityka prywatności</Link><CookieSettingsLink /></div><small>{LEGAL_ENTITY.name} · {LEGAL_ADDRESS} · NIP {LEGAL_ENTITY.nip}</small></footer>
+    <SiteFooter />
   </div>;
 }

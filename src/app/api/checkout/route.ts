@@ -11,6 +11,7 @@ import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { parseEntry } from "@/lib/attribution";
+import { createPayUOrder, payuConfig } from "@/services/payments/payu";
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -90,6 +91,41 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+
+    // PAYMENT_PROVIDER=payu sends every customer to PayU's page (BLIK, cards, transfers);
+    // otherwise Stripe. One button for the customer either way.
+    const payu = process.env.PAYMENT_PROVIDER === "payu" ? payuConfig() : null;
+    if (payu) {
+      const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
+      const ip = getClientIp(request);
+      const payment = await createPayUOrder(payu, {
+        extOrderId: order.id,
+        totalAmount: order.amountGrosze,
+        description: `${APP_CONFIG.productName} dla: ${order.recipientName}`,
+        productName: `${APP_CONFIG.productName} — ${order.recipientName}`,
+        email: order.email,
+        customerIp: ip === "unknown" ? "127.0.0.1" : ip,
+        notifyUrl: `${site}/api/payments/payu/notify`,
+        continueUrl: `${site}/api/payments/payu/return?o=${order.id}`,
+      });
+      order.jobIds = { ...order.jobIds, payu: payment.orderId };
+      await orderStore.saveAsync(order);
+      const response = NextResponse.json({ orderId: order.id, checkoutUrl: payment.redirectUri, mode: payu.sandbox ? "payu_sandbox" : "payu" });
+      response.cookies.set(pendingCookieName(`payu:${order.id}`), encodeCheckoutConfirmation({
+        orderId: order.id,
+        orderToken: rawToken,
+        amountGrosze: order.amountGrosze,
+        currency: "PLN",
+        expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000,
+      }), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: CHECKOUT_PENDING_MAX_AGE,
+      });
+      return response;
+    }
 
     const stripeSecret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
     const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";

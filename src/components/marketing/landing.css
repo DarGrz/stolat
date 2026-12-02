@@ -143,7 +143,7 @@
   .hero-art, .hero-copy .eyebrow, .intro, .hero-title-wide { display: none; }
   .hero-copy { display: contents; }
   .hero-people { display: block; width: 100%; height: auto; aspect-ratio: 1.85; object-fit: cover; object-position: center top; mask-image: linear-gradient(#000 72%, transparent); }
-  .gift-site h1 { position: relative; z-index: 1; width: 91%; max-width: 620px; margin: -46px 0 0; padding: 16px 12px 12px; text-align: center; letter-spacing: -.01em;
+  .gift-hero h1 { position: relative; z-index: 1; width: 91%; max-width: 620px; margin: -46px 0 0; padding: 16px 12px 12px; text-align: center; letter-spacing: -.01em;
     background: radial-gradient(ellipse at center, #fffdf8, #f8eedd); border: 2px solid #d4a65a; border-radius: 26px;
     box-shadow: inset 0 0 0 4px #fffaf1, inset 0 0 0 5px #e4c48b, 0 10px 26px #6b2a1830; }
   .hero-title-short { display: grid; justify-items: center; }
@@ -203,3 +203,24 @@
   .occasions span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
   .song-form .consent { font-size: 12px; }
 }
+
+/* Subpages (FAQ, contact, terms, privacy…) */
+.subpage { min-height: 100vh; display: flex; flex-direction: column; }
+.subpage main { flex: 1; }
+.subpage-hero { background: #f9eee3; padding-block: clamp(28px, 4vw, 56px); text-align: center; }
+.subpage-hero .gift-wrap { display: flex; flex-direction: column; align-items: center; max-width: 820px; }
+.subpage-hero .eyebrow { justify-content: center; }
+.subpage-hero h1 { font-size: clamp(30px, 4vw, 52px); }
+.subpage-lead { max-width: 60ch; margin-bottom: 1.4em; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.5; color: #58454a; }
+.subpage-content { max-width: 900px; padding-block: clamp(24px, 4vw, 52px); display: grid; gap: 22px; line-height: 1.6; }
+.subpage-content h2, .subpage-content h3 { margin-top: .6em; color: var(--wine); font-family: var(--serif); letter-spacing: -.02em; }
+.subpage-content h2 { font-size: clamp(21px, 2vw, 27px); }
+.subpage-content h3 { font-size: clamp(17px, 1.5vw, 20px); }
+.subpage-content p, .subpage-content li, .subpage-content dd { color: #4a3a3d; }
+.subpage-content a { color: var(--wine); }
+.subpage-content ul { list-style: disc; padding-left: 1.3em; }
+.subpage-content ol { list-style: decimal; padding-left: 1.3em; }
+.subpage-content li + li { margin-top: .35em; }
+.subpage-content [class*="rounded-"] { background: #fffcf9; border-color: var(--line); box-shadow: 0 4px 14px #6835140f; }
+.subpage .gift-banner { margin-top: auto; }
+.subpage-content [class*="rounded-"] > :first-child, .subpage-content > :first-child { margin-top: 0; }

@@ -9,7 +9,7 @@ export interface EntryInfo {
   search?: string;
   /** document.referrer of the first page. */
   referrer?: string;
-  /** Path of the first page, e.g. "/" or "/przyklady". */
+  /** Path of the first page, e.g. "/" or "/faq". */
   landing?: string;
 }
 
