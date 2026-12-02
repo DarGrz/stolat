@@ -150,7 +150,8 @@ export function AdminCreateOrderForm({ adminEmail }: { adminEmail: string }) {
         </div>
         <div>
           <label htmlFor="adm-performers" className={labelClass}>Wykonawcy na kartce</label>
-          <select id="adm-performers" name="performers" defaultValue="none" className={fieldClass}>
+          <select id="adm-performers" name="performers" defaultValue="random" className={fieldClass}>
+            <option value="random">Losowo (solista, duet lub z orkiestrą)</option>
             <option value="none">Bez postaci</option>
             <option value="solo">Solista</option>
             <option value="duet">Duet</option>

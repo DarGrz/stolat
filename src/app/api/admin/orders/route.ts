@@ -7,7 +7,7 @@ import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { adminOrderSchema } from "@/lib/validation/admin-order";
 import { startProduction } from "@/workflows/production/pipeline";
-import { RECIPIENT_PROFILES, resolveRecipientType } from "@/workflows/production/profiles";
+import { RECIPIENT_PROFILES, resolveRecipientType, selectPerformance } from "@/workflows/production/profiles";
 
 export const runtime = "nodejs";
 // Production starts inside this request (see startProduction).
@@ -28,10 +28,16 @@ export async function POST(req: Request) {
   const rawToken = generateOrderToken();
   const now = new Date().toISOString();
   const recipientType = resolveRecipientType(input.recipientType, input.recipientName);
+  const id = randomUUID();
+  // The lead singer is always the opposite sex of the recipient (a duet is a man and a woman).
+  const lead = RECIPIENT_PROFILES[recipientType].vocal;
+  const performance = input.performers === "none" ? undefined
+    : input.performers === "random" ? selectPerformance(id, lead)
+    : { kind: input.performers, lead };
 
   try {
     const order = await orderStore.saveAsync({
-      id: randomUUID(),
+      id,
       tokenHash: hashToken(rawToken),
       occasionType: input.occasionType,
       customOccasion: input.occasionType === "custom" ? input.customOccasion : undefined,
@@ -61,9 +67,7 @@ export async function POST(req: Request) {
       accessTokenEnc: encryptSecret(rawToken),
       createdByAdmin: true,
       customPrompts: Object.values(input.prompts).some(Boolean) ? input.prompts : undefined,
-      performance: input.performers === "none"
-        ? undefined
-        : { kind: input.performers, lead: RECIPIENT_PROFILES[recipientType].vocal },
+      performance,
       createdAt: now,
       updatedAt: now,
     });

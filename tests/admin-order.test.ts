@@ -5,7 +5,7 @@ describe("adminOrderSchema", () => {
   it("needs only a name and capitalizes it", () => {
     const parsed = adminOrderSchema.parse({ recipientName: "marek", senderName: "", email: "", hobbies: "" });
     expect(parsed).toMatchObject({
-      recipientName: "Marek", occasionType: "urodziny", performers: "none", publish: false, mood: "wesola",
+      recipientName: "Marek", occasionType: "urodziny", performers: "random", publish: false, mood: "wesola",
     });
     expect(parsed.email).toBeUndefined();
     expect(parsed.senderName).toBeUndefined();
