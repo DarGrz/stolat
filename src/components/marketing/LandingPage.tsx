@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Dancing_Script } from "next/font/google";
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
 import { formatPricePln } from "@/lib/config";
@@ -40,11 +40,11 @@ export function LandingPage() {
           <div className="hero-art" aria-hidden="true" />
           {/* Phones: three people listening, like our ad graphic. */}
           <Image className="hero-people" src="/images/hero-people.webp" width={941} height={436} alt="" priority sizes="100vw" />
-          <div className="hero-copy"><p className="eyebrow">Personalizowane piosenki na prezent</p>
-            <h1><span className="hero-title-wide">Wyjątkowa piosenka<br />stworzona specjalnie<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Zamów piosenkę</span> <em>z dedykacją</em> <span>dla kogoś bliskiego</span><HeartIcon aria-hidden="true" /></span></h1>
-            <p className="intro">Nie musisz szukać idealnych słów. Kilka zdań o bliskiej osobie zamienimy w piosenkę na każdą okazję. Powie więcej niż bukiet kwiatów.</p>
+          <div className="hero-copy"><p className="eyebrow">Piosenka z teledyskiem na prezent</p>
+            <h1><span className="hero-title-wide">Piosenka z teledyskiem<br />i piękną dedykacją<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Piosenka i teledysk</span> <em>z dedykacją</em> <span>dla kogoś bliskiego</span><HeartIcon aria-hidden="true" /></span></h1>
+            <p className="intro">Nie musisz szukać idealnych słów. Kilka zdań o bliskiej osobie zamienimy w piosenkę z teledyskiem i piękną dedykacją na ekranie. Gotowy film wyślesz jednym linkiem — SMS-em lub w komunikatorze.</p>
             <OrderLink />
-            <ul className="hero-perks"><li><GiftIcon />Wyjątkowy prezent</li><li><HeartIcon />Osobisty tekst</li><li><MusicalNoteIcon />Profesjonalne wykonanie</li></ul>
+            <ul className="hero-perks"><li><MusicalNoteIcon />Piosenka z wokalem</li><li><PlayCircleIcon />Teledysk wideo</li><li><HeartIcon />Piękna dedykacja</li></ul>
           </div>
       </div></section>
       <blockquote className="gift-wrap gift-message">„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</blockquote>

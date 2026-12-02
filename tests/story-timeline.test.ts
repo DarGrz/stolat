@@ -26,7 +26,7 @@ describe("story timeline", () => {
     expect(lyricsSectionTags(lyrics)).toEqual(["chorus", "verse 1", "chorus", "verse 2", "chorus", "bridge", "chorus", "final chorus"]);
   });
 
-  it("shows the card in choruses, two scenes per verse, performers in the bridge and the finale at the end", () => {
+  it("shows the card in choruses, two scenes per verse, performers in the bridge and our clip to the end", () => {
     const t = buildStoryTimeline({ words: words(), lyrics, scenes: [...roles] });
     expect(t.map((s) => [s.start, label(s)])).toEqual([
       [0, "card"],
@@ -36,13 +36,13 @@ describe("story timeline", () => {
       [56, "card"],
       [70, "performers"],
       [84, "card"],
-      [107, "finale"],
     ]);
   });
 
   it("gives camera moves per role", () => {
     const t = buildStoryTimeline({ words: words(), lyrics, scenes: [...roles] });
-    expect(t.find((s) => s.kind === "scene" && roles[s.scene] === "finale")).toMatchObject({ motion: "up" });
+    // An older order's finale picture is not shown: the film ends with the clip.
+    expect(t.some((s) => s.kind === "scene" && roles[s.scene] === "finale")).toBe(false);
     expect(t.find((s) => s.kind === "scene" && roles[s.scene] === "occasion")).toMatchObject({ motion: "in" });
   });
 
@@ -60,7 +60,7 @@ describe("story timeline", () => {
     const t = buildStoryTimeline({ words: flat, scenes: ["occasion", "mood", "finale"] });
     expect(t[0]).toEqual({ start: 0, kind: "card" });
     expect(t.length).toBeGreaterThan(4);
-    expect(label(t.at(-1)!)).not.toBe("card");
+    expect(label(t.at(-1)!)).toBe("card");
   });
 });
 
@@ -143,7 +143,6 @@ describe("pictures from the lyrics", () => {
       [56, "card"],
       [70, "lyric-4"],
       [84, "card"],
-      [107, "finale"],
     ]);
   });
 
@@ -159,7 +158,6 @@ describe("pictures from the lyrics", () => {
       [56, "card"],
       [70, "performers"],
       [84, "card"],
-      [107, "finale"],
     ]);
   });
 

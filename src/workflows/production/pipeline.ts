@@ -526,7 +526,7 @@ async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
  * Runs while the music is being generated. Already-produced assets are reused, so a failed
  * video never regenerates the graphic (and the lyrics/music are never touched here).
  */
-const STORY_ROLES_16X9: SceneRole[] = ["occasion", "mood", "interest", "performers", "finale"];
+const STORY_ROLES_16X9: SceneRole[] = ["occasion", "mood", "interest", "performers"];
 // The Short covers the first chorus and the start of the first verse.
 const STORY_ROLES_9X16: SceneRole[] = ["occasion", "mood"];
 /** Every verse and the bridge, each split in two halves (a typical song has 5–6 passages). */
@@ -542,7 +542,8 @@ function storyRoles(order: OrderRecord, orientation: Orientation): SceneRole[] {
   if (!lyric.length) return orientation === "vertical" ? STORY_ROLES_9X16 : STORY_ROLES_16X9;
   if (orientation === "vertical") return lyric.slice(0, 2);
   const covered = lyric.length >= lyricPassages(order.lyricsResult?.lyrics ?? "").length;
-  return covered ? [...lyric, "finale"] : [...lyric, "performers", "finale"];
+  // The film ends with our clip, so no finale picture is made.
+  return covered ? lyric : [...lyric, "performers"];
 }
 
 /** Picks one picture per half of every verse and the bridge (best effort: otherwise the usual scenes). */

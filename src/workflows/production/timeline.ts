@@ -190,10 +190,11 @@ export function buildStoryTimeline(params: {
         if (section.end - start >= MIN_SEGMENT * 2) push({ ...take(), start: mid });
       }
     });
-    // The finale comes in over the last words, so it is not just a flash after the song ends.
+    // The film ends with our clip (the animated card) to the very end — no separate finale
+    // picture any more (older orders still have one; it is simply not shown).
     const lastSection = sections.at(-1)!;
-    const finaleStart = Math.max(lastSection.start + MIN_SEGMENT, lastSection.end - FINALE_LEAD);
-    if (finale >= 0) push({ start: finaleStart, kind: "scene", scene: finale, motion: SCENE_MOTION.finale });
+    const endStart = Math.max(lastSection.start + MIN_SEGMENT, lastSection.end - FINALE_LEAD);
+    push({ ...card, start: endStart });
   } else {
     // No usable section marks: card first, then alternate scenes and the card.
     const end = until ?? Math.max(60, words.at(-1)?.endS ?? 120);
@@ -205,7 +206,7 @@ export function buildStoryTimeline(params: {
       t += FALLBACK_BLOCK;
       i++;
     }
-    if (finale >= 0) push({ start: t, kind: "scene", scene: finale, motion: SCENE_MOTION.finale });
+    push({ ...card, start: t });
   }
 
   const cut = until === undefined ? segments : segments.filter((s) => s.start < until - MIN_SEGMENT || s.start === 0);
