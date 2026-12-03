@@ -38,7 +38,7 @@ export default function PrivacyPage() {
             <li><strong>Dane Solenizanta:</strong> imię, okazja, opcjonalnie wiek i zainteresowania — wyłącznie w zakresie podanym w formularzu. Nie zbieramy nazwisk, adresów ani zdjęć.</li>
             <li><strong>Dane transakcyjne:</strong> kwota, status i identyfikator płatności. Danych karty nie otrzymujemy — przetwarza je wyłącznie operator płatności.</li>
             <li><strong>Dane techniczne:</strong> adres IP, typ przeglądarki, logi serwera, a po wyrażeniu zgody — dane analityczne o korzystaniu z Serwisu.</li>
-            <li><strong>Źródło wejścia przy Zamówieniu:</strong> adres IP i typ urządzenia w chwili złożenia Zamówienia oraz to, skąd trafiłeś do Serwisu (strona odsyłająca i parametry linku, np. kampanii reklamowej). Zapisujemy je razem z Zamówieniem, bez plików cookies.</li>
+            <li><strong>Źródło wejścia:</strong> przy każdym wejściu do Serwisu oraz przy Zamówieniu — adres IP, typ urządzenia i przeglądarki oraz to, skąd trafiłeś do Serwisu (strona odsyłająca, pierwsza odwiedzona strona i parametry linku, np. kampanii reklamowej). Zapisujemy je na serwerze, bez plików cookies.</li>
           </LegalBullets>
           <p>
             Podając dane Solenizanta, oświadczasz, że masz prawo je przekazać w celu przygotowania i publikacji
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
                 <tr><td className="py-2 pr-4">Wystawienie i przechowywanie dokumentów sprzedaży</td><td className="py-2">art. 6 ust. 1 lit. c — obowiązek prawny (przepisy podatkowe)</td></tr>
                 <tr><td className="py-2 pr-4">Rozpatrywanie reklamacji, ustalenie i dochodzenie roszczeń, bezpieczeństwo Serwisu</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
                 <tr><td className="py-2 pr-4">Jedno przypomnienie e-mailem o niedokończonej płatności Zamówienia, z linkiem do jej dokończenia</td><td className="py-2">art. 6 ust. 1 lit. b — działania na żądanie osoby przed zawarciem umowy</td></tr>
-                <tr><td className="py-2 pr-4">Ocena, które źródła i kampanie przyprowadzają klientów, oraz wykrywanie nadużyć (źródło wejścia, adres IP i urządzenie zapisane przy Zamówieniu)</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
+                <tr><td className="py-2 pr-4">Ocena, które źródła i kampanie przyprowadzają klientów, oraz wykrywanie nadużyć (źródło wejścia, adres IP i urządzenie zapisane przy wejściu do Serwisu i przy Zamówieniu)</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
                 <tr><td className="py-2 pr-4">Statystyki i marketing (pliki cookies analityczne i marketingowe)</td><td className="py-2">art. 6 ust. 1 lit. a — zgoda</td></tr>
               </tbody>
             </table>

@@ -79,6 +79,9 @@ export default async function AdminDashboardPage() {
             <Link href="/admin/nowy-film" className="admin-primary px-4 py-2 text-sm">
               Nowy film jak klient
             </Link>
+            <Link href="/admin/odwiedziny" className="admin-primary px-4 py-2 text-sm">
+              Odwiedziny
+            </Link>
             <Link href="/admin/ai-config" className="admin-primary px-4 py-2 text-sm">
               Konfiguracja AI
             </Link>

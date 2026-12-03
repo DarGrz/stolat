@@ -18,6 +18,13 @@ export function EntryCapture() {
       referrer: document.referrer.slice(0, 500),
       landing: window.location.pathname.slice(0, 120),
     };
+    // The visit for the admin "Odwiedziny" tab (once per page load; nothing stored in the browser).
+    if (!window.location.pathname.startsWith("/admin")) {
+      const body = JSON.stringify(window.__slcEntry);
+      if (!navigator.sendBeacon?.("/api/visit", new Blob([body], { type: "application/json" }))) {
+        fetch("/api/visit", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+      }
+    }
   }, []);
   return null;
 }
