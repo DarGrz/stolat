@@ -16,7 +16,7 @@ export function CheckoutConfirmation({ eventId, amountGrosze }: { eventId: strin
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign(continueUrl);
       }
-    }, 5000);
+    }, 7000);
     async function finish() {
       try {
         if (readConsent()?.marketing) {
@@ -30,7 +30,8 @@ export function CheckoutConfirmation({ eventId, amountGrosze }: { eventId: strin
                 value: amountGrosze / 100,
                 currency: "PLN",
               }, { eventID: eventId });
-              await new Promise((resolve) => setTimeout(resolve, 500));
+              // The Pixel still loads its configuration before it sends: leaving the page sooner lost every Purchase.
+              await new Promise((resolve) => setTimeout(resolve, 2500));
             }
           }
         }

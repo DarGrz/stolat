@@ -29,6 +29,8 @@ export const metadata: Metadata = {
     description:
       `Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji. ${formatPricePln()} za wspomnienie, które pozostanie na lata — spersonalizowana piosenka z teledyskiem.`,
   },
+  // Meta Business: stolatci.pl verified as our domain (Bezpieczeństwo marki → Domeny).
+  other: { "facebook-domain-verification": "wcz8p7jz6vp7mle131gz67pualjprg" },
 };
 
 export default function RootLayout({
