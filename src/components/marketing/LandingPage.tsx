@@ -48,6 +48,23 @@ export function LandingPage() {
           </div>
       </div></section>
       <blockquote className="gift-wrap gift-message">„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</blockquote>
+      <section className="gift-wrap sample-film" aria-labelledby="przyklad-title">
+        <h2 id="przyklad-title" className="lined">Zobacz przykładowy teledysk</h2>
+        <p className="subline">Tak wygląda gotowy prezent: piosenka z imieniem, dedykacja na ekranie i teledysk.</p>
+        {/* From our own server, not YouTube: no ads before the film. Loads only after Play. */}
+        <video
+          src="/videos/przyklad-teledysku.mp4"
+          poster="/videos/przyklad-teledysku.jpg"
+          controls
+          playsInline
+          preload="none"
+          controlsList="nodownload noplaybackrate"
+          disablePictureInPicture
+          onContextMenu={(e) => e.preventDefault()}
+          width={1280}
+          height={720}
+        >Twoja przeglądarka nie odtwarza wideo.</video>
+      </section>
       <div className="gift-wrap order-wrap"><OrderForm /></div>
       <div className="gift-wrap sections">
         <section id="jak"><h2 className="lined">Jak to działa?</h2><p className="subline">Zamówienie wyjątkowej, spersonalizowanej piosenki jest proste i szybkie.</p>

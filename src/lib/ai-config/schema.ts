@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLASSIC_CARD } from "./card-classic";
 
 /**
  * AI production configuration: every prompt, model and production parameter, stored in
@@ -91,6 +92,13 @@ export const aiConfigSchema = z.object({
     looksMale: z.array(text).default([]),
     looksFemale: z.array(text).default([]),
   }),
+  // Added after version 11: the classic card look for solemn and moving songs (see card-classic.ts).
+  cardClassic: z.object({
+    openingOccasion: text, openingGeneral: text, style: text, palette: text, verticalPerformers: text,
+    backgrounds: texts, compositions: texts, finishes: texts, presents: text, heroLettering: text,
+    frameVertical: text, frameHorizontal: text,
+    horizontal: z.object({ attire: text, layout: text, duet: text, orchestra: text, solo: text, decor: text, readability: text }),
+  }).default(CLASSIC_CARD),
   animation: z.object({
     intro: text, direction: text, keepPeople: text, objectsOnly: text, objects: texts,
     performers: z.object({
@@ -142,6 +150,8 @@ export const TEMPLATE_PLACEHOLDERS: Record<string, string[]> = {
   "card.openingOccasion": ["occasion"],
   "card.customScene": ["scene"],
   "card.verticalPerformers": ["performers", "anatomy"],
+  "cardClassic.openingOccasion": ["occasion"],
+  "cardClassic.verticalPerformers": ["performers", "anatomy"],
   "card.horizontal.intro": ["performers"],
   "card.hobby": ["hobby"],
   "card.dedication.exactLines": ["lines", "wish"],

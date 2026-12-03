@@ -44,3 +44,28 @@ describe("film motif", () => {
     expect(createOrderSchema.safeParse({ ...base, motif: "wlasny", motifText: "jan@wp.pl" }).success).toBe(false);
   });
 });
+
+describe("card look by mood", async () => {
+  const { cardStyleFor } = await import("@/workflows/production/pipeline");
+  const { seedAiConfig } = await import("./helpers/ai-config");
+  const { CLASSIC_CARD } = await import("@/lib/ai-config/card-classic");
+  const { validateAiConfig } = await import("@/lib/ai-config/schema");
+  const cfg = validateAiConfig(seedAiConfig());
+  if (!cfg.ok) throw new Error("seed config invalid");
+
+  it("solemn and moving songs get the classic greeting card", () => {
+    for (const mood of ["uroczysta", "wzruszajaca"]) {
+      const c = cardStyleFor(cfg.config, mood).card;
+      expect(c.style).toBe(CLASSIC_CARD.style);
+      expect(c.horizontal.layout).toBe(CLASSIC_CARD.horizontal.layout);
+      expect(c.horizontal.intro).toBe(cfg.config.card.horizontal.intro);
+      expect(c.noPeople).toBe(cfg.config.card.noPeople);
+    }
+  });
+
+  it("cheerful and funny songs keep the current card", () => {
+    expect(cardStyleFor(cfg.config, "wesola")).toBe(cfg.config);
+    expect(cardStyleFor(cfg.config, "zabawna")).toBe(cfg.config);
+    expect(cardStyleFor(cfg.config, undefined)).toBe(cfg.config);
+  });
+});

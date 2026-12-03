@@ -376,6 +376,13 @@ function performanceFor(order: OrderRecord, orientation: Orientation): OrderReco
   return dropped ? undefined : order.performance;
 }
 
+/** Solemn and moving songs get the classic greeting-card look; the others the YouTube-thumbnail look. */
+export function cardStyleFor(cfg: AiConfig, mood: string | undefined): AiConfig {
+  if (mood !== "uroczysta" && mood !== "wzruszajaca") return cfg;
+  const { horizontal, ...classic } = cfg.cardClassic;
+  return { ...cfg, card: { ...cfg.card, ...classic, horizontal: { ...cfg.card.horizontal, ...horizontal } } };
+}
+
 /**
  * Graphic with typography, verified by a vision model: 3 attempts with the performers,
  * then 3 attempts of a plain card without them. No lettering is added by us — when every
@@ -384,8 +391,9 @@ function performanceFor(order: OrderRecord, orientation: Orientation): OrderReco
 async function produceGraphic(
   order: OrderRecord,
   orientation: Orientation,
-  cfg: AiConfig,
+  baseCfg: AiConfig,
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
+  const cfg = cardStyleFor(baseCfg, order.mood);
   const dedication: CardDedication = {
     recipient: order.recipientName.trim(),
     // "z okazji imienin" — standard occasions in lowercase; a custom occasion stays as typed.
