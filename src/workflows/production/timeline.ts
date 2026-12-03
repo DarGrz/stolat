@@ -47,7 +47,7 @@ const FINALE_LEAD = 5;
 const FALLBACK_CARD_INTRO = 18;
 const FALLBACK_BLOCK = 8;
 
-interface Section {
+export interface Section {
   start: number;
   end: number;
   tag: string;
@@ -60,7 +60,7 @@ export function lyricsSectionTags(lyrics: string): string[] {
   return [...lyrics.matchAll(/^\s*\[([^\]]+)\]\s*$/gm)].map((m) => m[1].trim().toLowerCase());
 }
 
-function sectionsFromWords(words: AlignedWord[], tags: string[]): Section[] {
+export function sectionsFromWords(words: AlignedWord[], tags: string[]): Section[] {
   const sections: Section[] = [];
   let start: number | null = null;
   let lineStarts: number[] = [];
@@ -84,7 +84,7 @@ function sectionsFromWords(words: AlignedWord[], tags: string[]): Section[] {
   return sections;
 }
 
-const isChorus = (tag: string) => tag.includes("chorus") || tag.includes("refren");
+export const isChorus = (tag: string) => tag.includes("chorus") || tag.includes("refren");
 const isBridge = (tag: string) => tag.includes("bridge");
 
 /**

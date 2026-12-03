@@ -55,6 +55,8 @@ export const aiConfigSchema = z.object({
     sceneChecks: z.boolean().default(false),
     // Added after version 10: people in the extra scene pictures (off: places and objects only).
     scenePeople: z.boolean().default(false),
+    // Added after version 10: films with singers get clips whose lips follow the chorus.
+    lipSync: z.boolean().default(true),
     cardAttemptsPerLineup: z.number().int().min(1).max(5),
     lyricsAttempts: z.number().int().min(1).max(5),
   }),

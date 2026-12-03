@@ -210,6 +210,10 @@ export interface OrderRecord {
     /** Text-free story scenes shown during verses (camera motion added by the worker). */
     story16x9?: Array<{ role: SceneRole; path: string }>;
     story9x16?: Array<{ role: SceneRole; path: string }>;
+    /** Singing clips of one chorus with the lips following the song (films with singers). */
+    lipSync?: string[];
+    /** The singing clips could not be made (lettering kept changing): the film uses the card. */
+    lipSyncFailed?: boolean;
     video16x9?: string;
     mp3?: string;
   };

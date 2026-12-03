@@ -232,6 +232,53 @@ async function uploadToSupabaseStorage({ supabaseUrl, serviceRoleKey, bucket, ob
 }
 
 /**
+ * Singing that follows the song: the card animation over the whole song with the lip-synced
+ * chorus clips laid over every chorus (dissolving in and out at the chorus edges).
+ * Returns null without clips; any failure falls back to the card animation.
+ */
+export async function withLipSync({ lipSync, basePath, duration, dir }) {
+  const urls = Array.isArray(lipSync?.clipUrls) ? lipSync.clipUrls.filter((u) => typeof u === "string") : [];
+  const overlays = Array.isArray(lipSync?.overlays)
+    ? lipSync.overlays.filter((o) => Number.isInteger(o.clip) && o.clip >= 0 && o.clip < urls.length
+      && [o.at, o.from, o.duration].every(Number.isFinite) && o.duration > 0.3 && o.at < duration)
+    : [];
+  if (!urls.length || !overlays.length) return null;
+  try {
+    const lipDir = path.join(dir, "lipsync");
+    await mkdir(lipDir, { recursive: true });
+    const clipPaths = await Promise.all(urls.map((u, i) => downloadFile(u, path.join(lipDir, `clip-${i}.mp4`))));
+    const fade = 0.3;
+    const filters = ["[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuv420p[b0]"];
+    overlays.forEach((o, i) => {
+      const d = Math.min(o.duration, duration - o.at);
+      filters.push(
+        `[${i + 1}:v]trim=start=${o.from.toFixed(3)}:duration=${d.toFixed(3)},setpts=PTS-STARTPTS,` +
+        "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,format=yuva420p," +
+        // A chorus dissolves in and out of the card; a following clip cuts in (it continues
+        // from the previous clip's last frame).
+        (o.fadeIn === false ? "null" : `fade=t=in:st=0:d=${fade}:alpha=1`) +
+        (o.fadeOut ? `,fade=t=out:st=${Math.max(0, d - fade).toFixed(3)}:d=${fade}:alpha=1` : "") +
+        `,setpts=PTS+${o.at.toFixed(3)}/TB[c${i}]`,
+        `[b${i}][c${i}]overlay=eof_action=pass:enable='between(t,${o.at.toFixed(3)},${(o.at + d).toFixed(3)})'[b${i + 1}]`,
+      );
+    });
+    const outPath = path.join(lipDir, "card-singing.mp4");
+    await execFileAsync("ffmpeg", [
+      "-y", "-v", "error",
+      "-stream_loop", "-1", "-t", duration.toFixed(3), "-i", basePath,
+      ...overlays.flatMap((o) => ["-i", clipPaths[o.clip]]),
+      "-filter_complex", filters.join(";"),
+      "-map", `[b${overlays.length}]`, "-an", "-t", duration.toFixed(3),
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", outPath,
+    ]);
+    return outPath;
+  } catch (err) {
+    console.error("[render] singing clips failed, using the card animation:", err);
+    return null;
+  }
+}
+
+/**
  * Story scenes over the song (verses) with the animated card in the choruses. Returns null
  * when there is no story; any failure falls back to the plain card loop.
  */
@@ -276,6 +323,7 @@ export async function handleRender(body) {
     entranceImageUrl,
     verticalEntranceImageUrl,
     alignedWords,
+    lipSync,
     story,
     verticalStory,
     shortSeconds = 30,
@@ -314,8 +362,10 @@ export async function handleRender(body) {
           duration: audioDur, width: 1920, height: 1080, workDir,
         })
       : await chainScenesAndMakeLoop(scenePaths, workDir);
-    const storyLoopPath = await withStory({ story, basePath: loopPath, duration: audioDur, width: 1920, height: 1080, dir: workDir, name: "story16x9" });
-    const finalLoopPath = storyLoopPath ?? loopPath;
+    // The choruses with singing that follows the song (films with singers).
+    const singingPath = (await withLipSync({ lipSync, basePath: loopPath, duration: audioDur, dir: workDir })) ?? loopPath;
+    const storyLoopPath = await withStory({ story, basePath: singingPath, duration: audioDur, width: 1920, height: 1080, dir: workDir, name: "story16x9" });
+    const finalLoopPath = storyLoopPath ?? singingPath;
     const karaoke = Array.isArray(alignedWords) && alignedWords.length > 0;
     if (karaoke) {
       await writeFile(path.join(workDir, "song.ass"), buildKaraokeAss(alignedWords));

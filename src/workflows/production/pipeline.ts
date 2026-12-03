@@ -1,6 +1,12 @@
 import { after } from "next/server";
 import Stripe from "stripe";
 import { createHash } from "crypto";
+import { execFile } from "child_process";
+import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
+import os from "os";
+import path from "path";
+import { promisify } from "util";
+import { lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { decryptSecret } from "@/lib/security/crypto";
@@ -14,6 +20,7 @@ import {
   verifySceneAnatomy,
   toThumbnailJpeg,
   verifyGraphicText,
+  verifyLetteringKept,
   type ProviderUsage,
 } from "@/services/visuals/visual-service";
 import {
@@ -799,6 +806,81 @@ function stepRender(order: OrderRecord, cfg: AiConfig) {
   return renderSlot(() => renderFilm(order, cfg));
 }
 
+const execFileAsync = promisify(execFile);
+/** Attempts per singing clip before the film falls back to the plain card animation. */
+const LIP_ATTEMPTS = 3;
+
+/**
+ * Frames of a clip (PNG) at the given seconds, with FFmpeg (in the runner's container);
+ * a negative second means the last frame.
+ */
+async function clipFrames(video: Buffer, seconds: number[]): Promise<Buffer[]> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "slc-lip-"));
+  try {
+    const input = path.join(dir, "clip.mp4");
+    await writeFile(input, video);
+    return await Promise.all(seconds.map(async (s, i) => {
+      const out = path.join(dir, `f${i}.png`);
+      // From the end: decode the last stretch and keep overwriting, so the last frame stays.
+      await execFileAsync("ffmpeg", s < 0
+        ? ["-y", "-v", "error", "-sseof", "-0.5", "-i", input, "-update", "1", out]
+        : ["-y", "-v", "error", "-ss", s.toFixed(2), "-i", input, "-frames:v", "1", out]);
+      return readFile(out);
+    }));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Films with singers: clips of one chorus whose lips follow the song, checked that the card's
+ * lettering stays as it was. Only in the runner (FFmpeg for the check); without them, or when
+ * a clip keeps changing the lettering, the film uses the plain card animation.
+ */
+async function ensureLipSync(order: OrderRecord, cfg: AiConfig, words: Parameters<typeof planLipSync>[0]): Promise<{ clipUrls: string[]; overlays: LipOverlay[] } | undefined> {
+  const performance = performanceFor(order, "horizontal");
+  if (!cfg.production.lipSync || !localRenderer || !performance || order.assets?.lipSyncFailed || !order.assets?.baseImage) return undefined;
+  const plan = planLipSync(words, order.lyricsResult?.lyrics);
+  if (!plan) return undefined;
+
+  if (order.assets.lipSync?.length !== plan.windows.length) {
+    const graphic = await downloadFromStorage(order.assets.baseImage);
+    const dir = `video/${order.id}`;
+    // One after another: each clip starts from the previous clip's last frame (no jump).
+    const clips: Array<string | null> = [];
+    let start = graphic;
+    for (const [k, w] of plan.windows.entries()) {
+      let made: string | null = null;
+      for (let attempt = 1; attempt <= LIP_ATTEMPTS && !made; attempt++) {
+        const clip = await animateGraphic(cfg, start, lipSyncPrompt(performance, w.script), LIP_CLIP_SECONDS);
+        addCost(order, { step: "lip-sync", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+        const [f1, f2, last] = await clipFrames(clip.video, [2, 5, -1]);
+        // The lettering is always compared with the original card.
+        const check = await verifyLetteringKept(cfg, graphic, [f1, f2, last]);
+        logUsage(order, "lip-sync-check", check.usage);
+        if (check.ok) {
+          made = await uploadToStorage(`${dir}/lipsync-${k}.mp4`, clip.video, "video/mp4");
+          start = last;
+        } else {
+          console.warn(`[pipeline] ${order.id} singing clip ${k} changed the lettering (${attempt}/${LIP_ATTEMPTS}): ${check.read.replace(/\s+/g, " ").slice(0, 200)}`);
+        }
+      }
+      clips.push(made);
+      if (!made) break;
+    }
+    if (clips.some((c) => !c)) {
+      order.assets = { ...order.assets, lipSyncFailed: true };
+      await orderStore.saveAsync(order);
+      return undefined;
+    }
+    order.assets = { ...order.assets, lipSync: clips as string[] };
+    await orderStore.saveAsync(order);
+  }
+  const clipUrls = await Promise.all(order.assets.lipSync!.map((p) => signedStorageUrl(p, 2 * 60 * 60)));
+  if (clipUrls.some((u) => !u)) return undefined;
+  return { clipUrls: clipUrls as string[], overlays: plan.overlays };
+}
+
 async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   const workerUrl = process.env.VIDEO_WORKER_URL || process.env.VIDEO_RENDERER_URL;
   const workerSecret = process.env.VIDEO_WORKER_SECRET || process.env.VIDEO_RENDERER_SECRET;
@@ -854,6 +936,11 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       timeline: buildStoryTimeline({ words, lyrics: order.lyricsResult?.lyrics, scenes: scenes.map((s) => s.role), until }),
     };
   };
+  // Singing that follows the chorus (best effort: without it the card animation plays).
+  const lipSync = await ensureLipSync(order, cfg, words).catch((err) => {
+    console.error(`[pipeline] ${order.id} singing clips failed (using the card animation):`, err);
+    return undefined;
+  });
   const [story16x9, story9x16] = await Promise.all([
     storyFor(order.assets?.story16x9),
     verticalClip ? storyFor(order.assets?.story9x16, cfg.production.shortSeconds) : Promise.resolve(undefined),
@@ -884,6 +971,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
       verticalEntranceImageUrl: verticalEntranceImageSigned ?? undefined,
       story: story16x9,
       verticalStory: story9x16,
+      lipSync,
       shortSeconds: cfg.production.shortSeconds,
       // Admin films: animated "Subskrybuj" button in the 16:9 film (ignored by older workers).
       subscribeButton: Boolean(order.subscribeButton && !order.redo),

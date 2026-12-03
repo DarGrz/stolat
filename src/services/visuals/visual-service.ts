@@ -139,6 +139,27 @@ export async function verifySceneAnatomy(cfg: AiConfig, image: Buffer, check: st
   return { ok, read, usage };
 }
 
+/**
+ * Whether an animation kept the card's lettering: the original on top, frames of the clip
+ * below (video models sometimes write the sung words onto the card).
+ */
+export async function verifyLetteringKept(cfg: AiConfig, original: Buffer, frames: Buffer[]): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
+  const width = 768;
+  const pictures = await Promise.all([original, ...frames].map((p) => sharp(p).resize(width, 432, { fit: "cover" }).png().toBuffer()));
+  const sheet = await sharp({ create: { width, height: 432 * pictures.length + 12 * (pictures.length - 1), channels: 3, background: "#ffffff" } })
+    .composite(pictures.map((input, i) => ({ input, top: i * (432 + 12), left: 0 })))
+    .png().toBuffer();
+  const { text: read, usage } = await inspectCard(cfg, sheet, [
+    "The top picture is the original greeting card. Below it are frames from an animation of that card.",
+    "Compare all written text (every word of lettering on the card, banners and ribbons) in each frame with the original.",
+    "Ignore movement of people, instruments, flowers and light. Only the words matter.",
+    "Reply PASS if every frame shows exactly the same words as the original (nothing added, removed, replaced or garbled).",
+    "Otherwise reply FAIL: and which words changed.",
+  ].join(" "));
+  const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
+  return { ok, read, usage };
+}
+
 /** Animates the graphic into an ~8 s clip (MP4 bytes; any audio track is dropped at render). */
 export async function animateGraphic(
   cfg: AiConfig,
