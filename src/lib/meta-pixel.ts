@@ -1,4 +1,5 @@
-export const META_PIXEL_ID = "1324995137950790";
+/** StoLatCi's own Pixel (the older 1324995137950790 belongs to Wizaro). */
+export const META_PIXEL_ID = "1593550866158673";
 
 type PixelFunction = {
   (...args: unknown[]): void;
