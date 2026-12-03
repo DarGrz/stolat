@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   production: "Parametry produkcji", clipSeconds16x9: "Długość animacji 16:9 (s)", clipSeconds9x16: "Długość animacji 9:16 (s)",
   shortSeconds: "Długość Shorta (s)", shortsEnabled: "Shorty 9:16 włączone", storyScenesEnabled: "Sceny w teledysku włączone",
   lyricScenesEnabled: "Sceny z tekstu piosenki", sceneChecks: "Kontrola scen (anatomia, bez dzieci) z ponowieniem",
+  scenePeople: "Postacie w grafikach scen (wyłączone: same miejsca i przedmioty)",
   fallbackNoPeople: "Scena bez ludzi (zapas po nieudanej kontroli)", lyricPicker: "Wybór obrazów z tekstu", lyricSubject: "Scena z tekstu (szablon)",
   noPeople: "Ludzie i zwierzęta w scenach", cardAttemptsPerLineup: "Próby grafiki (z postaciami, potem bez)", lyricsAttempts: "Próby tekstu piosenki",
   lyrics: "Tekst piosenki", system: "Prompt systemowy", bannedPhrases: "Zakazane frazy (jedna w wierszu)",

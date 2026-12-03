@@ -53,6 +53,8 @@ export const aiConfigSchema = z.object({
     lyricScenesEnabled: z.boolean().default(false),
     // Added after version 2: check every story scene (anatomy, no children) and retry.
     sceneChecks: z.boolean().default(false),
+    // Added after version 10: people in the extra scene pictures (off: places and objects only).
+    scenePeople: z.boolean().default(false),
     cardAttemptsPerLineup: z.number().int().min(1).max(5),
     lyricsAttempts: z.number().int().min(1).max(5),
   }),

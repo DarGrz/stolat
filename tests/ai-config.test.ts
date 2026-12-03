@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fill, validateAiConfig } from "@/lib/ai-config/schema";
+import { aiConfigSchema, fill, validateAiConfig } from "@/lib/ai-config/schema";
 import { seedAiConfig } from "./helpers/ai-config";
 
 // The global test setup mocks the store; this file tests the real one against a fake database.
@@ -30,6 +30,11 @@ const row = (id: string, version: number, status: string, config: unknown) => ({
 describe("AI configuration validation", () => {
   it("accepts the migrated version 1", () => {
     expect(validateAiConfig(seedAiConfig()).ok).toBe(true);
+  });
+
+  it("shows no people in the scene pictures unless switched on", () => {
+    const { production } = aiConfigSchema.parse(seedAiConfig());
+    expect(production.scenePeople).toBe(false);
   });
 
   it("rejects a template that lost its order data", () => {

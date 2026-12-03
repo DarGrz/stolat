@@ -566,10 +566,14 @@ async function ensureLyricImages(order: OrderRecord, cfg: AiConfig) {
       passages,
       occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
       hobbies: order.hobbies,
-      // People pictured are at most 45, even for an older recipient.
-      recipientAge: order.age ? Math.min(order.age, SCENE_MAX_AGE) : undefined,
-      peopleMaxAge: SCENE_MAX_AGE,
-      peopleClothing: "nicely dressed smart-casual: men in shirts, women in dresses or blouses; never sweaters, cardigans, jumpers or hoodies, no suits",
+      ...(cfg.production.scenePeople
+        ? {
+          // People pictured are at most 45, even for an older recipient.
+          recipientAge: order.age ? Math.min(order.age, SCENE_MAX_AGE) : undefined,
+          peopleMaxAge: SCENE_MAX_AGE,
+          peopleClothing: "nicely dressed smart-casual: men in shirts, women in dresses or blouses; never sweaters, cardigans, jumpers or hoodies, no suits",
+        }
+        : { people: "none: every picture shows only places, objects, food, flowers or animals; no people, faces, hands or silhouettes" }),
     });
     logUsage(order, "lyric-images", usage);
     order.lyricImages = images;
@@ -595,6 +599,22 @@ async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntra
 /** One story scene; the performers scene uses the name card as a reference and an anatomy check. */
 async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation, cfg: AiConfig): Promise<Buffer> {
   const step = orientation === "vertical" ? "scene-9x16" : "scene";
+  // People switched off for scenes: places and objects only, no performers either.
+  if (!cfg.production.scenePeople) {
+    const res = await generateSceneImage(cfg, buildScenePrompt(cfg, {
+      role,
+      seed: `${order.id}:${orientation}:${role}`,
+      recipientType: resolveRecipientType(order.recipientType, order.recipientName),
+      occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
+      hobbies: order.hobbies,
+      customScene: order.customPrompts?.graphic,
+      orientation,
+      lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,
+      forceNoPeople: true,
+    }), orientation);
+    logUsage(order, step, res.usage);
+    return res.image;
+  }
   const cardWithPerformers = role === "performers"
     ? (performanceFor(order, "horizontal") && order.assets?.baseImage) || (performanceFor(order, "vertical") && order.assets?.verticalImage)
     : undefined;
