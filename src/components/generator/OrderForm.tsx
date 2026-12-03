@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserIcon } from "@heroicons/react/24/outline";
 import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
@@ -11,13 +11,19 @@ import type { OrderMotif, RecipientType } from "@/types/order";
 const occasions = [
   { label: "Urodziny", Icon: CakeIcon },
   { label: "Imieniny", Icon: GiftIcon },
-  { label: "Ślub", Icon: SparklesIcon },
   { label: "Rocznica", Icon: CalendarDaysIcon },
   { label: "Święta", Icon: StarIcon },
   { label: "Walentynki", Icon: HeartIcon },
+  { label: "Na przeprosiny", Icon: HandRaisedIcon },
   { label: "Inna okazja", Icon: EllipsisHorizontalIcon },
   { label: "Bez okazji", Icon: MusicalNoteIcon },
 ] as const;
+
+/** Shown after "Inna okazja": one tap picks it, or the customer types their own. */
+const otherOccasions = [
+  "Ślub", "Zaręczyny", "Dzień Matki", "Dzień Ojca", "Dzień Babci", "Dzień Dziadka",
+  "Dzień Kobiet", "Emerytura", "Awans", "Nowa praca", "Powrót do zdrowia", "Podziękowanie",
+];
 
 const recipients: Array<{ type: RecipientType; label: string; hint?: string }> = [
   { type: "mama", label: "Mama" },
@@ -158,14 +164,18 @@ export function OrderForm() {
             <span><Icon />{label}</span>
           </button>)}
         </div>
-        {occasion === "Inna okazja" && <>
-          <label>Nazwa okazji (opcjonalnie)
-            <input autoFocus list="inne-okazje" value={customOccasion} onChange={(e) => setCustomOccasion(e.target.value)}
-              placeholder="Np. rocznica, przejście na emeryturę" maxLength={100} />
-            <datalist id="inne-okazje"><option value="Rocznica" /></datalist>
+        {occasion === "Inna okazja" && <div className="other-occasions">
+          <p>Wybierz okazję:</p>
+          <div className="other-occasion-list">
+            {otherOccasions.map((label) => <button type="button" key={label} aria-pressed={customOccasion === label}
+              onClick={() => { setCustomOccasion(label); next(); }}>{label}</button>)}
+          </div>
+          <label>albo wpisz własną:
+            <input value={customOccasion} onChange={(e) => setCustomOccasion(e.target.value)}
+              placeholder="Np. obrona dyplomu" maxLength={100} />
           </label>
           <button className="wine-button">Dalej</button>
-        </>}
+        </div>}
         {occasion && occasion !== "Inna okazja" && <NextButton />}
       </fieldset>}
 
