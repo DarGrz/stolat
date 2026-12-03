@@ -83,7 +83,7 @@ export default function PrivacyPage() {
             <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
             <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>
             <li>dostawcy systemu do wystawiania dokumentów sprzedaży oraz podmioty świadczące usługi księgowe,</li>
-            <li>po wyrażeniu zgody — dostawcy narzędzi analitycznych i marketingowych (np. Google Analytics i Meta Pixel).</li>
+            <li>po wyrażeniu zgody — dostawcy narzędzi analitycznych i marketingowych (np. Google Analytics, Google Ads i Meta Pixel, uruchamiane przez Google Tag Manager).</li>
           </LegalBullets>
           <p>
             Do narzędzi AI przekazujemy wyłącznie dane potrzebne do stworzenia piosenki (imię, okazja, wiek,
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
               Używamy ich wyłącznie po wyrażeniu zgody.
             </li>
             <li>
-              <strong>Marketingowe</strong> — służą do mierzenia skuteczności reklam i ich personalizacji, m.in. za pomocą Meta Pixel. Używamy ich
+              <strong>Marketingowe</strong> — służą do mierzenia skuteczności reklam i ich personalizacji, m.in. za pomocą Meta Pixel i Google Ads. Używamy ich
               wyłącznie po wyrażeniu zgody. Po tej zgodzie informację o zakupie (z zaszyfrowanym skrótem adresu e-mail, adresem IP
               i identyfikatorem kliknięcia reklamy) przekazujemy też z naszego serwera do Meta (Conversions API), aby zmierzyć skuteczność reklamy.
             </li>

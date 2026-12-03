@@ -30,6 +30,12 @@ export function CheckoutConfirmation({ eventId, amountGrosze }: { eventId: strin
                 value: amountGrosze / 100,
                 currency: "PLN",
               }, { eventID: eventId });
+              // Google Tag Manager: the same single purchase, for Google Ads (PMax) and GA4.
+              window.dataLayer?.push({ ecommerce: null });
+              window.dataLayer?.push({
+                event: "purchase",
+                ecommerce: { transaction_id: eventId, value: amountGrosze / 100, currency: "PLN" },
+              });
               // The Pixel still loads its configuration before it sends: leaving the page sooner lost every Purchase.
               await new Promise((resolve) => setTimeout(resolve, 2500));
             }

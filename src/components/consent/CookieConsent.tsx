@@ -15,7 +15,8 @@ import {
 } from "@/lib/consent";
 
 const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID;
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
+// Google Tag Manager container (public id; Vercel can override it).
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-TK9BJB5X";
 const decisionClass = "rounded-full bg-gradient-to-b from-[#923047] to-[#66102a] px-4 py-2 text-xs font-bold text-[#fff9f3] hover:brightness-110 transition";
 
 function Toggle({
