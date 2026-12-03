@@ -134,6 +134,8 @@ export default function PrivacyPage() {
               <strong>Marketingowe</strong> — służą do mierzenia skuteczności reklam i ich personalizacji, m.in. za pomocą Meta Pixel i Google Ads. Używamy ich
               wyłącznie po wyrażeniu zgody. Po tej zgodzie informację o zakupie (z zaszyfrowanym skrótem adresu e-mail, adresem IP
               i identyfikatorem kliknięcia reklamy) przekazujemy też z naszego serwera do Meta (Conversions API), aby zmierzyć skuteczność reklamy.
+              Również po tej zgodzie Google Ads (konwersje rozszerzone) odczytuje adres e-mail wpisany w formularzu zamówienia
+              i przekazuje Google wyłącznie jego zaszyfrowany skrót (SHA-256), aby powiązać zakup z kliknięciem reklamy.
             </li>
           </LegalList>
           <p>
