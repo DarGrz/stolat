@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { exchangeYouTubeCode } from "@/services/youtube/youtube-service";
 import { encryptSecret } from "@/lib/security/crypto";
 
 export async function GET(request: Request) {
+  // Connecting a YouTube account is for the shop owner only.
+  if (!(await getAuthenticatedAdminUser())) return NextResponse.json({ error: "Brak autoryzacji." }, { status: 401 });
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const error = searchParams.get("error");
