@@ -233,6 +233,7 @@
 .subpage-content [class*="rounded-"] > :first-child, .subpage-content > :first-child { margin-top: 0; }
 .order-product { display: grid; gap: 6px; padding: 11px 13px; border-radius: 12px; background: #fdf3e7; border: 1px solid #ecd6bf; font-size: 13px; line-height: 1.45; color: #4a3a3d; }
 .order-product b { color: var(--wine); }
+.order-line { display: flex; justify-content: space-between; gap: 8px; }
 .order-price { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-top: 6px; border-top: 1px dashed #dcbfa3; }
 .order-price b { font-size: 18px; }
 .order-note { font-size: 12px; color: #736267; }
@@ -244,7 +245,6 @@
 .wizard .motifs { row-gap: 18px; padding-top: 6px; }
 .wizard .motifs button { position: relative; }
 .wizard .motif-extra { position: absolute; top: -11px; right: 12px; transform: rotate(7deg); padding: 4px 11px; border-radius: 7px; background: linear-gradient(135deg,#f9e08a,#d4a23c 55%,#b07d1e); color: #4a1309; font-size: 14px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 8px #6835144d, inset 0 1px 0 #fff7; border: 1px solid #a8761c; white-space: nowrap; pointer-events: none; }
-.wizard .motif-extra::before { content: "★ "; }
 .wizard .motif-extra-note { text-align: center; font-size: 14px; color: #6b5a4a; margin: -4px 0 12px; }
 .wizard .wizard-next { width: 100%; margin-top: 12px; }
 .song-form.wizard { gap: 14px; }

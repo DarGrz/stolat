@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
-import { FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
+import { APP_CONFIG, FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
 import { readConsent } from "@/lib/consent";
@@ -271,11 +271,11 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
 
       {step === 5 && singersOpen && <fieldset>
         <legend>Kto śpiewa w teledysku?</legend>
-        {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust — dopłata zależy od wyboru.</p>}
+        {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust. Dopłata zależy od wyboru.</p>}
         <div className="occasions motifs">
           {singers.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
             onClick={() => { setMotif(value); next(); }}>
-            <span><Icon />{label}{!admin && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
+            <span><Icon />{label}{!admin && singerExtraGrosze(value) > 0 && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
           </button>)}
         </div>
         {isSinger(motif) && <NextButton />}
@@ -300,6 +300,10 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         </label> : <>
         <div className="order-product">
           <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
+          {singerExtraGrosze(motif) > 0 && <>
+            <p className="order-line"><span>Piosenka z teledyskiem</span><span>{formatPricePln(APP_CONFIG.priceGrosze)}</span></p>
+            <p className="order-line"><span>Dodatek: wokaliści ({singers.find((m) => m.value === motif)?.label.toLowerCase()})</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>
+          </>}
           <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln(orderPriceGrosze(motif))} brutto</b></p>
           <p className="order-note">Bez dodatkowych opłat i subskrypcji. Płatność: BLIK, szybki przelew, karta, Google Pay lub Apple Pay.</p>
         </div>

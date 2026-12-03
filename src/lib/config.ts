@@ -31,7 +31,7 @@ export const APP_CONFIG = {
 };
 
 /** The singers in the film are a paid extra (lip-synced singing costs us more): one singer, or two and more. */
-export const SINGER_EXTRA_GROSZE = { mezczyzna: 1000, kobieta: 1000, duet: 1500, zespol: 1500 } as const;
+export const SINGER_EXTRA_GROSZE = { mezczyzna: 0, kobieta: 1000, duet: 1500, zespol: 1500 } as const;
 export const SINGER_MOTIFS = Object.keys(SINGER_EXTRA_GROSZE) as Array<keyof typeof SINGER_EXTRA_GROSZE>;
 
 /** The extra for the singers of this gift (0 without singers). */

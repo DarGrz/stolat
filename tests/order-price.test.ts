@@ -3,9 +3,9 @@ import { APP_CONFIG, orderPriceGrosze } from "@/lib/config";
 import { paymentLines } from "@/lib/payment-session";
 
 describe("orderPriceGrosze", () => {
-  it("adds 10 zł for one singer and 15 zł for a duet or a band", () => {
+  it("adds nothing for the man, 10 zł for the woman and 15 zł for a duet or a band", () => {
     const base = APP_CONFIG.priceGrosze;
-    expect(orderPriceGrosze("mezczyzna")).toBe(base + 1000);
+    expect(orderPriceGrosze("mezczyzna")).toBe(base);
     expect(orderPriceGrosze("kobieta")).toBe(base + 1000);
     expect(orderPriceGrosze("duet")).toBe(base + 1500);
     expect(orderPriceGrosze("zespol")).toBe(base + 1500);
