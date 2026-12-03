@@ -241,6 +241,7 @@
 .wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
 .wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }
 @media (min-width: 700px) { .wizard .motifs { grid-template-columns: 1fr 1fr; max-width: 520px; margin-inline: auto; } }
+.wizard .motifs { row-gap: 18px; padding-top: 6px; }
 .wizard .motifs button { position: relative; }
 .wizard .motif-extra { position: absolute; top: -11px; right: 12px; transform: rotate(7deg); padding: 4px 11px; border-radius: 7px; background: linear-gradient(135deg,#f9e08a,#d4a23c 55%,#b07d1e); color: #4a1309; font-size: 14px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 8px #6835144d, inset 0 1px 0 #fff7; border: 1px solid #a8761c; white-space: nowrap; pointer-events: none; }
 .wizard .motif-extra::before { content: "★ "; }

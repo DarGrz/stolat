@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
-import { APP_CONFIG, FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze } from "@/lib/config";
+import { FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
 import { readConsent } from "@/lib/consent";
@@ -263,7 +263,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           </button>)}
           <button type="button" aria-pressed={isSinger(motif)} className="wide"
             onClick={() => { setDir("from-right"); setSingersOpen(true); }}>
-            <span><MicrophoneIcon />Wokaliści{!admin && <small className="motif-extra">+{formatPricePln(APP_CONFIG.singersPriceGrosze - APP_CONFIG.priceGrosze)}</small>}</span>
+            <span><MicrophoneIcon />Wokaliści</span>
           </button>
         </div>
         {motif && <NextButton />}
@@ -271,11 +271,11 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
 
       {step === 5 && singersOpen && <fieldset>
         <legend>Kto śpiewa w teledysku?</legend>
-        {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust. Film z wokalistami kosztuje {formatPricePln(APP_CONFIG.singersPriceGrosze)}.</p>}
+        {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust — dopłata zależy od wyboru.</p>}
         <div className="occasions motifs">
           {singers.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
             onClick={() => { setMotif(value); next(); }}>
-            <span><Icon />{label}</span>
+            <span><Icon />{label}{!admin && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
           </button>)}
         </div>
         {isSinger(motif) && <NextButton />}

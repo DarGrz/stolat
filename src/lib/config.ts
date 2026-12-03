@@ -25,19 +25,23 @@ export const APP_CONFIG = {
   siteUrl: resolveSiteUrl(),
   productName: "Personalizowana piosenka z animowanym teledyskiem",
   priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 2999),
-  /** A film with singers (lip-synced singing costs us more): the whole price, not the extra. */
-  singersPriceGrosze: Number(process.env.NEXT_PUBLIC_SINGERS_PRICE_GROSZE || 3999),
   currency: "PLN" as const,
   termsVersion: "2026-12-01",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 
-/** The gifts with singers in the film (the paid extra). */
-export const SINGER_MOTIFS = ["mezczyzna", "kobieta", "duet", "zespol"] as const;
+/** The singers in the film are a paid extra (lip-synced singing costs us more): one singer, or two and more. */
+export const SINGER_EXTRA_GROSZE = { mezczyzna: 1000, kobieta: 1000, duet: 1500, zespol: 1500 } as const;
+export const SINGER_MOTIFS = Object.keys(SINGER_EXTRA_GROSZE) as Array<keyof typeof SINGER_EXTRA_GROSZE>;
 
-/** What an order costs: more with singers. */
+/** The extra for the singers of this gift (0 without singers). */
+export function singerExtraGrosze(motif?: string): number {
+  return motif && motif in SINGER_EXTRA_GROSZE ? SINGER_EXTRA_GROSZE[motif as keyof typeof SINGER_EXTRA_GROSZE] : 0;
+}
+
+/** What an order costs: the song, plus the singers when chosen. */
 export function orderPriceGrosze(motif?: string): number {
-  return motif && (SINGER_MOTIFS as readonly string[]).includes(motif) ? APP_CONFIG.singersPriceGrosze : APP_CONFIG.priceGrosze;
+  return APP_CONFIG.priceGrosze + singerExtraGrosze(motif);
 }
 
 export function formatPricePln(grosze: number = APP_CONFIG.priceGrosze): string {

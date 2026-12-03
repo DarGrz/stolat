@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { APP_CONFIG, SINGER_MOTIFS } from "@/lib/config";
+import { APP_CONFIG, singerExtraGrosze } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { createPayUOrder, payuConfig } from "@/services/payments/payu";
@@ -9,9 +9,9 @@ const SINGERS: Record<string, string> = { mezczyzna: "przystojny mężczyzna", k
 
 /** The lines of the payment: the song, and the singers as a separate extra when chosen. */
 export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif">): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
-  const extra = APP_CONFIG.singersPriceGrosze - APP_CONFIG.priceGrosze;
   const kind = order.motif?.kind;
-  if (kind && (SINGER_MOTIFS as readonly string[]).includes(kind) && extra > 0 && order.amountGrosze > extra) {
+  const extra = singerExtraGrosze(kind);
+  if (kind && extra > 0 && order.amountGrosze > extra) {
     return [
       { name: APP_CONFIG.productName, amountGrosze: order.amountGrosze - extra },
       { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: extra, extra: true },
