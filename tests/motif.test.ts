@@ -16,6 +16,7 @@ describe("film motif", () => {
     expect(motifScene({ motif: { kind: "wlasny", text: "czerwony kabriolet" } })).toContain("czerwony kabriolet");
     // People are performers, set at checkout, not card direction.
     expect(motifScene({ motif: { kind: "mezczyzna" } })).toBeUndefined();
+    expect(motifScene({ motif: { kind: "zespol" } })).toBeUndefined();
     expect(motifScene({})).toBeUndefined();
     // An e-mail typed (or filled in by the phone) is not a motif: plain card instead.
     expect(motifScene({ motif: { kind: "wlasny", text: "Kmaras@interia.eu" } })).toBeUndefined();

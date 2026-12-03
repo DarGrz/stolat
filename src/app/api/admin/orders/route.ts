@@ -7,6 +7,8 @@ import { orderStore } from "@/lib/orders-store";
 import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { adminOrderSchema } from "@/lib/validation/admin-order";
+import { performanceForMotif } from "@/lib/motif-performance";
+import { pickSurpriseGift } from "@/lib/surprise-gifts";
 import { startProduction } from "@/workflows/production/pipeline";
 import { RECIPIENT_PROFILES, resolveRecipientType, selectPerformance } from "@/workflows/production/profiles";
 
@@ -33,7 +35,9 @@ export async function POST(req: Request) {
   const known = lookupName(input.recipientName, genderOf(recipientType));
   // The lead singer is always the opposite sex of the recipient (a duet is a man and a woman).
   const lead = RECIPIENT_PROFILES[recipientType].vocal;
-  const performance = input.performers === "none" ? undefined
+  // The customer's form (a gift or singers chosen) decides like at checkout.
+  const performance = input.motif ? performanceForMotif(input.motif, input.recipientType)
+    : input.performers === "none" ? undefined
     : input.performers === "random" ? selectPerformance(id, lead)
     : { kind: input.performers, lead };
 
@@ -49,7 +53,8 @@ export async function POST(req: Request) {
       senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,
-      musicStyle: "auto",
+      musicStyle: input.musicStyle,
+      motif: input.motif ? { kind: input.motif, text: input.motif === "niespodzianka" ? pickSurpriseGift(id).label : undefined } : undefined,
       mood: input.mood,
       email: input.email || admin.email,
       wantsInvoice: false,

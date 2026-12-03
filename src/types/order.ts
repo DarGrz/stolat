@@ -14,7 +14,7 @@ export const RECIPIENT_TYPES = [
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
 /** Main motif of the card chosen in the order form: an object, a person, or the customer's own idea. */
-export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "mezczyzna", "kobieta", "wlasny"] as const;
+export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "mezczyzna", "kobieta", "zespol", "wlasny"] as const;
 export type OrderMotif = (typeof ORDER_MOTIFS)[number];
 
 export interface CustomPrompts {

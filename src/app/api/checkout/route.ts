@@ -11,6 +11,7 @@ import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { metaClickId, parseEntry } from "@/lib/attribution";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
+import { performanceForMotif } from "@/lib/motif-performance";
 
 function cookie(request: Request, name: string): string | undefined {
   const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -70,8 +71,8 @@ export async function POST(request: Request) {
       nameForms: known ? { genitive: known.genitive, vocative: known.vocative } : undefined,
       // "Niespodzianka": the gift is drawn here, so the order always keeps the same one.
       motif: input.motif ? { kind: input.motif, text: input.motif === "wlasny" ? input.motifText : input.motif === "niespodzianka" ? pickSurpriseGift(orderId).label : undefined } : undefined,
-      // The person the customer chose is shown on the card and sings the song.
-      performance: input.motif === "mezczyzna" ? { kind: "solo", lead: "male" } : input.motif === "kobieta" ? { kind: "solo", lead: "female" } : undefined,
+      // The singers the customer chose are shown on the card and sing the song.
+      performance: performanceForMotif(input.motif, input.recipientType),
       senderName: input.senderName,
       age: input.age ?? null,
       hobbies: input.hobbies,

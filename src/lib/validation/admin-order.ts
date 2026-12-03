@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
-import { occasionSchema, songMoodSchema } from "@/lib/validation/order";
-import { RECIPIENT_TYPES } from "@/types/order";
+import { musicStyleSchema, occasionSchema, songMoodSchema } from "@/lib/validation/order";
+import { ORDER_MOTIFS, RECIPIENT_TYPES } from "@/types/order";
 
 const optionalPrompt = (max: number) =>
   z.string().trim().max(max, `Prompt może mieć maksymalnie ${max} znaków.`)
@@ -24,6 +24,9 @@ export const adminOrderSchema = z
     age: z.number().int().min(1).max(120).nullable().optional(),
     hobbies: z.string().trim().max(400).transform((v) => v || undefined).optional(),
     mood: songMoodSchema.default("wesola"),
+    /** The customer's form in the panel: the gift or the singers, chosen exactly as a customer does. */
+    motif: z.enum(ORDER_MOTIFS).optional(),
+    musicStyle: musicStyleSchema.default("auto"),
     email: z.string().trim().max(160).transform((v) => v || undefined)
       .pipe(z.string().email("Podaj poprawny adres e-mail.").optional()).optional(),
     /** "random" = solo, duet or orchestra drawn per order; the lead singer is the opposite sex of the recipient. */

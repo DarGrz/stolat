@@ -1,0 +1,15 @@
+import { genderOf } from "@/lib/names";
+import type { OrderMotif, Performance, RecipientType } from "@/types/order";
+
+/**
+ * The singers the customer chose under "Wokaliści": they are on the card and sing the song.
+ * A band is led by a singer of the opposite sex of the recipient.
+ */
+export function performanceForMotif(motif: OrderMotif | undefined, recipientType: RecipientType | undefined): Performance | undefined {
+  switch (motif) {
+    case "mezczyzna": return { kind: "solo", lead: "male" };
+    case "kobieta": return { kind: "solo", lead: "female" };
+    case "zespol": return { kind: "orchestra", lead: recipientType && genderOf(recipientType) === "female" ? "male" : "female" };
+    default: return undefined;
+  }
+}

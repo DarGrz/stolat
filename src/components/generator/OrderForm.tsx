@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon } from "@heroicons/react/24/outline";
 import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
@@ -44,19 +44,28 @@ const moods = [
   { value: "uroczysta", label: "Uroczysta" },
 ] as const;
 
-/** What the card and film show; the person motifs also choose the singer's voice. */
-const motifs: Array<{ value: OrderMotif; label: string; Icon: typeof CakeIcon; wide?: boolean }> = [
+type MotifChoice = { value: OrderMotif; label: string; Icon: typeof CakeIcon; wide?: boolean };
+
+/** What the card and film show; "Wokaliści" opens the next card with the singers. */
+const motifs: MotifChoice[] = [
   { value: "tort", label: "Tort", Icon: CakeIcon },
   { value: "balony", label: "Balony", Icon: SparklesIcon },
   { value: "niespodzianka", label: "Niespodzianka", Icon: GiftIcon, wide: true },
+];
+
+/** The singers on the card; they also choose the voice of the song. */
+const singers: MotifChoice[] = [
   { value: "mezczyzna", label: "Przystojny mężczyzna", Icon: UserIcon },
   { value: "kobieta", label: "Piękna kobieta", Icon: HeartIcon },
+  { value: "zespol", label: "Zespół", Icon: UserGroupIcon, wide: true },
 ];
+const isSinger = (motif: string) => singers.some((s) => s.value === motif);
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
 
-export function OrderForm() {
+/** `admin`: the same steps in the admin panel; the film is made without payment. */
+export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [step, setStep] = useState(0);
   /** Slide direction of the current step; empty before the first move (no animation on load). */
   const [dir, setDir] = useState<"" | "from-left" | "from-right">("");
@@ -71,6 +80,8 @@ export function OrderForm() {
   const [notes, setNotes] = useState("");
   const [mood, setMood] = useState("");
   const [motif, setMotif] = useState<OrderMotif | "">("");
+  /** The singers card of the gift step is open. */
+  const [singersOpen, setSingersOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -101,6 +112,7 @@ export function OrderForm() {
   };
   const edit = (to: number) => {
     setEditing(true);
+    if (to === 5) setSingersOpen(isSinger(motif));
     go(to);
   };
 
@@ -116,30 +128,41 @@ export function OrderForm() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          occasionType, customOccasion: occasionType === "custom" ? custom || undefined : undefined,
-          recipientType: recipientType || undefined,
-          recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
-          age: age ? Number(age) : null,
-          motif: motif || "tort",
-          mood: mood || "wesola", musicStyle: "biesiadna", email: email.trim(),
-          acceptTerms: terms, acceptImmediateDelivery: terms,
-          facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
-          allowPublicDistribution: terms, wantsInvoice: false,
-          entry: window.__slcEntry,
-          marketing: readConsent()?.marketing === true,
-        }),
-      });
+      const details = {
+        occasionType, customOccasion: occasionType === "custom" ? custom || undefined : undefined,
+        recipientType: recipientType || undefined,
+        recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
+        age: age ? Number(age) : null,
+        motif: motif || "tort",
+        mood: mood || "wesola", musicStyle: "biesiadna",
+      };
+      const response = admin
+        ? await fetch("/api/admin/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...details, email: email.trim() || undefined }),
+        })
+        : await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...details, email: email.trim(),
+            acceptTerms: terms, acceptImmediateDelivery: terms,
+            facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
+            allowPublicDistribution: terms, wantsInvoice: false,
+            entry: window.__slcEntry,
+            marketing: readConsent()?.marketing === true,
+          }),
+        });
       const result = await response.json();
-      if (!response.ok || !result.checkoutUrl) {
-        setError(result.error || "Nie udało się rozpocząć płatności. Spróbuj ponownie.");
+      // The panel goes straight to the order page, as the customer sees it after paying.
+      const target = admin ? result.orderUrl : result.checkoutUrl;
+      if (!response.ok || !target) {
+        setError(result.error || (admin ? "Nie udało się utworzyć filmu." : "Nie udało się rozpocząć płatności. Spróbuj ponownie."));
         setBusy(false);
         return;
       }
-      window.location.assign(result.checkoutUrl);
+      window.location.assign(target);
     } catch {
       setError("Błąd połączenia. Spróbuj ponownie za chwilę.");
       setBusy(false);
@@ -157,7 +180,7 @@ export function OrderForm() {
       {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
     </div>
 
-    <div key={step} className={`wizard-step ${dir}`}>
+    <div key={`${step}${singersOpen && step === 5 ? "-singers" : ""}`} className={`wizard-step ${dir}`}>
       {step === 0 && <fieldset>
         <legend>Na jaką okazję?</legend>
         <div className="occasions">
@@ -230,15 +253,30 @@ export function OrderForm() {
         {mood && <NextButton />}
       </fieldset>}
 
-      {step === 5 && <fieldset>
+      {step === 5 && !singersOpen && <fieldset>
         <legend>Wybierz prezent w teledysku</legend>
         <div className="occasions motifs">
           {motifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
             onClick={() => { setMotif(value); next(); }}>
             <span><Icon />{label}</span>
           </button>)}
+          <button type="button" aria-pressed={isSinger(motif)} className="wide"
+            onClick={() => { setDir("from-right"); setSingersOpen(true); }}>
+            <span><MicrophoneIcon />Wokaliści</span>
+          </button>
         </div>
         {motif && <NextButton />}
+      </fieldset>}
+
+      {step === 5 && singersOpen && <fieldset>
+        <legend>Kto śpiewa w teledysku?</legend>
+        <div className="occasions motifs">
+          {singers.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
+            onClick={() => { setMotif(value); next(); }}>
+            <span><Icon />{label}</span>
+          </button>)}
+        </div>
+        {isSinger(motif) && <NextButton />}
       </fieldset>}
 
       {step === SUMMARY && <>
@@ -251,8 +289,13 @@ export function OrderForm() {
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
-          <Row label="Prezent" value={motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={isSinger(motif) ? `Wokaliści: ${singers.find((m) => m.value === motif)?.label}` : motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
+        {admin ? <label>E-mail do wysyłki filmu
+          <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
+            placeholder="Puste = Twój e-mail admina" />
+          <small className="font-normal">Film powstaje bez płatności, dokładnie tak jak u klienta. Nie publikujemy go.</small>
+        </label> : <>
         <div className="order-product">
           <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
           <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln()} brutto</b></p>
@@ -264,12 +307,18 @@ export function OrderForm() {
           <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy jedno przypomnienie z linkiem do płatności.</small>
         </label>
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
+        </>}
         {error && <p role="alert">{error}</p>}
-        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln()}`}</button>
+        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln()}`}</button>
       </>}
     </div>
 
-    {step > 0 && <button type="button" className="wizard-back" onClick={() => { setEditing(false); go(editing ? SUMMARY : step - 1); }}>
+    {step > 0 && <button type="button" className="wizard-back" onClick={() => {
+      // From the singers card, back to the gifts first.
+      if (step === 5 && singersOpen) { setDir("from-left"); setSingersOpen(false); return; }
+      setEditing(false);
+      go(editing ? SUMMARY : step - 1);
+    }}>
       <ArrowLeftIcon /> {editing ? "Wróć do podsumowania" : "Wstecz"}
     </button>}
   </form>;
