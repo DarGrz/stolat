@@ -83,7 +83,7 @@ export default function TermsPage() {
             <li>Płatność następuje z góry, w chwili składania Zamówienia, przez przycisk „Zamawiam i płacę”, który oznacza złożenie Zamówienia z obowiązkiem zapłaty. Zamówienie nieopłacone w ciągu 24 godzin wygasa i nie jest realizowane.</li>
             <li>Umowa zostaje zawarta z chwilą otrzymania przez Usługodawcę potwierdzenia płatności. Potwierdzenie zawarcia umowy wraz z linkiem do strony Zamówienia Klient otrzymuje na podany adres e-mail.</li>
             <li>Klient odpowiada za poprawność danych podanych w Zamówieniu, w szczególności pisowni imienia Solenizanta i adresu e-mail. Utwór jest generowany automatycznie na podstawie tych danych, dlatego Usługodawca nie wprowadza zmian ani poprawek na życzenie Klienta (np. zmiany tekstu, melodii, stylu lub błędów w danych podanych przez Klienta). Każda zmiana wymaga złożenia nowego Zamówienia.</li>
-            <li>Dokument sprzedaży (paragon lub faktura) przesyłany jest w formie elektronicznej, na co Klient wyraża zgodę.</li>
+            <li>Akceptując Regulamin, Klient wyraża zgodę na otrzymanie paragonu w postaci elektronicznej (e-paragonu), a w przypadku faktury — faktury elektronicznej. Dokument sprzedaży jest przesyłany na adres e-mail podany w Zamówieniu lub udostępniany w inny sposób elektroniczny; Usługodawca nie wydaje paragonu w formie papierowej.</li>
           </LegalList>
         </LegalSection>
 
