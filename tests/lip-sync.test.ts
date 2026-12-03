@@ -57,3 +57,11 @@ describe("singing that follows the chorus", () => {
     expect(prompt).toContain("never written");
   });
 });
+
+describe("duetVocalTags", () => {
+  it("alternates the verses from the lead and gives every chorus to both", async () => {
+    const { duetVocalTags } = await import("@/workflows/production/lip-sync");
+    const out = duetVocalTags("[Chorus]\nA\n\n[Verse 1]\nB\n\n[Verse 2]\nC\n\n[Bridge]\nD\n\n[Final Chorus]\nE", "male");
+    expect(out).toBe("[Chorus: Male and Female Vocals together, in unison]\nA\n\n[Verse 1: Male Vocal]\nB\n\n[Verse 2: Female Vocal]\nC\n\n[Bridge: Male Vocal]\nD\n\n[Final Chorus: Male and Female Vocals together, in unison]\nE");
+  });
+});

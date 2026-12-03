@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
-import { lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
+import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { decryptSecret } from "@/lib/security/crypto";
@@ -349,7 +349,8 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
   const job = await provider.submit({
     orderId: order.id,
     title: lyrics.title,
-    lyrics: lyrics.lyrics,
+    // A duet: who sings what, so the chorus (shown with moving lips) is sung by both.
+    lyrics: performance?.kind === "duet" ? duetVocalTags(lyrics.lyrics, performance.lead) : lyrics.lyrics,
     musicPrompt: music.style,
     excludeStyles: music.exclude,
     model: cfg.models.music,

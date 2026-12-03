@@ -135,10 +135,27 @@ export function planLipSync(words: AlignedWord[] | undefined, lyrics: string | u
   return overlays.length ? { windows, overlays } : null;
 }
 
+/**
+ * A duet's lyrics for the music model, with who sings each section: the verses take turns
+ * (the lead first), every chorus is sung by both together. The film shows the chorus, so
+ * both singers on the card move their lips to it and a voice always matches a mouth.
+ */
+export function duetVocalTags(lyrics: string, lead: "male" | "female"): string {
+  const voice = (s: "male" | "female") => (s === "male" ? "Male Vocal" : "Female Vocal");
+  const other = lead === "male" ? "female" : "male";
+  let solo = 0;
+  return lyrics.replace(/^(\s*)\[([^\]:]+)\]\s*$/gm, (line, indent: string, tag: string) => {
+    const name = tag.trim();
+    if (isChorus(name.toLowerCase())) return `${indent}[${name}: Male and Female Vocals together, in unison]`;
+    if (/^(verse|bridge|pre-chorus|zwrotka|most)/i.test(name)) return `${indent}[${name}: ${voice(solo++ % 2 === 0 ? lead : other)}]`;
+    return line;
+  });
+}
+
 /** Who sings in the clip, from the singers on the card. */
 function singers(performance: Performance): string {
   switch (performance.kind) {
-    case "duet": return "The man and the woman on the card sing this song together as a duet, both into their microphones, facing the viewer.";
+    case "duet": return "The man and the woman on the card sing this song together as a duet, in unison, both into their microphones, facing the viewer. BOTH of them sing every syllable: the man's lips and the woman's lips move at the same time, in the same way, for the whole clip; neither of them is silent.";
     case "orchestra": return `The lead ${performance.lead === "male" ? "male" : "female"} singer in front of the band sings this song into the microphone, facing the viewer; the musicians play their instruments in rhythm.`;
     default: return `The ${performance.lead === "male" ? "man" : "woman"} on the card is the singer: ${performance.lead === "male" ? "he" : "she"} sings this song into the microphone, facing the viewer.`;
   }
