@@ -44,9 +44,10 @@ export function orderPriceGrosze(motif?: string): number {
   return APP_CONFIG.priceGrosze + singerExtraGrosze(motif);
 }
 
+/** "29,99 zł", with a no-break space: the price never splits between two lines. */
 export function formatPricePln(grosze: number = APP_CONFIG.priceGrosze): string {
-  if (grosze % 100 === 0) return `${grosze / 100} zł`;
-  return `${(grosze / 100).toFixed(2).replace(".", ",")} zł`;
+  if (grosze % 100 === 0) return `${grosze / 100}\u00a0zł`;
+  return `${(grosze / 100).toFixed(2).replace(".", ",")}\u00a0zł`;
 }
 
 /** Dane sprzedawcy / administratora danych (wymagane w regulaminie i polityce prywatności). */
