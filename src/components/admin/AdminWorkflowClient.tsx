@@ -87,7 +87,7 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
         </div>
       )}
       {order.motif && (
-        <div>Na teledysku: <span className="font-semibold">{{ tort: "tort", balony: "balony", niespodzianka: order.hobbies?.trim() ? `niespodzianka wg opisu (zapas: ${order.motif.text ?? "?"})` : `niespodzianka: ${order.motif.text ?? "?"}`, mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", zespol: "zespół", wlasny: order.motif.text ?? "własny pomysł" }[order.motif.kind]}</span></div>
+        <div>Na teledysku: <span className="font-semibold">{{ tort: "tort", balony: "balony", niespodzianka: order.hobbies?.trim() ? `niespodzianka wg opisu (zapas: ${order.motif.text ?? "?"})` : `niespodzianka: ${order.motif.text ?? "?"}`, mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet: mężczyzna i kobieta", zespol: "zespół", wlasny: order.motif.text ?? "własny pomysł" }[order.motif.kind]}</span></div>
       )}
       {order.paymentReminderAt && (
         <div className="admin-muted">

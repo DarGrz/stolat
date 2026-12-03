@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
@@ -57,7 +57,8 @@ const motifs: MotifChoice[] = [
 const singers: MotifChoice[] = [
   { value: "mezczyzna", label: "Przystojny mężczyzna", Icon: UserIcon },
   { value: "kobieta", label: "Piękna kobieta", Icon: HeartIcon },
-  { value: "zespol", label: "Zespół", Icon: UserGroupIcon, wide: true },
+  { value: "duet", label: "Duet: mężczyzna i kobieta", Icon: UsersIcon },
+  { value: "zespol", label: "Zespół", Icon: UserGroupIcon },
 ];
 const isSinger = (motif: string) => singers.some((s) => s.value === motif);
 
