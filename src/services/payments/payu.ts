@@ -34,7 +34,7 @@ export function payuConfig(): PayUConfig | null {
 
 let cachedToken: { key: string; token: string; expiresAt: number } | null = null;
 
-async function accessToken(cfg: PayUConfig): Promise<string> {
+export async function accessToken(cfg: PayUConfig): Promise<string> {
   const key = `${cfg.baseUrl}:${cfg.clientId}`;
   if (cachedToken?.key === key && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.token;
   const res = await fetch(`${cfg.baseUrl}/pl/standard/user/oauth/authorize`, {

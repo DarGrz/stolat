@@ -9,6 +9,7 @@ import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
+import { AdminBalances } from "@/components/admin/AdminBalances";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
 import { instagramConfig, instagramEnabled, visibleSocialPublications } from "@/services/facebook/instagram-service";
@@ -93,6 +94,8 @@ export default async function AdminDashboardPage() {
             <AdminLogoutButton />
           </div>
         </header>
+
+        <AdminBalances />
 
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="admin-card rounded-xl p-5">
