@@ -245,7 +245,3 @@
 .song-form.wizard { gap: 14px; }
 .wizard label > input, .wizard label > .notes { margin-top: 6px !important; }
 
-/* Sample film on the home page */
-.sample-film { max-width: 820px; margin-top: 34px; margin-bottom: 8px; }
-.sample-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 18px; background: #2a1418; box-shadow: 0 14px 40px #6b29182e; border: 1px solid #e8d4c6; }
-@media (max-width: 699px) { .sample-film { width: 94%; margin-top: 22px; } .sample-film video { border-radius: 12px; } }
