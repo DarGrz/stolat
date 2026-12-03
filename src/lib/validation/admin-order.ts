@@ -27,7 +27,7 @@ export const adminOrderSchema = z
     email: z.string().trim().max(160).transform((v) => v || undefined)
       .pipe(z.string().email("Podaj poprawny adres e-mail.").optional()).optional(),
     /** "random" = solo, duet or orchestra drawn per order; the lead singer is the opposite sex of the recipient. */
-    performers: z.enum(["random", "none", "solo", "duet", "orchestra"]).default("random"),
+    performers: z.enum(["random", "none", "solo", "duet", "orchestra"]).default("none"),
     publish: z.boolean().default(false),
     /** Animated "Subskrybuj" button in the 16:9 film; such a film is not posted on Facebook. */
     subscribeButton: z.boolean().default(false),
