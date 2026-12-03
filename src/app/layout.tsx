@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, formatPricePln } from "@/lib/config";
 import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
 import { CookieConsent } from "@/components/consent/CookieConsent";
 import { EntryCapture } from "@/components/EntryCapture";
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     template: "%s | StoLatCi.pl",
   },
   description:
-    "Zamiast kolejnego bukietu podaruj piosenkę. Wyjątkowy prezent za jedyne 29 zł — spersonalizowany utwór z teledyskiem na urodziny, imieniny i inne okazje.",
+    `Zamiast kolejnego bukietu podaruj piosenkę. Wyjątkowy prezent za jedyne ${formatPricePln()} — spersonalizowany utwór z teledyskiem na urodziny, imieniny i inne okazje.`,
   openGraph: {
     type: "website",
     locale: "pl_PL",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     siteName: "StoLatCi.pl",
     title: "StoLatCi.pl – Zwykłe życzenia przemijają. Ta piosenka zostaje.",
     description:
-      "Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji. 29 zł za wspomnienie, które pozostanie na lata — spersonalizowana piosenka z teledyskiem.",
+      `Mniej niż koszt bukietu kwiatów. Znacznie więcej emocji. ${formatPricePln()} za wspomnienie, które pozostanie na lata — spersonalizowana piosenka z teledyskiem.`,
   },
 };
 

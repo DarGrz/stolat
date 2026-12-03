@@ -241,6 +241,8 @@
 .wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
 .wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }
 @media (min-width: 700px) { .wizard .motifs { grid-template-columns: 1fr 1fr; max-width: 520px; margin-inline: auto; } }
+.wizard .motif-extra { margin-left: .5em; padding: 2px 8px; border-radius: 999px; background: #7a1f2b; color: #fff; font-size: 13px; font-weight: 700; }
+.wizard .motif-extra-note { text-align: center; font-size: 14px; color: #6b5a4a; margin: -4px 0 12px; }
 .wizard .wizard-next { width: 100%; margin-top: 12px; }
 .song-form.wizard { gap: 14px; }
 .wizard label > input, .wizard label > .notes { margin-top: 6px !important; }

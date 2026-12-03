@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createOrderSchema } from "@/lib/validation/order";
 import { findProfanity } from "@/lib/moderation/profanity";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, orderPriceGrosze } from "@/lib/config";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       invoiceType: input.invoiceType,
       companyName: input.companyName,
       nip: input.nip || undefined,
-      amountGrosze: APP_CONFIG.priceGrosze,
+      amountGrosze: orderPriceGrosze(input.motif),
       currency: APP_CONFIG.currency,
       paymentStatus: "pending",
       fulfillmentStatus: "awaiting_payment",
