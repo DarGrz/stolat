@@ -1,9 +1,24 @@
 import Stripe from "stripe";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, SINGER_MOTIFS } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { createPayUOrder, payuConfig } from "@/services/payments/payu";
 import type { OrderRecord } from "@/types/order";
+
+const SINGERS: Record<string, string> = { mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet mężczyzna i kobieta", zespol: "zespół" };
+
+/** The lines of the payment: the song, and the singers as a separate extra when chosen. */
+export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif">): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
+  const extra = APP_CONFIG.singersPriceGrosze - APP_CONFIG.priceGrosze;
+  const kind = order.motif?.kind;
+  if (kind && (SINGER_MOTIFS as readonly string[]).includes(kind) && extra > 0 && order.amountGrosze > extra) {
+    return [
+      { name: APP_CONFIG.productName, amountGrosze: order.amountGrosze - extra },
+      { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: extra, extra: true },
+    ];
+  }
+  return [{ name: APP_CONFIG.productName, amountGrosze: order.amountGrosze }];
+}
 
 export interface PaymentSession {
   checkoutUrl: string;
@@ -33,8 +48,8 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
       // PayU needs a new id for every payment attempt; the part before "." is our order id.
       extOrderId: retry ? `${order.id}.${Date.now().toString(36)}` : order.id,
       totalAmount: order.amountGrosze,
-      description: `${APP_CONFIG.productName} dla: ${order.recipientName}`,
-      productName: `${APP_CONFIG.productName} — ${order.recipientName}`,
+      description: paymentLines(order).map((l) => l.extra ? l.name : `${l.name} dla: ${order.recipientName}`).join(" + "),
+      products: paymentLines(order).map((l) => ({ name: l.extra ? l.name : `${l.name} — ${order.recipientName}`, unitPrice: l.amountGrosze })),
       email: order.email,
       customerIp: customerIp === "unknown" ? "127.0.0.1" : customerIp,
       notifyUrl: `${site}/api/payments/payu/notify`,
@@ -61,19 +76,17 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
     locale: "pl",
     customer_email: order.email,
     client_reference_id: order.id,
-    line_items: [
-      {
-        price_data: {
-          currency: "pln",
-          unit_amount: order.amountGrosze,
-          ...(productId
-            ? { product: productId }
-            : { product_data: { name: `${APP_CONFIG.productName} — ${order.recipientName}` } }),
-        },
-        quantity: 1,
-        ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
+    line_items: paymentLines(order).map((line) => ({
+      price_data: {
+        currency: "pln",
+        unit_amount: line.amountGrosze,
+        ...(productId && !line.extra
+          ? { product: productId }
+          : { product_data: { name: line.extra ? line.name : `${line.name} — ${order.recipientName}` } }),
       },
-    ],
+      quantity: 1,
+      ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
+    })),
     metadata: { orderId: order.id, tokenHash: order.tokenHash, rawToken },
     success_url: `${site}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/#zamow?cancelled=1`,

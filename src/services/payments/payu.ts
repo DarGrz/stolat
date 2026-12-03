@@ -53,7 +53,8 @@ export async function createPayUOrder(cfg: PayUConfig, input: {
   extOrderId: string;
   totalAmount: number;
   description: string;
-  productName: string;
+  /** The lines of the order (the song, and an extra); together they make totalAmount. */
+  products: Array<{ name: string; unitPrice: number }>;
   email: string;
   customerIp: string;
   notifyUrl: string;
@@ -75,7 +76,7 @@ export async function createPayUOrder(cfg: PayUConfig, input: {
       totalAmount: String(input.totalAmount),
       extOrderId: input.extOrderId,
       buyer: { email: input.email, language: "pl" },
-      products: [{ name: input.productName.slice(0, 255), unitPrice: String(input.totalAmount), quantity: "1" }],
+      products: input.products.map((p) => ({ name: p.name.slice(0, 255), unitPrice: String(p.unitPrice), quantity: "1" })),
     }),
     signal: AbortSignal.timeout(20_000),
   });
