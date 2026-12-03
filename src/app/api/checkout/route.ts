@@ -8,9 +8,14 @@ import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
-import { parseEntry } from "@/lib/attribution";
+import { metaClickId, parseEntry } from "@/lib/attribution";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
+
+function cookie(request: Request, name: string): string | undefined {
+  const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]!).trim() || undefined : undefined;
+}
 
 export async function POST(request: Request) {
   const limit = rateLimit(`checkout:${getClientIp(request)}`, 10, 10 * 60 * 1000);
@@ -91,6 +96,12 @@ export async function POST(request: Request) {
         ip: getClientIp(request) === "unknown" ? undefined : getClientIp(request).slice(0, 64),
         userAgent: request.headers.get("user-agent")?.slice(0, 300) || undefined,
         ...parseEntry(input.entry, new URL(APP_CONFIG.siteUrl).hostname),
+        // Only with marketing consent: what Meta needs to match the purchase to the ad.
+        ...(input.marketing ? {
+          marketing: true,
+          fbc: metaClickId(cookie(request, "_fbc"), input.entry?.search),
+          fbp: cookie(request, "_fbp")?.match(/^fb\.\d\.\d+\.\d+$/)?.[0],
+        } : {}),
       },
       createdAt: now,
       updatedAt: now,

@@ -132,7 +132,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Marketingowe</strong> — służą do mierzenia skuteczności reklam i ich personalizacji, m.in. za pomocą Meta Pixel. Używamy ich
-              wyłącznie po wyrażeniu zgody.
+              wyłącznie po wyrażeniu zgody. Po tej zgodzie informację o zakupie (z zaszyfrowanym skrótem adresu e-mail, adresem IP
+              i identyfikatorem kliknięcia reklamy) przekazujemy też z naszego serwera do Meta (Conversions API), aby zmierzyć skuteczność reklamy.
             </li>
           </LegalList>
           <p>

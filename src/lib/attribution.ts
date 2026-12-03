@@ -24,6 +24,18 @@ export interface Visitor {
   /** Host of the referring site, e.g. "l.facebook.com". */
   referrer?: string;
   landing?: string;
+  /** The customer accepted marketing cookies (then the purchase is also reported to Meta from the server). */
+  marketing?: boolean;
+  /** Meta click id ("fb.1.<ms>.<fbclid>") and browser id (_fbp), to match the purchase to the ad. */
+  fbc?: string;
+  fbp?: string;
+}
+
+/** Meta's click id: the _fbc cookie, or one made from the fbclid of the first page. */
+export function metaClickId(fbcCookie: string | undefined, entrySearch: string | undefined, now = Date.now()): string | undefined {
+  if (fbcCookie && /^fb\.\d\.\d+\.[\w-]+$/.test(fbcCookie)) return fbcCookie.slice(0, 300);
+  const fbclid = new URLSearchParams(entrySearch ?? "").get("fbclid")?.trim();
+  return fbclid && /^[\w-]{10,300}$/.test(fbclid) ? `fb.1.${now}.${fbclid}` : undefined;
 }
 
 const KNOWN: Array<[RegExp, string]> = [

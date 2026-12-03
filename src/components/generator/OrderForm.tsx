@@ -6,6 +6,7 @@ import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontal
 import { FACEBOOK_CONSENT_VERSION, formatPricePln } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
+import { readConsent } from "@/lib/consent";
 import type { OrderMotif, RecipientType } from "@/types/order";
 
 const occasions = [
@@ -129,6 +130,7 @@ export function OrderForm() {
           facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
           allowPublicDistribution: terms, wantsInvoice: false,
           entry: window.__slcEntry,
+          marketing: readConsent()?.marketing === true,
         }),
       });
       const result = await response.json();

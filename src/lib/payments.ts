@@ -5,6 +5,7 @@ import { sendAdminPurchaseEmail, sendOrderConfirmationEmail } from "@/services/e
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
 import { capturePayUOrder, payuConfig, retrievePayUOrder, type PayUOrder } from "@/services/payments/payu";
 import { startProduction } from "@/workflows/production/pipeline";
+import { sendMetaPurchase } from "@/services/meta/conversions-api";
 import type { OrderRecord } from "@/types/order";
 
 export function getStripe(): Stripe | null {
@@ -28,6 +29,8 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
 
   // Start the fully automatic production right away, inside this request.
   startProduction(order.id);
+  // The purchase for the Meta ad, from the server (the browser event often gets lost).
+  await sendMetaPurchase(order);
 
   if (rawToken) {
     const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");

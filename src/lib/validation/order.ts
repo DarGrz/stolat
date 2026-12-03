@@ -36,6 +36,8 @@ const entrySchema = z.object({
 export const createOrderSchema = z
   .object({
     entry: entrySchema,
+    /** The customer accepted marketing cookies (from the cookie banner). */
+    marketing: z.boolean().optional().catch(undefined),
     occasionType: occasionSchema.default("custom"),
     recipientType: recipientTypeSchema.optional(),
     motif: z.enum(ORDER_MOTIFS).optional(),
