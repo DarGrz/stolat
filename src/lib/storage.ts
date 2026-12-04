@@ -54,3 +54,12 @@ export async function signedStorageUrl(
     return null;
   }
 }
+
+/** Deletes files ("bucket/object/path" each). */
+export async function deleteFromStorage(storagePaths: string[]): Promise<void> {
+  for (const storagePath of storagePaths) {
+    const { bucket, object } = split(storagePath);
+    const { error } = await client().storage.from(bucket).remove([object]);
+    if (error) throw new Error(`Storage delete failed (${storagePath}): ${error.message}`);
+  }
+}

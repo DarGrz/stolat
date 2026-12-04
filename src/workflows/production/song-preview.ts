@@ -110,6 +110,7 @@ export async function runSongPreviews(now = Date.now()): Promise<void> {
     if (!supabase) return;
     const { data, error } = await supabase.from("orders").select("id")
       .eq("payment_status", "pending")
+      .eq("fulfillment_status", "awaiting_payment")
       .gte("created_at", new Date(now - WITHIN_MS).toISOString())
       .order("created_at", { ascending: false })
       .limit(60);

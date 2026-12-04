@@ -73,6 +73,8 @@ type DbProductionRow = {
     nameForms?: OrderRecord["nameForms"];
     redo?: OrderRecord["redo"];
     paymentReminderAt?: string;
+    paymentReminders?: number;
+    expiredAt?: string;
     songPreview?: OrderRecord["songPreview"];
     motif?: OrderRecord["motif"];
   } | null;
@@ -128,6 +130,8 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     nameForms: extra.nameForms,
     redo: extra.redo,
     paymentReminderAt: extra.paymentReminderAt,
+    paymentReminders: extra.paymentReminders,
+    expiredAt: extra.expiredAt,
     songPreview: extra.songPreview,
     motif: extra.motif,
     lastError: prod?.last_error ?? undefined,
@@ -179,6 +183,8 @@ function productionRow(order: OrderRecord) {
       nameForms: order.nameForms,
       redo: order.redo,
       paymentReminderAt: order.paymentReminderAt,
+      paymentReminders: order.paymentReminders,
+      expiredAt: order.expiredAt,
       songPreview: order.songPreview,
       motif: order.motif,
     },
@@ -290,6 +296,38 @@ export const orderStore = {
       .select("order_id");
     if (error) throw new Error(`Nie udało się zapisać fragmentu piosenki: ${error.message}`);
     return (data ?? []).length > 0;
+  },
+
+  /**
+   * Switches off an unpaid order (48 h old): production "cancelled" without the song, the order
+   * "cancelled" while still unpaid. Never over a payment or a production that started meanwhile.
+   * Returns false when nothing was changed.
+   */
+  async expireUnpaidAsync(order: OrderRecord): Promise<boolean> {
+    const expired: OrderRecord = {
+      ...order,
+      musicJob: undefined,
+      assets: order.assets ? { ...order.assets, audioPreview: undefined } : undefined,
+      expiredAt: new Date().toISOString(),
+      fulfillmentStatus: "cancelled",
+      productionState: "cancelled",
+      updatedAt: new Date().toISOString(),
+    };
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      if (order.paymentStatus !== "pending") return false;
+      ordersMap.set(order.tokenHash, expired);
+      return true;
+    }
+    const { data: prod, error: prodErr } = await supabase.from("productions")
+      .update(productionRow(expired)).eq("order_id", order.id).eq("state", "queued").select("order_id");
+    if (prodErr) throw new Error(`Nie udało się wygasić zamówienia: ${prodErr.message}`);
+    if (!(prod ?? []).length) return false;
+    const { error } = await supabase.from("orders")
+      .update({ fulfillment_status: "cancelled", updated_at: expired.updatedAt })
+      .eq("id", order.id).eq("payment_status", "pending");
+    if (error) throw new Error(`Nie udało się wygasić zamówienia: ${error.message}`);
+    return true;
   },
 
   findByTokenHash(tokenHash: string): OrderRecord | null {

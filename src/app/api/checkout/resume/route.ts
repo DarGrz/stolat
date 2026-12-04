@@ -7,8 +7,8 @@ import { hashToken } from "@/lib/security/tokens";
 
 export const runtime = "nodejs";
 
-/** How long the "finish your order" link of the payment reminder stays valid. */
-const RESUME_DAYS = 7;
+/** How long the payment link stays valid: unpaid orders are switched off 48 hours after they were placed. */
+const RESUME_HOURS = 48;
 
 function redirect(url: string) {
   const response = NextResponse.redirect(url, 303);
@@ -32,7 +32,8 @@ export async function GET(request: Request) {
   if (!order) return redirect(`${site}/#zamow`);
   const orderPage = `${site}/zamowienie/${encodeURIComponent(token)}`;
   if (order.paymentStatus !== "pending") return redirect(orderPage);
-  if (Date.now() - new Date(order.createdAt).getTime() > RESUME_DAYS * 24 * 60 * 60 * 1000) return redirect(`${site}/#zamow`);
+  // Switched off after 48 h: the order page says so and offers a new order.
+  if (order.fulfillmentStatus === "cancelled" || Date.now() - new Date(order.createdAt).getTime() > RESUME_HOURS * 60 * 60 * 1000) return redirect(orderPage);
 
   try {
     const payment = await createPaymentSession(order, token, ip, true);

@@ -93,8 +93,8 @@ async function inspectCard(cfg: AiConfig, image: Buffer, instruction: string): P
 
 /**
  * Musicians ("Muzycy") are checked loosely: the right kind of band is on the card. Extra
- * dancers or singers, costumes and how an instrument is held are fine; the anatomy rules
- * of the configured check stay.
+ * dancers or singers, costumes and how an instrument is held are fine (except a fixed head
+ * count, like the Three Kings); the anatomy rules of the configured check stay.
  */
 function ensembleCheck(configured: string, performance: Performance): string | undefined {
   const ensemble = ensembleSpec(performance);
@@ -102,7 +102,9 @@ function ensembleCheck(configured: string, performance: Performance): string | u
   const at = configured.indexOf("Fail if");
   return [
     `The card must show ${ensemble.check}`,
-    "How many musicians, dancers or extra singers there are, what they wear and how each instrument is held or played do not matter.",
+    ensemble.count
+      ? `Exactly ${ensemble.count} of them must be clearly visible: fail if fewer are shown. What they wear and how each instrument is held or played do not matter.`
+      : "How many musicians, dancers or extra singers there are, what they wear and how each instrument is held or played do not matter.",
     "They must never cover any lettering.",
     at >= 0 ? configured.slice(at).trim() : "",
   ].filter(Boolean).join(" ");

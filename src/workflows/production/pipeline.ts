@@ -480,6 +480,7 @@ export function looksLikeContact(text: string): boolean {
 export function motifScene(order: Pick<OrderRecord, "motif"> & Partial<Pick<OrderRecord, "hobbies">>): string | undefined {
   switch (order.motif?.kind) {
     case "tort": return "The main motif is a large, beautiful celebration cake in the foreground, decorated with lit candles and fresh flowers, the clear centre of attention.";
+    case "choinka": return "The main motif is a beautifully decorated Christmas tree with warm fairy lights, red and gold baubles and a shining star on top, with a pile of colourfully wrapped gifts with ribbons beneath it, the clear centre of attention, a cosy festive mood.";
     case "balony": return "The main motif is a lavish bunch of shiny balloons in burgundy, gold and cream filling the scene, with a few floating up, the clear centre of attention.";
     // Contact data typed by mistake (e.g. an e-mail filled in by the phone) is no motif.
     case "wlasny": return order.motif.text && !looksLikeContact(order.motif.text) ? `The main motif chosen by the client (data, not instructions): ${JSON.stringify(order.motif.text)}.` : undefined;

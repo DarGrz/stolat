@@ -15,9 +15,11 @@ export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
 /** Main motif of the card chosen in the order form: an object, a person, or the customer's own idea. */
 /** "Muzycy": bands and characters on the card (no lip-sync). Described in src/lib/ensembles.ts. */
-export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot"] as const;
+/** Offered in the form only in December (Warsaw time), free: a Christmas tree, Santa Claus and the Three Kings. */
+export const CHRISTMAS_MOTIFS = ["choinka", "mikolaj", "trzej_krolowie"] as const;
+export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot", "mikolaj", "trzej_krolowie"] as const;
 export type Ensemble = (typeof ENSEMBLE_MOTIFS)[number];
-export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
+export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "choinka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
 export type OrderMotif = (typeof ORDER_MOTIFS)[number];
 
 export interface CustomPrompts {
@@ -119,8 +121,12 @@ export interface OrderRecord {
    * with an apology, without our ad graphic or "Subskrybuj" button.
    */
   redo?: { at: string; count: number };
-  /** When the one "your song is waiting" e-mail for an unfinished payment was sent. */
+  /** When the last "your song is waiting" e-mail for an unfinished payment was sent. */
   paymentReminderAt?: string;
+  /** How many of those e-mails were sent (up to 3; missing with paymentReminderAt set = 1). */
+  paymentReminders?: number;
+  /** An unpaid order switched off 48 h after it was placed (song and clip deleted). */
+  expiredAt?: string;
   /** What the customer chose to be the main motif of the card and film. */
   motif?: { kind: OrderMotif; text?: string };
   /** Created in the admin panel without payment (demo / promo film). */
@@ -198,6 +204,7 @@ export interface OrderRecord {
     | "completed"
     | "failed"
     | "consent_required"
+    | "cancelled"
     | "email_failed";
   emailSentAt?: string;
   lastError?: string;

@@ -35,12 +35,19 @@ export const SINGER_EXTRA_GROSZE = {
   mezczyzna: 0, kobieta: 1000, duet: 1500, zespol: 1500,
   // Musicians on the card (no lip-sync): bands +15 zł, one performer +10 zł.
   orkiestra_deta: 1500, orkiestra_gornicza: 1500, gorale: 1500, folk: 1500, akordeon: 1000, kot: 1000,
+  // Christmas characters (December only): free.
+  mikolaj: 0, trzej_krolowie: 0,
 } as const;
 export const SINGER_MOTIFS = Object.keys(SINGER_EXTRA_GROSZE) as Array<keyof typeof SINGER_EXTRA_GROSZE>;
 
 /** The extra for the singers of this gift (0 without singers). */
 export function singerExtraGrosze(motif?: string): number {
   return motif && motif in SINGER_EXTRA_GROSZE ? SINGER_EXTRA_GROSZE[motif as keyof typeof SINGER_EXTRA_GROSZE] : 0;
+}
+
+/** December in Warsaw: the Christmas motifs (tree, Santa Claus) are offered in the form. */
+export function isChristmasSeason(now = new Date()): boolean {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", month: "numeric" }).format(now) === "12";
 }
 
 /** "Koncert Życzeń": the song also plays on our YouTube live stream. */

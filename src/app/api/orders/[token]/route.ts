@@ -38,6 +38,8 @@ export async function GET(
     recipientName: order.recipientName,
     paymentStatus: order.paymentStatus,
     fulfillmentStatus: order.fulfillmentStatus,
+    // The first 30 s of the song (made before payment) are ready: the page shows them.
+    previewReady: Boolean(order.assets?.audioPreview),
     allowPublicDistribution: order.allowPublicDistribution,
     amountGrosze: order.amountGrosze,
     currency: order.currency,

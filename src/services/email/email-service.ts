@@ -479,7 +479,11 @@ export async function sendPaymentReminderEmail(params: {
   priceLabel: string;
   /** Order page with the first 30 s of the song, when it was made before payment. */
   listenUrl?: string;
+  /** Which reminder: 1 (an hour after the order), 2 (about a day later), 3 (last chance before 48 h). */
+  stage?: 1 | 2 | 3;
 }): Promise<EmailSendResult> {
+  const stage = params.stage ?? 1;
+  const last = stage === 3;
   const transporter = getTransporter();
   if (!transporter) return { sent: false, provider: "mock", error: "Brak konfiguracji SMTP." };
   try {
@@ -524,20 +528,28 @@ export async function sendPaymentReminderEmail(params: {
       <p style="margin:16px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#68544e;">
         Możesz zapłacić BLIK-iem, kartą lub szybkim przelewem. Jeśli płatność się nie udała albo masz pytanie,
         po prostu odpowiedz na tę wiadomość.<br>
-        To jedyne przypomnienie &ndash; jeśli zmieniłeś zdanie, nie musisz nic robić.
+        ${last
+          ? "To ostatnie przypomnienie &ndash; za kilka godzin zamówienie wygaśnie, a piosenka zostanie usunięta."
+          : "Jeśli zmieniłeś zdanie, nie musisz nic robić &ndash; zamówienie wygaśnie samo po 48 godzinach."}
       </p>
     `;
     const info = await transporter.sendMail({
       from: fromAddr,
       replyTo: APP_CONFIG.supportEmail,
       to: params.to,
-      subject: params.listenUrl ? `Posłuchaj piosenki ${params.forWhom} 🎵` : `Twoja piosenka ${params.forWhom} czeka 🎵`,
+      subject: last
+        ? `Ostatnia szansa: piosenka ${params.forWhom} zniknie dziś`
+        : stage === 2
+          ? `Piosenka ${params.forWhom} wciąż czeka 🎵`
+          : params.listenUrl ? `Posłuchaj piosenki ${params.forWhom} 🎵` : `Twoja piosenka ${params.forWhom} czeka 🎵`,
       attachments: [await brandLogoAttachment()],
-      text: `Dzień dobry!\n\n${params.listenUrl ? `Piosenka ${params.forWhom} już powstała! Posłuchaj jej początku (30 sekund): ${params.listenUrl}\n\n` : ""}Twoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. To jedyne przypomnienie – jeśli zmieniłeś zdanie, nie musisz nic robić.\n\nStoLatCi.pl`,
+      text: `Dzień dobry!\n\n${params.listenUrl ? `Piosenka ${params.forWhom} już powstała! Posłuchaj jej początku (30 sekund): ${params.listenUrl}\n\n` : ""}Twoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. ${last ? "To ostatnie przypomnienie – za kilka godzin zamówienie wygaśnie, a piosenka zostanie usunięta." : "Jeśli zmieniłeś zdanie, nie musisz nic robić – zamówienie wygaśnie samo po 48 godzinach."}\n\nStoLatCi.pl`,
       html: wrapBrandHtml({
         preheader: `Zamówienie piosenki ${params.forWhom} czeka na płatność – wystarczy jedno kliknięcie.`,
-        heading: "Twoja piosenka czeka &#127925;",
-        lead: `Zostało tylko jedno kliknięcie do wyjątkowego prezentu <strong>${forWhom}</strong>.`,
+        heading: last ? "Ostatnia szansa na tę piosenkę" : "Twoja piosenka czeka &#127925;",
+        lead: last
+          ? `Za kilka godzin usuniemy piosenkę <strong>${forWhom}</strong>. Zapłać teraz, a teledysk dostaniesz zwykle w kilka minut.`
+          : `Zostało tylko jedno kliknięcie do wyjątkowego prezentu <strong>${forWhom}</strong>.`,
         bodyHtml,
       }),
     });

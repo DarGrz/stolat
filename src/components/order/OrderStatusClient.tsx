@@ -36,7 +36,8 @@ interface OrderStatusClientProps {
 
 export function pollOrderStatus(
   token: string,
-  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">) => void,
+  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean }) => void,
+  everyMs = 6000,
 ): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
@@ -51,17 +52,17 @@ export function pollOrderStatus(
       if (!res.ok) {
         console.error("[order-status] Status request failed:", res.status);
       } else {
-        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus">;
+        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean };
         if (!stopped) onStatus(data);
       }
     } catch {
       if (!stopped) console.error("[order-status] Status request or response failed");
     } finally {
-      if (!stopped) timer = setTimeout(poll, 6000);
+      if (!stopped) timer = setTimeout(poll, everyMs);
     }
   }
 
-  timer = setTimeout(poll, 6000);
+  timer = setTimeout(poll, everyMs);
   return () => {
     stopped = true;
     clearTimeout(timer);
