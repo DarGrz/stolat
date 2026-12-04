@@ -27,6 +27,10 @@ export interface NamedayCard {
   instagramId?: string;
   publishedAt?: string;
   error?: string;
+  /** Paid ad made from this card (ads.ts), paused after its day. */
+  adId?: string;
+  adPaused?: boolean;
+  adError?: string;
 }
 
 export interface NamedayDay {

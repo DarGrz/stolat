@@ -20,16 +20,20 @@ const STATE: Record<NamedayCard["state"], string> = {
 };
 
 /** "Dziś imieniny": the switch, today's cards with their state, and the names of the next days. */
-export function NamedayClient({ enabled, prepareRequested, today, upcoming }: {
+export interface NamedayAdsView { enabled: boolean; budget: number; error: string | null; campaignId: string | null }
+
+export function NamedayClient({ enabled, prepareRequested, today, upcoming, ads }: {
   enabled: boolean;
   prepareRequested: boolean;
   today: (Omit<NamedayDay, "cards"> & { cards: (NamedayCard & { imageUrl: string | null })[] }) | null;
   upcoming: NamedayUpcoming[];
+  ads: NamedayAdsView | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [budget, setBudget] = useState(String(ads?.budget ?? 20));
 
   // The runner works in the background: refresh every 20 s to show new cards and states.
   useEffect(() => {
@@ -83,6 +87,40 @@ export function NamedayClient({ enabled, prepareRequested, today, upcoming }: {
         </div>
       </section>
 
+      {ads && (
+        <section className="admin-card rounded-xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold">{ads.enabled ? `🟢 Reklamy włączone · ${ads.budget} zł dziennie` : "⚫ Reklamy wyłączone"}</h2>
+              <p className="admin-muted text-sm">
+                Płatna kampania „StoLatCi.pl – Imieniny (automat)”: od 6:00 dzisiejsze karty jako reklamy w relacjach i rolkach (Facebook, Instagram), ruch na stronę.
+                O północy reklamy dnia się zatrzymują, więc budżet wydaje się między 6:00 a 24:00.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-sm flex items-center gap-1">
+                <input type="number" min={5} max={200} step={1} value={budget} onChange={(e) => setBudget(e.target.value)}
+                  className="w-20 rounded-lg border border-[var(--line)] px-2 py-1.5 text-sm" /> zł / dzień
+              </label>
+              {ads.enabled && Number(budget) !== ads.budget && (
+                <button type="button" className="admin-secondary px-4 py-2 text-sm" disabled={busy !== null}
+                  onClick={() => void send("ads", { action: "ads", enabled: true, budget: Number(budget) }, `Budżet zmieniony na ${budget} zł dziennie.`)}>
+                  Zmień budżet
+                </button>
+              )}
+              <button type="button" className="admin-primary px-4 py-2 text-sm" disabled={busy !== null || !(Number(budget) >= 5 && Number(budget) <= 200)}
+                onClick={() => {
+                  if (!ads.enabled && !confirm(`Włączyć płatne reklamy imienin za ${budget} zł dziennie (ok. ${Math.round(Number(budget) * 30)} zł miesięcznie)?`)) return;
+                  void send("ads", { action: "ads", enabled: !ads.enabled, budget: Math.round(Number(budget)) }, ads.enabled ? "Reklamy wyłączone (kampania wstrzymana w ciągu minuty)." : "Reklamy włączone — ruszą od 6:00 (Meta sprawdza każdą reklamę, zwykle kilkanaście minut).");
+                }}>
+                {busy === "ads" ? "…" : ads.enabled ? "Wyłącz reklamy" : "Włącz reklamy"}
+              </button>
+            </div>
+          </div>
+          {ads.error && <p className="text-sm text-red-700">Ostatni błąd Meta: {ads.error}</p>}
+        </section>
+      )}
+
       <section className="admin-card rounded-xl p-5 space-y-4">
         <h2 className="text-lg font-extrabold">Dzisiaj</h2>
         {today?.error && <p className="text-sm text-red-700">Nie udało się przygotować kart: {today.error}</p>}
@@ -101,8 +139,10 @@ export function NamedayClient({ enabled, prepareRequested, today, upcoming }: {
                     {STATE[c.state]}
                     {c.facebookPostId && <> · <a className="underline" href={`https://www.facebook.com/${encodeURIComponent(c.facebookPostId)}`} target="_blank" rel="noreferrer">Facebook</a></>}
                     {c.instagramId && " · Instagram ✓"}
+                    {c.adId && (c.adPaused ? " · reklama zakończona" : " · reklama ✓")}
                   </span>
                   {c.error && <span className="block text-xs text-red-700">{c.error}</span>}
+                  {c.adError && <span className="block text-xs text-red-700">Reklama: {c.adError}</span>}
                 </figcaption>
               </figure>
             ))}

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { getNamedaySettings, namedayDayWithImages, plannedCards, warsawNow } from "@/lib/nameday-posts";
 import { dayLabel } from "@/lib/namedays";
+import { getNamedayAdsSettings } from "@/lib/nameday-posts/ads";
 import { NamedayClient, type NamedayUpcoming } from "@/components/admin/NamedayClient";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +16,12 @@ export default async function AdminNamedayPage() {
   if (!admin) redirect("/admin/login");
 
   const { date } = warsawNow();
-  const [settingsResult, today] = await Promise.all([
+  const [settingsResult, today, adsSettings] = await Promise.all([
     getNamedaySettings().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
     namedayDayWithImages(date).catch(() => null),
+    getNamedayAdsSettings().catch(() => null),
   ]);
+  const ads = adsSettings && { enabled: adsSettings.enabled, budget: adsSettings.budget, error: adsSettings.error ?? null, campaignId: adsSettings.campaignId ?? null };
   const error = settingsResult instanceof Error ? settingsResult.message : null;
   const settings = settingsResult instanceof Error ? { enabled: false, prepareRequestedAt: null } : settingsResult;
   const upcoming: NamedayUpcoming[] = Array.from({ length: 8 }, (_, i) => {
@@ -40,7 +43,7 @@ export default async function AdminNamedayPage() {
           <Link href="/admin" className="admin-secondary px-4 py-2 text-sm">← Zamówienia</Link>
         </header>
         {error && <p className="admin-card rounded-xl p-4 text-sm text-red-700">{error}</p>}
-        <NamedayClient enabled={settings.enabled} prepareRequested={Boolean(settings.prepareRequestedAt)} today={today} upcoming={upcoming} />
+        <NamedayClient enabled={settings.enabled} prepareRequested={Boolean(settings.prepareRequestedAt)} today={today} upcoming={upcoming} ads={ads} />
       </div>
     </div>
   );

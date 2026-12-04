@@ -3,6 +3,7 @@ import { instagramConfig, publishInstagramStoryImage } from "@/services/facebook
 import { signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { NamedayGender } from "@/lib/namedays";
 import { backgroundPrompt, generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
+import { getNamedayAdsSettings, runNamedayAds } from "./ads";
 import { composeBackground, renderNamedayCard } from "./card";
 import {
   LATE_LIMIT_MIN, PREPARE_FROM_HOUR, getNamedayDay, getNamedaySettings, namedayCaption, plannedCards,
@@ -71,11 +72,12 @@ export async function runNamedayPosts(now = new Date()): Promise<void> {
     const { date, hour, minutes } = warsawNow(now);
     let day = await getNamedayDay(date);
 
+    const adsOn = await getNamedayAdsSettings().then((a) => a.enabled, () => false);
     const asked = Boolean(settings.prepareRequestedAt);
-    if (asked || (settings.enabled && !day && hour >= PREPARE_FROM_HOUR)) {
+    if (asked || ((settings.enabled || adsOn) && !day && hour >= PREPARE_FROM_HOUR)) {
       if (asked) await setNamedaySettings({ prepareRequestedAt: null });
-      // A fresh preparation keeps what was already published today.
-      const published = (day?.cards ?? []).filter((c) => c.state === "published");
+      // A fresh preparation keeps what already went out today (posts and ads).
+      const published = (day?.cards ?? []).filter((c) => c.state === "published" || c.adId);
       try {
         day = await prepareNamedayDay(date);
         if (published.length) {
@@ -90,35 +92,48 @@ export async function runNamedayPosts(now = new Date()): Promise<void> {
         return;
       }
     }
-    if (!settings.enabled || !day) return;
+    if (settings.enabled && day) await publishDue(day, minutes);
 
-    for (const card of day.cards) {
-      if (card.state !== "ready") continue;
-      const late = minutes - slotMinutes(card.slot);
-      if (late < 0) continue;
-      if (late > LATE_LIMIT_MIN) {
-        card.state = "skipped";
-        card.error = "Za późno (runner nie działał o tej godzinie).";
-        await saveNamedayDay(day);
-        continue;
-      }
-      card.state = "publishing";
-      await saveNamedayDay(day);
-      try {
-        Object.assign(card, await publishCard(card), { state: "published", publishedAt: new Date().toISOString(), error: undefined });
-        console.log(`[nameday] ${card.slot} ${card.name}: opublikowano`);
-      } catch (error) {
-        const partial = (error as { partial?: Partial<NamedayCard> }).partial ?? {};
-        Object.assign(card, partial, {
-          state: partial.facebookPostId || partial.instagramId ? "published" : "failed",
-          publishedAt: new Date().toISOString(),
-          error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
-        });
-        console.error(`[nameday] ${card.slot} ${card.name}:`, card.error);
-      }
-      await saveNamedayDay(day);
-    }
+    // Paid ads from the same cards (their own switch); earlier days' ads get paused.
+    const earlier = (await Promise.all([1, 2].map((n) => getNamedayDay(shiftDate(date, -n))))).filter((d): d is NamedayDay => Boolean(d));
+    await runNamedayAds(day, hour, earlier, saveNamedayDay);
   } finally {
     busy = false;
+  }
+}
+
+function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Publishes the day's cards whose time has come. */
+async function publishDue(day: NamedayDay, minutes: number): Promise<void> {
+  for (const card of day.cards) {
+    if (card.state !== "ready") continue;
+    const late = minutes - slotMinutes(card.slot);
+    if (late < 0) continue;
+    if (late > LATE_LIMIT_MIN) {
+      card.state = "skipped";
+      card.error = "Za późno (runner nie działał o tej godzinie).";
+      await saveNamedayDay(day);
+      continue;
+    }
+    card.state = "publishing";
+    await saveNamedayDay(day);
+    try {
+      Object.assign(card, await publishCard(card), { state: "published", publishedAt: new Date().toISOString(), error: undefined });
+      console.log(`[nameday] ${card.slot} ${card.name}: opublikowano`);
+    } catch (error) {
+      const partial = (error as { partial?: Partial<NamedayCard> }).partial ?? {};
+      Object.assign(card, partial, {
+        state: partial.facebookPostId || partial.instagramId ? "published" : "failed",
+        publishedAt: new Date().toISOString(),
+        error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+      });
+      console.error(`[nameday] ${card.slot} ${card.name}:`, card.error);
+    }
+    await saveNamedayDay(day);
   }
 }
