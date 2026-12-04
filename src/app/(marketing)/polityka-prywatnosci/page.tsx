@@ -96,7 +96,7 @@ export default function PrivacyPage() {
 
         <LegalSection title="5. Jak długo przechowujemy dane">
           <LegalBullets>
-            <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki.</li>
+            <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki. Teledysk opublikowany za Twoją zgodą na naszym kanale YouTube przechowujemy dłużej, aby odtwarzać go w Koncercie Życzeń (transmisji na żywo na tym kanale) — do wycofania publikacji.</li>
             <li>Dane Zamówienia — przez czas realizacji umowy, a następnie do upływu terminu przedawnienia roszczeń.</li>
             <li>Dokumenty sprzedaży — 5 lat od końca roku podatkowego, w którym je wystawiono.</li>
             <li>Teledysk opublikowany na YouTube lub Facebooku — do czasu zgłoszenia prośby o jego usunięcie.</li>

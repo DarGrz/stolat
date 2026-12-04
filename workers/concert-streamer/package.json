@@ -1,0 +1,14 @@
+{
+  "name": "stolatci-concert-streamer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Koncert życzeń StoLatCi.pl: transmisja 24/7 na YouTube",
+  "scripts": {
+    "start": "node streamer.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}
