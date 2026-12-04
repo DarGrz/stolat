@@ -477,6 +477,8 @@ export async function sendPaymentReminderEmail(params: {
   forWhom: string;
   resumeUrl: string;
   priceLabel: string;
+  /** Order page with the first 30 s of the song, when it was made before payment. */
+  listenUrl?: string;
 }): Promise<EmailSendResult> {
   const transporter = getTransporter();
   if (!transporter) return { sent: false, provider: "mock", error: "Brak konfiguracji SMTP." };
@@ -485,16 +487,31 @@ export async function sendPaymentReminderEmail(params: {
     const forWhom = escapeHtml(params.forWhom);
     const url = escapeHtml(params.resumeUrl);
     const price = escapeHtml(params.priceLabel);
+    const listen = params.listenUrl ? escapeHtml(params.listenUrl) : null;
+    const intro = listen
+      ? `Piosenka <strong style="color:#66102a;">${forWhom}</strong> już powstała! Posłuchaj jej początku &ndash; to pierwsze 30 sekund.
+            Po opłaceniu dostaniesz całą piosenkę z teledyskiem e-mailem, zwykle w kilka minut.`
+      : `Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
+            Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut,
+            razem z linkiem do teledysku na YouTube.`;
+    const listenButton = listen ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
+        <tr>
+          <td align="center">
+            <a href="${listen}" style="display:inline-block;padding:15px 34px;border-radius:9999px;background-color:#b66a19;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">
+              &#9654;&nbsp; Posłuchaj fragmentu piosenki
+            </a>
+          </td>
+        </tr>
+      </table>` : "";
     const bodyHtml = `
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fcf6f0;border:1px solid #e8d4c6;border-radius:12px;">
         <tr>
           <td style="padding:18px 20px;font-size:14px;line-height:1.6;color:#38282a;">
-            Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
-            Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut,
-            razem z linkiem do teledysku na YouTube.
+            ${intro}
           </td>
         </tr>
-      </table>
+      </table>${listenButton}
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
         <tr>
           <td align="center">
@@ -514,9 +531,9 @@ export async function sendPaymentReminderEmail(params: {
       from: fromAddr,
       replyTo: APP_CONFIG.supportEmail,
       to: params.to,
-      subject: `Twoja piosenka ${params.forWhom} czeka 🎵`,
+      subject: params.listenUrl ? `Posłuchaj piosenki ${params.forWhom} 🎵` : `Twoja piosenka ${params.forWhom} czeka 🎵`,
       attachments: [await brandLogoAttachment()],
-      text: `Dzień dobry!\n\nTwoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. To jedyne przypomnienie – jeśli zmieniłeś zdanie, nie musisz nic robić.\n\nStoLatCi.pl`,
+      text: `Dzień dobry!\n\n${params.listenUrl ? `Piosenka ${params.forWhom} już powstała! Posłuchaj jej początku (30 sekund): ${params.listenUrl}\n\n` : ""}Twoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. To jedyne przypomnienie – jeśli zmieniłeś zdanie, nie musisz nic robić.\n\nStoLatCi.pl`,
       html: wrapBrandHtml({
         preheader: `Zamówienie piosenki ${params.forWhom} czeka na płatność – wystarczy jedno kliknięcie.`,
         heading: "Twoja piosenka czeka &#127925;",

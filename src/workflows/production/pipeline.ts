@@ -269,6 +269,18 @@ function logUsage(order: OrderRecord, step: string, u: ProviderUsage | (Omit<Pro
 }
 
 async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
+  await save(order, "lyrics_ready", await lyricsAndMusic(order, cfg, (o) => orderStore.saveAsync(o).then(() => undefined)));
+}
+
+/** Saves the order between sub-steps. The song preview (song-preview.ts) passes a careful one. */
+export type Persist = (order: OrderRecord) => Promise<void>;
+
+/**
+ * Lyrics (reused when already written) and the music order. Returns the fields to save with
+ * the next state. Also used before payment for the song preview: the same song is then
+ * used for the film.
+ */
+export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist: Persist): Promise<Partial<OrderRecord>> {
   const type = resolveRecipientType(order.recipientType, order.recipientName);
   const profile = recipientProfile(cfg, type);
   const provider = getMusicProvider();
@@ -285,7 +297,7 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
     if (order.assets?.scenes?.length || order.assets?.verticalClip) {
       order.assets = { ...order.assets, scenes: undefined, verticalClip: undefined, short9x16: undefined };
     }
-    await orderStore.saveAsync(order);
+    await persist(order);
   }
   const performance = order.performance;
   const perspective = performance?.kind === "duet"
@@ -342,7 +354,7 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
       order.lyricsResult = undefined;
       throw new Error(`Tekst piosenki zawierał wulgaryzmy (${vulgar.join(", ")}) — powstanie nowy.`);
     }
-    await orderStore.saveAsync(order);
+    await persist(order);
   }
 
   const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music);
@@ -360,7 +372,7 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
   const credits = PRICES.kieCreditsPerSong();
   addCost(order, { step: "music", provider: "kie", model: cfg.models.music, credits, usd: credits * PRICES.kieUsdPerCredit() });
 
-  await save(order, "lyrics_ready", {
+  return {
     recipientType: type,
     lyricsResult: { ...lyrics, musicPrompt: music.style },
     musicJob: {
@@ -373,8 +385,9 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
       selectedTrackIndex: job.recommendedTrackIndex ?? 0,
     },
     jobIds: { ...order.jobIds, music: job.providerJobId },
+    costs: order.costs,
     lastError: undefined,
-  });
+  };
 }
 
 type Orientation = "horizontal" | "vertical";
@@ -730,7 +743,7 @@ async function stepVisuals(order: OrderRecord, cfg: AiConfig) {
 }
 
 /** Returns false when the music is not ready yet (nothing to do, wait for the next trigger). */
-async function musicReady(order: OrderRecord): Promise<boolean> {
+export async function musicReady(order: OrderRecord, persist: Persist = (o) => orderStore.saveAsync(o).then(() => undefined)): Promise<boolean> {
   const job = order.musicJob;
   if (!job) throw new Error("Brak zlecenia muzyki.");
   if (job.audioUrl && job.status === "completed") return true;
@@ -766,7 +779,7 @@ async function musicReady(order: OrderRecord): Promise<boolean> {
     tracks,
     selectedTrackIndex: selected,
   };
-  await orderStore.saveAsync(order);
+  await persist(order);
   return true;
 }
 

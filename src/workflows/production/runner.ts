@@ -64,6 +64,8 @@ const REMINDERS_EVERY_MS = 5 * 60 * 1000;
 const SERIES_EVERY_MS = 60 * 1000;
 /** "Dziś imieniny" posts: cards made from 4:00, each published at its time. */
 const NAMEDAY_EVERY_MS = 60 * 1000;
+/** Songs of unpaid orders (the 30 s preview before payment). */
+const PREVIEW_EVERY_MS = 30 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
@@ -79,6 +81,7 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   let lastSeries = 0;
   let seriesMissing = false;
   let lastNameday = 0;
+  let lastPreview = 0;
 
   const track = (work: Promise<void>) => {
     running.add(work);
@@ -143,6 +146,12 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
         track(import("@/lib/nameday-posts/runner")
           .then((m) => m.runNamedayPosts())
           .catch((err) => console.error("[runner] nameday posts failed:", err)));
+      }
+      if (Date.now() - lastPreview > PREVIEW_EVERY_MS) {
+        lastPreview = Date.now();
+        track(import("@/workflows/production/song-preview")
+          .then((m) => m.runSongPreviews())
+          .catch((err) => console.error("[runner] song previews failed:", err)));
       }
       if (Date.now() - lastHeartbeat > 60_000) {
         lastHeartbeat = Date.now();

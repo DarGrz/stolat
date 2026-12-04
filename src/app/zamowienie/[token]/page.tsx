@@ -11,6 +11,7 @@ import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
+import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 
 // Returning from Stripe can confirm the payment and start production inside this request.
@@ -20,6 +21,11 @@ export const metadata: Metadata = {
   title: "Status zamówienia",
   robots: { index: false, follow: false },
 };
+
+/** The order was placed less than `ms` ago (a fresh order whose song may start any moment). */
+function placedWithin(createdAt: string, ms: number): boolean {
+  return Date.now() - new Date(createdAt).getTime() < ms;
+}
 
 export default async function OrderStatusPage({
   params,
@@ -65,6 +71,16 @@ export default async function OrderStatusPage({
       youtubeUrl: order.youtubeResult?.url ?? null,
     };
   }
+
+  // Unpaid: the first 30 s of the song made before payment, and the way back to the payment.
+  const pendingPreview = order && order.paymentStatus === "pending" && !order.createdByAdmin
+    ? {
+        previewUrl: order.assets?.audioPreview ? await signedStorageUrl(order.assets.audioPreview, 60 * 60 * 24).catch(() => null) : null,
+        preparing: Boolean(order.musicJob || order.songPreview?.startedAt)
+          || (!order.songPreview?.skipped && placedWithin(order.createdAt, 10 * 60 * 1000)),
+        forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
+      }
+    : null;
 
   const safeOrder = order
     ? {
@@ -153,6 +169,9 @@ export default async function OrderStatusPage({
                 </span>
               </div>
 
+              {pendingPreview && (
+                <SongPreviewOffer {...pendingPreview} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} />
+              )}
               <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />
             </div>
           )}

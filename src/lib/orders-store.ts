@@ -73,6 +73,7 @@ type DbProductionRow = {
     nameForms?: OrderRecord["nameForms"];
     redo?: OrderRecord["redo"];
     paymentReminderAt?: string;
+    songPreview?: OrderRecord["songPreview"];
     motif?: OrderRecord["motif"];
   } | null;
 };
@@ -127,10 +128,61 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     nameForms: extra.nameForms,
     redo: extra.redo,
     paymentReminderAt: extra.paymentReminderAt,
+    songPreview: extra.songPreview,
     motif: extra.motif,
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+/** The order's `productions` row (state, lyrics and the production details as JSON). */
+function productionRow(order: OrderRecord) {
+  return {
+    order_id: order.id,
+    prompt_version: order.lyricsResult?.promptVersion || "v2-folkpop",
+    seed: order.lyricsResult?.seed || order.id.slice(0, 16),
+    title: order.lyricsResult?.title ?? null,
+    lyrics: order.lyricsResult?.lyrics ?? null,
+    theme: null,
+    rhyme_scheme: null,
+    syllables: null,
+    validation_json: order.lyricsResult?.validation ?? null,
+    state: order.productionState || (order.paymentStatus === "paid" ? "paid" : "queued"),
+    youtube_video_id: order.youtubeResult?.videoId ?? null,
+    youtube_url: order.youtubeResult?.url ?? null,
+    last_error: order.lastError ?? null,
+    parameters_json: {
+      lyricsResult: order.lyricsResult,
+      musicJob: order.musicJob,
+      youtubeResult: order.youtubeResult,
+      emailSentAt: order.emailSentAt,
+      accessTokenEnc: order.accessTokenEnc,
+      recipientType: order.recipientType,
+      performance: order.performance,
+      createdByAdmin: order.createdByAdmin,
+      concert: order.concert,
+      subscribeButton: order.subscribeButton,
+      aiConfig: order.aiConfig,
+      cardLines: order.cardLines,
+      lyricImages: order.lyricImages,
+      assetsPurgedAt: order.assetsPurgedAt,
+      publishHold: order.publishHold,
+      graphicRejections: order.graphicRejections,
+      customPrompts: order.customPrompts,
+      assets: order.assets,
+      costs: order.costs,
+      jobIds: order.jobIds,
+      youtubeShortResult: order.youtubeShortResult,
+      pipelineAttempts: order.pipelineAttempts,
+      visitor: order.visitor,
+      nameForms: order.nameForms,
+      redo: order.redo,
+      paymentReminderAt: order.paymentReminderAt,
+      songPreview: order.songPreview,
+      motif: order.motif,
+    },
+    updated_at: order.updatedAt,
   };
 }
 
@@ -190,51 +242,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
       order.accessTokenEnc
     ) {
       const { error: prodErr } = await supabase.from("productions").upsert(
-        {
-          order_id: order.id,
-          prompt_version: order.lyricsResult?.promptVersion || "v2-folkpop",
-          seed: order.lyricsResult?.seed || order.id.slice(0, 16),
-          title: order.lyricsResult?.title ?? null,
-          lyrics: order.lyricsResult?.lyrics ?? null,
-          theme: null,
-          rhyme_scheme: null,
-          syllables: null,
-          validation_json: order.lyricsResult?.validation ?? null,
-          state: order.productionState || (order.paymentStatus === "paid" ? "paid" : "queued"),
-          youtube_video_id: order.youtubeResult?.videoId ?? null,
-          youtube_url: order.youtubeResult?.url ?? null,
-          last_error: order.lastError ?? null,
-          parameters_json: {
-            lyricsResult: order.lyricsResult,
-            musicJob: order.musicJob,
-            youtubeResult: order.youtubeResult,
-            emailSentAt: order.emailSentAt,
-            accessTokenEnc: order.accessTokenEnc,
-            recipientType: order.recipientType,
-            performance: order.performance,
-            createdByAdmin: order.createdByAdmin,
-            concert: order.concert,
-            subscribeButton: order.subscribeButton,
-            aiConfig: order.aiConfig,
-            cardLines: order.cardLines,
-            lyricImages: order.lyricImages,
-            assetsPurgedAt: order.assetsPurgedAt,
-            publishHold: order.publishHold,
-            graphicRejections: order.graphicRejections,
-            customPrompts: order.customPrompts,
-            assets: order.assets,
-            costs: order.costs,
-            jobIds: order.jobIds,
-            youtubeShortResult: order.youtubeShortResult,
-            pipelineAttempts: order.pipelineAttempts,
-            visitor: order.visitor,
-            nameForms: order.nameForms,
-            redo: order.redo,
-            paymentReminderAt: order.paymentReminderAt,
-            motif: order.motif,
-          },
-          updated_at: order.updatedAt,
-        },
+        productionRow(order),
         { onConflict: "order_id" }
       );
       if (prodErr) {
@@ -261,6 +269,27 @@ export const orderStore = {
     ordersMap.set(order.tokenHash, order);
     await persistToSupabase(order);
     return order;
+  },
+
+  /**
+   * Saves only the production details of an UNPAID order (the song preview), and only while
+   * its production is still "queued": never over a payment or a production that started
+   * meanwhile. Returns false when nothing was written.
+   */
+  async savePreviewAsync(order: OrderRecord): Promise<boolean> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      if (order.paymentStatus !== "pending") return false;
+      ordersMap.set(order.tokenHash, order);
+      return true;
+    }
+    const { data, error } = await supabase.from("productions")
+      .update(productionRow({ ...order, productionState: "queued" }))
+      .eq("order_id", order.id)
+      .eq("state", "queued")
+      .select("order_id");
+    if (error) throw new Error(`Nie udało się zapisać fragmentu piosenki: ${error.message}`);
+    return (data ?? []).length > 0;
   },
 
   findByTokenHash(tokenHash: string): OrderRecord | null {

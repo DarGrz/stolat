@@ -64,6 +64,8 @@ export async function sendPaymentReminders(now = new Date()): Promise<{ sent: nu
       to: order.email,
       forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
       resumeUrl: `${site}/api/checkout/resume?t=${encodeURIComponent(token)}`,
+      // The song made before payment: its first 30 s on the order page.
+      listenUrl: order.assets?.audioPreview ? `${site}/zamowienie/${encodeURIComponent(token)}#odsluch` : undefined,
       priceLabel: formatPricePln(order.amountGrosze),
     });
     if (result.sent) sent++;

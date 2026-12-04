@@ -22,7 +22,9 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
 
   order.paymentStatus = "paid";
   order.fulfillmentStatus = "queued";
-  order.productionState = "paid";
+  // The song made before payment (song preview) is the film's song: production goes on from
+  // after the music step, so the customer gets exactly what they heard.
+  order.productionState = order.musicJob?.providerJobId ? "lyrics_ready" : "paid";
   if (rawToken && !order.accessTokenEnc) order.accessTokenEnc = encryptSecret(rawToken);
   order.updatedAt = new Date().toISOString();
   await orderStore.saveAsync(order);

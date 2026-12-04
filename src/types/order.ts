@@ -104,6 +104,12 @@ export interface OrderRecord {
   /** Who placed the order: IP and device at checkout, and where they came from (admin panel only). */
   visitor?: import("@/lib/attribution").Visitor;
   /**
+   * Song made before payment (the customer hears the first 30 s on the order page and in the
+   * payment reminder): when it was started, or why not. The song itself is in lyricsResult and
+   * musicJob, the clip in assets.audioPreview.
+   */
+  songPreview?: { startedAt?: string; skipped?: string; failedAt?: string; error?: string; attempts?: number };
+  /**
    * The name from the names table at checkout: "dla kogo" for the card and the form the song
    * addresses. Missing for names outside the table (they are used as typed).
    */
