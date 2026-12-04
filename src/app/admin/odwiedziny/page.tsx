@@ -84,30 +84,32 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
         {visits.length > 0 && (
           <section className="admin-card rounded-xl p-5 space-y-3">
             <h2 className="text-lg font-extrabold">Wszystkie wejścia</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left admin-muted">
-                    <th className="py-1 pr-3">Kiedy</th><th className="pr-3">Źródło</th><th className="pr-3">Z strony</th><th className="pr-3">Wejście</th>
-                    <th className="pr-3">Urządzenie</th><th className="pr-3">IP</th><th className="pr-3">Zamówił</th><th>Parametry</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visits.map((v) => (
-                    <tr key={v.id} className={`border-t border-[var(--line)] align-top ${v.orders ? "bg-green-50" : ""}`}>
-                      <td className="py-1 pr-3 whitespace-nowrap">{time(v.createdAt)}</td>
-                      <td className="pr-3 font-semibold">{sourceLabel(v)}</td>
-                      <td className="pr-3">{v.referrer ?? "—"}</td>
-                      <td className="pr-3">{v.landing ?? "/"}</td>
-                      <td className="pr-3 whitespace-nowrap" title={v.userAgent}>{device(v.userAgent)}</td>
-                      <td className="pr-3 whitespace-nowrap">{v.ip ?? "—"}</td>
-                      <td className="pr-3">{v.orders ? `✅ ${v.orders}` : ""}</td>
-                      <td className="admin-muted text-xs break-all max-w-[22rem]">{v.search || ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <p className="admin-muted text-xs">Kliknij wiersz, żeby zobaczyć szczegóły.</p>
+            <ul className="text-sm">
+              {visits.map((v) => (
+                <li key={v.id} className={`border-t border-[var(--line)] ${v.orders ? "bg-green-50" : ""}`}>
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 py-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden">
+                      <span className="admin-muted w-3 text-xs transition-transform group-open:rotate-90">▸</span>
+                      <span className="w-24 shrink-0 tabular-nums">{time(v.createdAt)}</span>
+                      <span className="w-40 shrink-0 truncate font-semibold">{sourceLabel(v)}</span>
+                      <span className="min-w-0 flex-1 truncate">{v.landing ?? "/"}</span>
+                      <span className="hidden w-40 shrink-0 truncate sm:inline" title={v.userAgent}>{device(v.userAgent)}</span>
+                      <span className="w-12 shrink-0 text-right">{v.orders ? `✅ ${v.orders}` : ""}</span>
+                    </summary>
+                    <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 pb-3 pl-6 text-xs">
+                      <dt className="admin-muted">Z strony</dt><dd className="break-all">{v.referrer ?? "—"}</dd>
+                      <dt className="admin-muted">Wejście</dt><dd className="break-all">{v.landing ?? "/"}</dd>
+                      <dt className="admin-muted">Urządzenie</dt><dd>{device(v.userAgent)}</dd>
+                      <dt className="admin-muted">IP</dt><dd>{v.ip ?? "—"}</dd>
+                      <dt className="admin-muted">Zamówił</dt><dd>{v.orders ? `tak, ${v.orders}` : "nie"}</dd>
+                      <dt className="admin-muted">Parametry</dt><dd className="break-all">{v.search || "—"}</dd>
+                      <dt className="admin-muted">Przeglądarka</dt><dd className="admin-muted break-all">{v.userAgent ?? "—"}</dd>
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>
