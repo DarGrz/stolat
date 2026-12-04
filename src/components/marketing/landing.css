@@ -63,19 +63,26 @@
 .wizard-progress span.done { background: linear-gradient(90deg,#a64151,#601028); }
 .wizard-step { display: grid; gap: 16px; min-width: 0; }
 .wizard .wizard-step, .wizard .wizard-progress { width: 100%; max-width: 640px; justify-self: center; }
-.wizard-step.from-right { animation: wizard-in-right .32s ease-out; }
+.wizard-step.from-right { animation: wizard-in-right .28s cubic-bezier(.2,.7,.3,1); }
 .wizard-step.from-left { animation: wizard-in-left .32s ease-out; }
-@keyframes wizard-in-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes wizard-in-right { from { opacity: 0; transform: translateX(20px); } }
 @keyframes wizard-in-left { from { opacity: 0; transform: translateX(-28px); } }
 @media (prefers-reduced-motion: reduce) { .wizard-step.from-right, .wizard-step.from-left { animation: none; } }
 .wizard legend, .wizard-title { font-size: 17px !important; font-weight: 700; margin-bottom: 4px; text-align: center; width: 100%; }
 .wizard .occasions { gap: 10px; grid-template-columns: 1fr 1fr; }
 @media (min-width: 700px) { .wizard .occasions { grid-template-columns: repeat(4, 1fr); } }
 .wizard .occasions button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: center; }
-.wizard .occasions button span { display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 64px; font-size: 14px; font-weight: 600; transition: transform .12s; }
-.wizard .occasions button:active span { transform: scale(.97); }
-.wizard .occasions button[aria-pressed=true] span { background: linear-gradient(160deg,#a64151,#601028); color: white; }
-.wizard .occasions button[aria-pressed=true] svg { color: white; }
+.wizard .occasions button span { position: relative; isolation: isolate; display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 64px; font-size: 14px; font-weight: 600; transition: transform .15s ease-out, color .22s ease-out; }
+/* The burgundy of a chosen card is a layer that fades in, so lighting up is smooth. */
+.wizard .occasions button span::after { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: linear-gradient(160deg,#a64151,#601028); opacity: 0; transition: opacity .22s ease-out; }
+.wizard .occasions button:active span { transform: scale(.98); }
+.wizard .occasions button[aria-pressed=true] span { color: white; }
+.wizard .occasions button[aria-pressed=true] span::after { opacity: 1; }
+.wizard .occasions button[aria-pressed=true] svg { color: white; transition: color .22s ease-out; }
+/* A tapped choice: it lights up, then the whole card fades out to the left and the next one comes in. */
+.wizard .picking { pointer-events: none; }
+.wizard-step.leaving { opacity: 0; transform: translateX(-16px); transition: opacity .15s ease-out, transform .15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wizard-step.leaving { transform: none; } }
 .wizard .occasions button:focus-visible span { outline: 3px solid var(--gold); }
 .wizard .other-occasions { margin-top: 14px; padding: 14px; border-radius: 12px; background: #fffaf5; border: 1px solid #ebdbce; }
 .wizard .other-occasions > p { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #66102a; }
@@ -252,7 +259,7 @@
 .wizard .motifs button { position: relative; }
 .wizard .motif-extra { position: absolute; top: -11px; right: 12px; transform: rotate(7deg); padding: 4px 11px; border-radius: 7px; background: linear-gradient(135deg,#f9e08a,#d4a23c 55%,#b07d1e); color: #4a1309; font-size: 14px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 8px #6835144d, inset 0 1px 0 #fff7; border: 1px solid #a8761c; white-space: nowrap; pointer-events: none; }
 .wizard .motif-extra-note { text-align: center; font-size: 14px; color: #6b5a4a; margin: -4px 0 12px; }
-.wizard .wizard-next { width: 100%; margin-top: 12px; }
+.wizard .wizard-next { width: 100%; margin-top: 24px; }
 /* "Dalej" / "Pomiń" between steps: light, so only the final payment button is burgundy. */
 .song-form .step-button { background: #fffaf1; color: var(--wine); border: 1.5px solid #d4a65a; box-shadow: 0 2px 6px #6b29180f; }
 .song-form .step-button:hover { background: #fdf0dc; filter: none; }

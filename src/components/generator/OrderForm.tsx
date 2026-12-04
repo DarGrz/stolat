@@ -8,6 +8,8 @@ import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
 import { readConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
+import type { ComponentType, SVGProps } from "react";
+import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { CHRISTMAS_MOTIFS, type Ensemble, type OrderMotif, type RecipientType } from "@/types/order";
 
 const occasions = [
@@ -45,7 +47,11 @@ const moods = [
   { value: "uroczysta", label: "Uroczysta" },
 ] as const;
 
-type MotifChoice = { value: OrderMotif; label: string; Icon: typeof CakeIcon; wide?: boolean };
+/** A tapped choice lights up for LIT_MS, then the card fades out (LEAVE_MS) and the next one slides in. */
+const LIT_MS = 220;
+const LEAVE_MS = 180;
+
+type MotifChoice = { value: OrderMotif; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>>; wide?: boolean };
 
 /** What the card and film show; "Postacie" opens the next card with the characters. */
 const motifs: MotifChoice[] = [
@@ -54,7 +60,7 @@ const motifs: MotifChoice[] = [
   { value: "niespodzianka", label: "Niespodzianka", Icon: GiftIcon, wide: true },
 ];
 /** December only, free: the tree with gifts among the motifs, Santa Claus first among the characters. */
-const christmasTree: MotifChoice = { value: "choinka", label: "Choinka z prezentami", Icon: SparklesIcon, wide: true };
+const christmasTree: MotifChoice = { value: "choinka", label: "Choinka z prezentami", Icon: ChristmasTreeIcon, wide: true };
 const isChristmasMotif = (motif: string) => (CHRISTMAS_MOTIFS as readonly string[]).includes(motif);
 
 /** The singers on the card; they also choose the voice of the song. */
@@ -146,6 +152,23 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     setStep(to);
     setError("");
   }
+  /** A tapped choice lights up (burgundy, a short pop) and only then the next card slides in. */
+  const [picking, setPicking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  /** Lights the choice, fades the card out, then runs `then` (the next card). */
+  const pickThen = (then: () => void) => {
+    setPicking(true);
+    setTimeout(() => setLeaving(true), LIT_MS);
+    setTimeout(() => { setPicking(false); setLeaving(false); then(); }, LIT_MS + LEAVE_MS);
+  };
+  /** "Postacie" lit while it opens its card. */
+  const [openingCharacters, setOpeningCharacters] = useState(false);
+  const pick = (apply: () => void, advance = true) => {
+    if (picking) return;
+    apply();
+    if (!advance) return;
+    pickThen(next);
+  };
   const next = () => {
     if (editing) {
       setEditing(false);
@@ -222,12 +245,12 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
     </div>
 
-    <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}`}>
+    <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
       {step === 0 && <fieldset>
         <legend>Na jaką okazję?</legend>
         <div className="occasions">
           {occasions.map(({ label, Icon }) => <button type="button" key={label} aria-pressed={occasion === label}
-            onClick={() => { setOccasion(label); if (label !== "Inna okazja") next(); }}>
+            onClick={() => pick(() => setOccasion(label), label !== "Inna okazja")}>
             <span><Icon />{label}</span>
           </button>)}
         </div>
@@ -235,7 +258,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           <p>Wybierz okazję:</p>
           <div className="other-occasion-list">
             {otherOccasions.map((label) => <button type="button" key={label} aria-pressed={customOccasion === label}
-              onClick={() => { setCustomOccasion(label); next(); }}>{label}</button>)}
+              onClick={() => pick(() => setCustomOccasion(label))}>{label}</button>)}
           </div>
           <label>albo wpisz własną:
             <input value={customOccasion} onChange={(e) => setCustomOccasion(e.target.value)}
@@ -250,7 +273,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <legend>Dla kogo jest piosenka?</legend>
         <div className="occasions recipients">
           {recipients.map((r) => <button type="button" key={r.type} aria-pressed={recipientType === r.type}
-            onClick={() => { setRecipientType(r.type); next(); }}>
+            onClick={() => pick(() => setRecipientType(r.type))}>
             <span>{r.label}{r.hint && <small>{r.hint}</small>}</span>
           </button>)}
         </div>
@@ -288,7 +311,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <legend>Jaka ma być piosenka?</legend>
         <div className="occasions">
           {moods.map((m) => <button type="button" key={m.value} aria-pressed={mood === m.value}
-            onClick={() => { setMood(m.value); next(); }}>
+            onClick={() => pick(() => setMood(m.value))}>
             <span>{m.label}</span>
           </button>)}
         </div>
@@ -299,11 +322,15 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <legend>Wybierz prezent w teledysku</legend>
         <div className="occasions motifs">
           {shownMotifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
-            onClick={() => { setMotif(value); next(); }}>
+            onClick={() => pick(() => setMotif(value))}>
             <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Gratis</small>}</span>
           </button>)}
-          <button type="button" aria-pressed={isCharacter(motif)} className="wide"
-            onClick={() => { setDir("from-right"); setSubCard("characters"); }}>
+          <button type="button" aria-pressed={isCharacter(motif) || openingCharacters} className="wide"
+            onClick={() => {
+              if (picking) return;
+              setOpeningCharacters(true);
+              pickThen(() => { setOpeningCharacters(false); setDir("from-right"); setSubCard("characters"); });
+            }}>
             <span><UserGroupIcon />Postacie</span>
           </button>
         </div>
@@ -315,7 +342,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust, muzycy grają i nadają piosence swoje brzmienie.</p>}
         <div className="occasions motifs">
           {characters.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
-            onClick={() => { setMotif(value); next(); }}>
+            onClick={() => pick(() => setMotif(value))}>
             <span><Icon />{label}{!admin && (singerExtraGrosze(value) > 0
               ? <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>
               : isChristmasMotif(value) && <small className="motif-extra">Gratis</small>)}</span>
