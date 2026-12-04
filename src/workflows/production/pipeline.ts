@@ -840,7 +840,8 @@ async function clipFrames(video: Buffer, seconds: number[]): Promise<Buffer[]> {
  */
 async function ensureLipSync(order: OrderRecord, cfg: AiConfig, words: Parameters<typeof planLipSync>[0]): Promise<{ clipUrls: string[]; overlays: LipOverlay[] } | undefined> {
   const performance = performanceFor(order, "horizontal");
-  if (!cfg.production.lipSync || !localRenderer || !performance || order.assets?.lipSyncFailed || !order.assets?.baseImage) return undefined;
+  // Musicians ("Muzycy") are only on the card: no singing clips.
+  if (!cfg.production.lipSync || !localRenderer || !performance || performance.ensemble || order.assets?.lipSyncFailed || !order.assets?.baseImage) return undefined;
   const plan = planLipSync(words, order.lyricsResult?.lyrics);
   if (!plan) return undefined;
 

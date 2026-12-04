@@ -1,3 +1,4 @@
+import { ensembleSpec } from "@/lib/ensembles";
 import { createHash } from "crypto";
 import type { Performance, RecipientType } from "@/types/order";
 import type { SceneRole } from "@/workflows/production/timeline";
@@ -72,7 +73,7 @@ export function buildMusicStyle(
       : performance.lead === "male"
         ? m.voiceMale
         : m.voiceFemale;
-  const accompaniment = performance.kind === "orchestra" ? m.orchestra : "";
+  const accompaniment = ensembleSpec(performance)?.music ?? (performance.kind === "orchestra" ? m.orchestra : "");
   const genre = customStyle?.trim()
     ? customStyle.trim()
     : `${general ? m.baseGeneral : m.base} ${m.groove}`;
@@ -108,6 +109,8 @@ export function performerDescription(cfg: AiConfig, performance: Performance): s
   const p = cfg.card.performers;
   if (performance.kind === "duet") return p.duet;
   const singer = performance.lead === "male" ? p.singerMale : p.singerFemale;
+  const ensemble = ensembleSpec(performance);
+  if (ensemble) return fill(ensemble.performers, { singer });
   return fill(performance.kind === "orchestra" ? p.orchestra : p.solo, { singer });
 }
 
@@ -193,7 +196,8 @@ export function performerVariety(cfg: AiConfig, performance: Performance, seed: 
     : -1;
   const male = duetIndex >= 0 ? c.looksMale[duetIndex] : c.looksMale.length ? c.looksMale[pick(nearAge(c.looksMale, age), seed, "look-male")] : "";
   const female = duetIndex >= 0 ? c.looksFemale[duetIndex] : c.looksFemale.length ? c.looksFemale[pick(nearAge(c.looksFemale, age), seed, "look-female")] : "";
-  const looks = performance.kind === "duet"
+  // Musicians wear their own costumes (and the cat has no human look): only the expression.
+  const looks = performance.ensemble ? [] : performance.kind === "duet"
     ? [male && `The male singer: ${male}`, female && `The female singer: ${female}`]
     : [performance.lead === "male" ? male && `The singer: ${male}` : female && `The singer: ${female}`];
   const expression = c.expressions.length ? `Expression and gesture on this card: ${pick(c.expressions, seed, "expression")}` : "";
@@ -205,7 +209,7 @@ function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orde
   const who = performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
   return [
     fill(h.intro, { performers: performerDescription(cfg, performance) }),
-    h.attire,
+    ensembleSpec(performance)?.attire ?? h.attire,
     performerVariety(cfg, performance, orderSeed, age),
     h.layout,
     who,
@@ -287,7 +291,7 @@ export function buildAnimationPrompt(
     cfg.card.captionArea,
     p.begin,
     performerDescription(cfg, performance),
-    p.attire,
+    ensembleSpec(performance)?.attire ?? p.attire,
     p.move,
     p.preserve,
     p.objects,

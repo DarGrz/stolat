@@ -14,7 +14,10 @@ export const RECIPIENT_TYPES = [
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
 /** Main motif of the card chosen in the order form: an object, a person, or the customer's own idea. */
-export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "mezczyzna", "kobieta", "duet", "zespol", "wlasny"] as const;
+/** "Muzycy": bands and characters on the card (no lip-sync). Described in src/lib/ensembles.ts. */
+export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot"] as const;
+export type Ensemble = (typeof ENSEMBLE_MOTIFS)[number];
+export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
 export type OrderMotif = (typeof ORDER_MOTIFS)[number];
 
 export interface CustomPrompts {
@@ -27,6 +30,8 @@ export interface CustomPrompts {
 export interface Performance {
   kind: "solo" | "duet" | "orchestra";
   lead: "male" | "female";
+  /** Musicians chosen under "Muzycy": their own look and arrangement, no lip-sync. */
+  ensemble?: Ensemble;
 }
 
 export type MusicStyle =

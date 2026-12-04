@@ -3,7 +3,8 @@ import { APP_CONFIG, singerExtraGrosze } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { createPayUOrder, payuConfig } from "@/services/payments/payu";
-import type { OrderRecord } from "@/types/order";
+import { ENSEMBLES } from "@/lib/ensembles";
+import type { Ensemble, OrderRecord } from "@/types/order";
 
 const SINGERS: Record<string, string> = { mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet mężczyzna i kobieta", zespol: "zespół" };
 
@@ -14,7 +15,9 @@ export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif">)
   if (kind && extra > 0 && order.amountGrosze > extra) {
     return [
       { name: APP_CONFIG.productName, amountGrosze: order.amountGrosze - extra },
-      { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: extra, extra: true },
+      kind in ENSEMBLES
+        ? { name: `Dodatek: Muzycy w teledysku (${ENSEMBLES[kind as Ensemble].label.toLowerCase()})`, amountGrosze: extra, extra: true }
+        : { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: extra, extra: true },
     ];
   }
   return [{ name: APP_CONFIG.productName, amountGrosze: order.amountGrosze }];

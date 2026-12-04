@@ -7,7 +7,8 @@ import { APP_CONFIG, FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze,
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
 import { readConsent } from "@/lib/consent";
-import type { OrderMotif, RecipientType } from "@/types/order";
+import { ENSEMBLES } from "@/lib/ensembles";
+import type { Ensemble, OrderMotif, RecipientType } from "@/types/order";
 
 const occasions = [
   { label: "Urodziny", Icon: CakeIcon },
@@ -62,6 +63,16 @@ const singers: MotifChoice[] = [
 ];
 const isSinger = (motif: string) => singers.some((s) => s.value === motif);
 
+/** Musicians on the card ("Muzycy"): they play in the film and set the arrangement, no lip-sync. */
+const ENSEMBLE_ICONS: Record<Ensemble, typeof CakeIcon> = {
+  orkiestra_deta: MusicalNoteIcon, orkiestra_gornicza: MusicalNoteIcon, gorale: UserGroupIcon, folk: UserGroupIcon, akordeon: StarIcon, kot: SparklesIcon,
+};
+const musicians: MotifChoice[] = (Object.keys(ENSEMBLES) as Ensemble[]).map((value) => ({ value, label: ENSEMBLES[value].label, Icon: ENSEMBLE_ICONS[value] }));
+const isMusician = (motif: string) => musicians.some((m) => m.value === motif);
+/** The extra card of the gift step a motif belongs to. */
+const subCardOf = (motif: string): SubCard => (isSinger(motif) ? "singers" : isMusician(motif) ? "musicians" : "");
+type SubCard = "" | "singers" | "musicians";
+
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
 
@@ -81,10 +92,12 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [notes, setNotes] = useState("");
   const [mood, setMood] = useState("");
   const [motif, setMotif] = useState<OrderMotif | "">("");
-  /** The singers card of the gift step is open. */
-  const [singersOpen, setSingersOpen] = useState(false);
+  /** The singers or musicians card of the gift step is open. */
+  const [subCard, setSubCard] = useState<SubCard>("");
   const [email, setEmail] = useState("");
   const [terms, setTerms] = useState(false);
+  /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
+  const [publish, setPublish] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -113,7 +126,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   };
   const edit = (to: number) => {
     setEditing(true);
-    if (to === 5) setSingersOpen(isSinger(motif));
+    if (to === 5) setSubCard(subCardOf(motif));
     go(to);
   };
 
@@ -141,7 +154,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         ? await fetch("/api/admin/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...details, email: email.trim() || undefined }),
+          body: JSON.stringify({ ...details, email: email.trim() || undefined, publish }),
         })
         : await fetch("/api/checkout", {
           method: "POST",
@@ -181,7 +194,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
     </div>
 
-    <div key={`${step}${singersOpen && step === 5 ? "-singers" : ""}`} className={`wizard-step ${dir}`}>
+    <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}`}>
       {step === 0 && <fieldset>
         <legend>Na jaką okazję?</legend>
         <div className="occasions">
@@ -254,7 +267,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         {mood && <NextButton />}
       </fieldset>}
 
-      {step === 5 && !singersOpen && <fieldset>
+      {step === 5 && !subCard && <fieldset>
         <legend>Wybierz prezent w teledysku</legend>
         <div className="occasions motifs">
           {motifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
@@ -262,14 +275,18 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
             <span><Icon />{label}</span>
           </button>)}
           <button type="button" aria-pressed={isSinger(motif)} className="wide"
-            onClick={() => { setDir("from-right"); setSingersOpen(true); }}>
+            onClick={() => { setDir("from-right"); setSubCard("singers"); }}>
             <span><MicrophoneIcon />Wokaliści</span>
+          </button>
+          <button type="button" aria-pressed={isMusician(motif)} className="wide"
+            onClick={() => { setDir("from-right"); setSubCard("musicians"); }}>
+            <span><MusicalNoteIcon />Muzycy</span>
           </button>
         </div>
         {motif && <NextButton />}
       </fieldset>}
 
-      {step === 5 && singersOpen && <fieldset>
+      {step === 5 && subCard === "singers" && <fieldset>
         <legend>Kto śpiewa w teledysku?</legend>
         {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust. Dopłata zależy od wyboru.</p>}
         <div className="occasions motifs">
@@ -279,6 +296,18 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           </button>)}
         </div>
         {isSinger(motif) && <NextButton />}
+      </fieldset>}
+
+      {step === 5 && subCard === "musicians" && <fieldset>
+        <legend>Kto gra w teledysku?</legend>
+        {!admin && <p className="motif-extra-note">Muzycy grają w teledysku, a piosenka dostaje ich brzmienie. Dopłata zależy od wyboru.</p>}
+        <div className="occasions motifs">
+          {musicians.map(({ value, label, Icon }) => <button type="button" key={value} aria-pressed={motif === value}
+            onClick={() => { setMotif(value); next(); }}>
+            <span><Icon />{label}{!admin && singerExtraGrosze(value) > 0 && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
+          </button>)}
+        </div>
+        {isMusician(motif) && <NextButton />}
       </fieldset>}
 
       {step === SUMMARY && <>
@@ -291,18 +320,20 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
-          <Row label="Prezent" value={isSinger(motif) ? `Wokaliści: ${singers.find((m) => m.value === motif)?.label}` : motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={isSinger(motif) ? `Wokaliści: ${singers.find((m) => m.value === motif)?.label}` : isMusician(motif) ? `Muzycy: ${musicians.find((m) => m.value === motif)?.label}` : motifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
-        {admin ? <label>E-mail do wysyłki filmu
+        {admin ? <><label>E-mail do wysyłki filmu
           <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="Puste = Twój e-mail admina" />
-          <small className="font-normal">Film powstaje bez płatności, dokładnie tak jak u klienta. Nie publikujemy go.</small>
-        </label> : <>
+          <small className="font-normal">Film powstaje bez płatności, dokładnie tak jak u klienta.</small>
+        </label>
+        <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>
+        </> : <>
         <div className="order-product">
           <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
           {singerExtraGrosze(motif) > 0 && <>
             <p className="order-line"><span>Piosenka z teledyskiem</span><span>{formatPricePln(APP_CONFIG.priceGrosze)}</span></p>
-            <p className="order-line"><span>Dodatek: wokaliści ({singers.find((m) => m.value === motif)?.label.toLowerCase()})</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>
+            <p className="order-line"><span>{isMusician(motif) ? `Dodatek: muzycy (${musicians.find((m) => m.value === motif)?.label.toLowerCase()})` : `Dodatek: wokaliści (${singers.find((m) => m.value === motif)?.label.toLowerCase()})`}</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>
           </>}
           <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln(orderPriceGrosze(motif))} brutto</b></p>
           <p className="order-note">Bez dodatkowych opłat i subskrypcji. Płatność: BLIK, szybki przelew, karta, Google Pay lub Apple Pay.</p>
@@ -320,8 +351,8 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     </div>
 
     {step > 0 && <button type="button" className="wizard-back" onClick={() => {
-      // From the singers card, back to the gifts first.
-      if (step === 5 && singersOpen) { setDir("from-left"); setSingersOpen(false); return; }
+      // From the singers or musicians card, back to the gifts first.
+      if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
       setEditing(false);
       go(editing ? SUMMARY : step - 1);
     }}>

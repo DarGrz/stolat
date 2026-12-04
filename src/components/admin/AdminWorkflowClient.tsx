@@ -9,6 +9,7 @@ import type { OrderRecord } from "@/types/order";
 import { sourceLabel } from "@/lib/attribution";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { FacebookPublication } from "@/workflows/production/facebook";
+import { ENSEMBLES } from "@/lib/ensembles";
 
 const SOCIAL_LABELS: Record<FacebookPublication["kind"], { name: string; target: string }> = {
   video: { name: "Facebook film", target: "Facebooka" },
@@ -87,7 +88,7 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
         </div>
       )}
       {order.motif && (
-        <div>Na teledysku: <span className="font-semibold">{{ tort: "tort", balony: "balony", niespodzianka: order.hobbies?.trim() ? `niespodzianka wg opisu (zapas: ${order.motif.text ?? "?"})` : `niespodzianka: ${order.motif.text ?? "?"}`, mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet: mężczyzna i kobieta", zespol: "zespół", wlasny: order.motif.text ?? "własny pomysł" }[order.motif.kind]}</span></div>
+        <div>Na teledysku: <span className="font-semibold">{({ tort: "tort", balony: "balony", niespodzianka: order.hobbies?.trim() ? `niespodzianka wg opisu (zapas: ${order.motif.text ?? "?"})` : `niespodzianka: ${order.motif.text ?? "?"}`, mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet: mężczyzna i kobieta", zespol: "zespół", ...Object.fromEntries(Object.entries(ENSEMBLES).map(([k, e]) => [k, `muzycy: ${e.label.toLowerCase()}`])), wlasny: order.motif.text ?? "własny pomysł" } as Record<string, string>)[order.motif.kind]}</span></div>
       )}
       {order.paymentReminderAt && (
         <div className="admin-muted">
