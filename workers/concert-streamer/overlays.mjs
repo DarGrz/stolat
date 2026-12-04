@@ -73,8 +73,35 @@ export function renderIdle(out) {
   return png(svg, out);
 }
 
-/** Transparent overlay on the film: live badge, call to order and a "Teraz gra" lower third. */
-export function renderOverlay(label, out) {
+/** Card while the admin paused the concert. */
+export function renderPause(out) {
+  const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${background}
+  <text x="${W / 2}" y="270" text-anchor="middle" font-family="${SERIF}" font-size="44" font-style="italic" fill="${GOLD}">Krótka przerwa</text>
+  <text x="${W / 2}" y="380" text-anchor="middle" font-family="${SERIF}" font-size="84" font-weight="700" fill="${CREAM}">Koncert Życzeń</text>
+  <text x="${W / 2}" y="450" text-anchor="middle" font-family="${SANS}" font-size="30" fill="${CREAM}" fill-opacity="0.9">Zaraz wracamy z kolejnymi piosenkami</text>
+  ${ctaPill(630, "Zamów piosenkę na stolatci.pl")}
+</svg>`;
+  return png(svg, out);
+}
+
+/** "NASTĘPNA · Dla Wiktora · za 3 min" in the bottom right corner of the film. */
+function nextBar(next) {
+  if (!next) return "";
+  const line = `${cut(next.recipient, 30)} · ${next.when}`;
+  const w = Math.max(textWidth(line, 22, true), 200) + 56;
+  const x = W - 24 - w;
+  return `
+  <rect x="${x}" y="${H - 104}" width="${w}" height="76" rx="14" fill="${WINE_DARK}" fill-opacity="0.86"/>
+  <rect x="${x + w - 8}" y="${H - 104}" width="8" height="76" rx="4" fill="${GOLD_DEEP}"/>
+  <text x="${x + 24}" y="${H - 76}" font-family="${SANS}" font-size="14" font-weight="700" letter-spacing="3" fill="${GOLD}">NASTĘPNA PIOSENKA</text>
+  <text x="${x + 24}" y="${H - 44}" font-family="${SANS}" font-size="22" font-weight="700" fill="${CREAM}">${esc(line)}</text>`;
+}
+
+/**
+ * Transparent overlay on the film: live badge, call to order, a "Teraz gra" lower third and,
+ * with `next` ({ recipient, when }), the next song in the bottom right corner.
+ */
+export function renderOverlay(label, out, next = null) {
   const badge = "NA ŻYWO · Koncert Życzeń StoLatCi.pl";
   const badgeW = textWidth(badge, 19, true) + 60;
   const cta = "Zamów piosenkę na stolatci.pl — zagra tutaj za kilka minut";
@@ -93,6 +120,7 @@ export function renderOverlay(label, out) {
   <text x="50" y="${H - 102}" font-family="${SANS}" font-size="15" font-weight="700" letter-spacing="3" fill="${GOLD}">TERAZ GRA</text>
   <text x="50" y="${H - 68}" font-family="${SERIF}" font-size="30" font-weight="700" fill="${CREAM}">${esc(recipient)}</text>
   ${details ? `<text x="50" y="${H - 40}" font-family="${SANS}" font-size="18" fill="${CREAM}" fill-opacity="0.85">${esc(details)}</text>` : ""}
+  ${nextBar(next)}
 </svg>`;
   return png(svg, out);
 }

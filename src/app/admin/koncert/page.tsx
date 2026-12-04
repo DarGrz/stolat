@@ -5,6 +5,7 @@ import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { orderStore } from "@/lib/orders-store";
 import { concertControl, concertLabel, isConcertEligible, listConcertExcluded, listConcertPlays } from "@/lib/concert";
 import { ConcertClient, type ConcertFilm } from "@/components/admin/ConcertClient";
+import { getYouTubeChannelId } from "@/services/youtube/youtube-service";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Koncert życzeń", robots: { index: false, follow: false } };
@@ -14,11 +15,12 @@ export default async function AdminConcertPage() {
   const admin = await getAuthenticatedAdminUser();
   if (!admin) redirect("/admin/login");
 
-  const [orders, controlOrError, plays, excluded] = await Promise.all([
+  const [orders, controlOrError, plays, excluded, channelId] = await Promise.all([
     orderStore.listAllAsync(),
     concertControl().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
     listConcertPlays(500).catch(() => []),
     listConcertExcluded().catch(() => new Set<string>()),
+    getYouTubeChannelId().catch(() => null),
   ]);
 
   const control = controlOrError instanceof Error ? null : controlOrError;
@@ -56,6 +58,7 @@ export default async function AdminConcertPage() {
           films={films}
           control={control}
           plays={plays.slice(0, 30)}
+          channelId={channelId}
         />
       </div>
     </div>

@@ -198,3 +198,18 @@ export async function hideYouTubeVideo(videoId: string): Promise<{ ok: boolean; 
     return { ok: false, error: error instanceof Error ? error.message : "Nie udało się ukryć filmu na YouTube." };
   }
 }
+
+let channelId: string | null = null;
+
+/** Our channel's id (for the live stream embed in Admin → Koncert); null without YouTube access. */
+export async function getYouTubeChannelId(): Promise<string | null> {
+  if (channelId) return channelId;
+  const client = getOAuth2Client();
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN;
+  if (!client || !refreshToken) return null;
+  client.setCredentials({ refresh_token: refreshToken });
+  const youtube = google.youtube({ version: "v3", auth: client });
+  const res = await youtube.channels.list({ part: ["id"], mine: true });
+  channelId = res.data.items?.[0]?.id ?? null;
+  return channelId;
+}

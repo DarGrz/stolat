@@ -21,7 +21,7 @@ export interface ConcertFilm {
 const ONLINE_MS = 30_000;
 const time = (iso: string) => new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export function ConcertClient({ films, control, plays }: { films: ConcertFilm[]; control: ConcertControl | null; plays: ConcertPlay[] }) {
+export function ConcertClient({ films, control, plays, channelId }: { films: ConcertFilm[]; control: ConcertControl | null; plays: ConcertPlay[]; channelId: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +36,8 @@ export function ConcertClient({ films, control, plays }: { films: ConcertFilm[];
 
   const byId = new Map(films.map((f) => [f.id, f]));
   const online = control?.heartbeatAt ? now - new Date(control.heartbeatAt).getTime() < ONLINE_MS : false;
+  const paused = Boolean(control?.pausedAt);
+  const [preview, setPreview] = useState(false);
   const playing = control?.playingOrderId ? byId.get(control.playingOrderId) : undefined;
   const queue = films.filter((f) => f.customer && !f.plays && !f.excluded).sort((a, b) => a.deliveredAt.localeCompare(b.deliveredAt));
 
@@ -71,17 +73,36 @@ export function ConcertClient({ films, control, plays }: { films: ConcertFilm[];
               {control?.heartbeatAt ? `ostatni sygnał ${time(control.heartbeatAt)}` : "jeszcze nie łączył się"}
             </span>
           </h2>
-          <button type="button" className="admin-primary px-4 py-2 text-sm" disabled={!online || busy !== null}
-            onClick={() => send("skip", { action: "skip" }, "Pomijam — streamer przełączy w ciągu kilku sekund.")}>
-            {busy === "skip" ? "Pomijam…" : "⏭ Pomiń piosenkę"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="admin-secondary px-4 py-2 text-sm" disabled={busy !== null}
+              onClick={() => send("pause", { action: "pause", paused: !paused }, paused
+                ? "Wznawiam — piosenka przerwana pauzą zagra od początku."
+                : "Pauza — w ciągu kilku sekund na transmisji pojawi się plansza przerwy.")}>
+              {busy === "pause" ? "…" : paused ? "▶ Wznów" : "⏸ Pauza"}
+            </button>
+            <button type="button" className="admin-primary px-4 py-2 text-sm" disabled={!online || paused || busy !== null}
+              onClick={() => send("skip", { action: "skip" }, "Pomijam — streamer przełączy w ciągu kilku sekund.")}>
+              {busy === "skip" ? "Pomijam…" : "⏭ Pomiń piosenkę"}
+            </button>
+          </div>
         </div>
+        {paused && <p className="text-sm font-semibold text-amber-700">⏸ Pauza od {time(control!.pausedAt!)} — na transmisji plansza przerwy, kolejka czeka.</p>}
         <p className="text-sm">
           <b>Teraz gra:</b>{" "}
           {online && control?.playingOrderId
             ? <>{label(playing)}{control.playingSince && <span className="admin-muted"> · od {time(control.playingSince)}</span>}</>
             : <span className="admin-muted">{online ? "plansza przerwy" : "—"}</span>}
         </p>
+        {channelId && (preview ? (
+          <div className="space-y-2">
+            <div className="aspect-video w-full max-w-3xl overflow-hidden rounded-xl bg-black">
+              <iframe className="h-full w-full" title="Podgląd transmisji"
+                src={`https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(channelId)}&autoplay=1&mute=1`}
+                allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+            </div>
+            <p className="admin-muted text-xs">Podgląd z YouTube jest opóźniony o kilkanaście–kilkadziesiąt sekund. <button type="button" className="underline" onClick={() => setPreview(false)}>Ukryj podgląd</button></p>
+          </div>
+        ) : <button type="button" className="admin-secondary px-3 py-1 text-xs" onClick={() => setPreview(true)}>📺 Pokaż podgląd transmisji</button>)}
       </section>
 
       <section className="admin-card rounded-xl p-5 space-y-3">

@@ -113,8 +113,19 @@ export async function requestConcertSkip(): Promise<void> {
   if (error) throw new Error(`Nie udało się pominąć piosenki: ${error.message}`);
 }
 
-/** The streamer's heartbeat with the film it plays now; returns when the admin last asked to skip. */
-export async function concertHeartbeat(playing?: { orderId: string; since: string } | null): Promise<{ skipRequestedAt: string | null }> {
+/** When the admin paused the concert (null = playing). Before migration 0015: never paused. */
+async function pausedAt(): Promise<string | null> {
+  const { data, error } = await db().from("concert_control").select("paused_at").eq("id", 1).maybeSingle();
+  return error ? null : (data as { paused_at?: string | null } | null)?.paused_at ?? null;
+}
+
+export async function setConcertPaused(paused: boolean): Promise<void> {
+  const { error } = await db().from("concert_control").upsert({ id: 1, paused_at: paused ? new Date().toISOString() : null });
+  if (error) throw new Error(`Nie udało się ${paused ? "zatrzymać" : "wznowić"} koncertu: ${error.message} — czy migracja 0015_concert_pause.sql jest uruchomiona?`);
+}
+
+/** The streamer's heartbeat with the film it plays now; returns the admin's last skip and the pause. */
+export async function concertHeartbeat(playing?: { orderId: string; since: string } | null): Promise<{ skipRequestedAt: string | null; paused: boolean }> {
   const { data, error } = await db().from("concert_control")
     .upsert({
       id: 1,
@@ -124,7 +135,7 @@ export async function concertHeartbeat(playing?: { orderId: string; since: strin
     })
     .select("skip_requested_at").single();
   if (error) throw new Error(`Nie udało się zapisać stanu koncertu: ${error.message}`);
-  return { skipRequestedAt: data?.skip_requested_at ?? null };
+  return { skipRequestedAt: data?.skip_requested_at ?? null, paused: Boolean(await pausedAt()) };
 }
 
 export interface ConcertControl {
@@ -132,6 +143,7 @@ export interface ConcertControl {
   heartbeatAt: string | null;
   playingOrderId: string | null;
   playingSince: string | null;
+  pausedAt: string | null;
 }
 
 export async function concertControl(): Promise<ConcertControl> {
@@ -143,6 +155,7 @@ export async function concertControl(): Promise<ConcertControl> {
     heartbeatAt: data?.heartbeat_at ?? null,
     playingOrderId: data?.playing_order_id ?? null,
     playingSince: data?.playing_since ?? null,
+    pausedAt: await pausedAt(),
   };
 }
 

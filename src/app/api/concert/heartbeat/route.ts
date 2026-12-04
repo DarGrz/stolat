@@ -6,7 +6,7 @@ import { concertHeartbeat } from "@/lib/concert";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The streamer says it is alive (every few seconds) and learns whether to skip the song. */
+/** The streamer says it is alive (every few seconds) and learns whether to skip the song or pause. */
 export async function POST(request: Request) {
   const denied = concertUnauthorized(request);
   if (denied) return denied;
