@@ -11,6 +11,7 @@ import {
 import { dedicationInstructions, performerDescription, type CardDedication } from "@/workflows/production/profiles";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
 import type { Performance } from "@/types/order";
+import { ensembleSpec } from "@/lib/ensembles";
 
 /**
  * One graphic per order (GPT Image, typography included) → used as the YouTube thumbnail
@@ -90,6 +91,23 @@ async function inspectCard(cfg: AiConfig, image: Buffer, instruction: string): P
   return { text: res.text ?? "", usage: { provider: "gemini", model, inputTokens: 0, outputTokens: 0, usd: PRICES.geminiTextFlat() } };
 }
 
+/**
+ * Musicians ("Muzycy") are checked loosely: the right kind of band is on the card. Extra
+ * dancers or singers, costumes and how an instrument is held are fine; the anatomy rules
+ * of the configured check stay.
+ */
+function ensembleCheck(configured: string, performance: Performance): string | undefined {
+  const ensemble = ensembleSpec(performance);
+  if (!ensemble) return undefined;
+  const at = configured.indexOf("Fail if");
+  return [
+    `The card must show ${ensemble.check}`,
+    "How many musicians, dancers or extra singers there are, what they wear and how each instrument is held or played do not matter.",
+    "They must never cover any lettering.",
+    at >= 0 ? configured.slice(at).trim() : "",
+  ].filter(Boolean).join(" ");
+}
+
 export async function verifyGraphicText(
   cfg: AiConfig,
   image: Buffer,
@@ -106,7 +124,7 @@ export async function verifyGraphicText(
     c.spelling,
     c.badge,
     performance
-      ? fill(c.performers, { performers: performerDescription(cfg, performance) })
+      ? ensembleCheck(c.performers, performance) ?? fill(c.performers, { performers: performerDescription(cfg, performance) })
       : peopleAllowed ? "" : c.noPeople,
     c.reply,
   ].filter(Boolean).join(" "));

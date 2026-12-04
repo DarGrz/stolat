@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { ENSEMBLES } from "@/lib/ensembles";
 import Stripe from "stripe";
 import { createHash } from "crypto";
 import { execFile } from "child_process";
@@ -420,13 +421,15 @@ async function produceGraphic(
     // Plain retries of a performer order get their own seeds; other orders keep the original ones.
     const seedPrefix = order.performance && !performance ? `${orientation}:plain` : orientation;
     for (let attempt = 1; attempt <= cfg.production.cardAttemptsPerLineup; attempt++) {
+      // A plain card of a musicians order shows their instruments (not the default cake).
+      const scene = !performance && order.performance?.ensemble ? ENSEMBLES[order.performance.ensemble].fallback : customScene;
       const res = await generateGraphic(
         cfg,
-        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene, age: order.age }),
+        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene: scene, age: order.age }),
         orientation
       );
       logUsage(order, step, res.usage);
-      const check = await verifyGraphicText(cfg, res.image, dedication, performance, Boolean(customScene));
+      const check = await verifyGraphicText(cfg, res.image, dedication, performance, Boolean(customScene) && scene === customScene);
       logUsage(order, `${step}-check`, check.usage);
       image = res.image;
       if (check.ok) return { image, withPerformers: Boolean(performance) };
