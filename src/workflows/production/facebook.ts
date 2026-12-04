@@ -3,7 +3,7 @@ import { eligibleForFacebook } from "@/lib/facebook-publication";
 import { signedStorageUrl } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { instagramConfig, publishInstagramReel, type InstagramConfig } from "@/services/facebook/instagram-service";
-import type { SocialKind } from "@/lib/facebook-publication";
+import { socialCaption, type SocialKind } from "@/lib/facebook-publication";
 import {
   facebookConfig,
   type FacebookConfig,
@@ -24,7 +24,7 @@ export interface FacebookPublication {
   updated_at: string;
 }
 
-type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "recipientName" | "youtubeResult" | "youtubeShortResult">;
+type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "recipientName" | "occasionType" | "youtubeResult" | "youtubeShortResult">;
 
 function db() {
   const supabase = getSupabaseAdmin();
@@ -34,7 +34,7 @@ function db() {
 
 async function loadFacebookOrder(orderId: string): Promise<FacebookOrder | null> {
   const { data: row, error: orderError } = await db().from("orders")
-    .select("payment_status,allow_public_distribution,facebook_consent_version,recipient_name")
+    .select("payment_status,allow_public_distribution,facebook_consent_version,recipient_name,occasion_type")
     .eq("id", orderId).maybeSingle();
   if (orderError) throw new Error(`Nie udało się sprawdzić zgody Facebook: ${orderError.message}`);
   if (!row || row.payment_status !== "paid" || !row.allow_public_distribution
@@ -49,6 +49,7 @@ async function loadFacebookOrder(orderId: string): Promise<FacebookOrder | null>
     allowPublicDistribution: row.allow_public_distribution,
     facebookConsentVersion: row.facebook_consent_version,
     recipientName: row.recipient_name,
+    occasionType: row.occasion_type,
     productionState: production.state,
     assets: production.parameters_json?.assets,
     youtubeResult: production.parameters_json?.youtubeResult,
@@ -89,7 +90,7 @@ export async function publishFacebookOrder(orderId: string, kind: FacebookKind):
     const fileUrl = await signedStorageUrl(asset, 24 * 60 * 60);
     if (!fileUrl) throw new Error("Nie udało się przygotować pliku do publikacji.");
     const title = `Piosenka dla: ${order.recipientName}`;
-    const description = `${kind === "video" ? "Spersonalizowana piosenka" : "Fragment piosenki"} dla: ${order.recipientName}. 🎶❤️\n\nZamów własną piosenkę na ${APP_CONFIG.siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n#PiosenkaNaPrezent #Życzenia #StoLatCi`;
+    const description = socialCaption(kind, order.recipientName, order.occasionType, APP_CONFIG.siteUrl);
     publicationStarted = true;
     const saveId = (id: string) => updateUploading(orderId, kind, { video_id: id });
     const videoId = kind === "instagram"
