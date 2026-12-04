@@ -13,12 +13,15 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
-import { W, H, renderCard, renderIdle, renderOverlay, renderPause } from "./overlays.mjs";
+import { W, H, VW, VFILM_H, VFILM_Y, renderCard, renderIdle, renderOverlay, renderPause, renderVerticalFrame } from "./overlays.mjs";
 
 const env = process.env;
 const API = (env.CONCERT_API || "https://stolatci.pl").replace(/\/$/, "");
 const TOKEN = env.CONCERT_TOKEN || "";
 const OUTPUT = env.CONCERT_OUTPUT || (env.YOUTUBE_STREAM_KEY ? `rtmp://a.rtmp.youtube.com/live2/${env.YOUTUBE_STREAM_KEY}` : "");
+/** Optional second, vertical (9:16) live stream: its own YouTube stream key. */
+const VERTICAL_OUTPUT = env.CONCERT_VERTICAL_OUTPUT
+  || (env.YOUTUBE_VERTICAL_STREAM_KEY ? `rtmp://a.rtmp.youtube.com/live2/${env.YOUTUBE_VERTICAL_STREAM_KEY}` : "");
 const TEST_FILES = (env.CONCERT_TEST_FILES || "").split(",").map((s) => s.trim()).filter(Boolean);
 const MAX_SONGS = Number(env.CONCERT_MAX_SONGS || 0);
 const CLIP_SECONDS = Number(env.CONCERT_CLIP_SECONDS || 0);
@@ -52,6 +55,29 @@ let offset = 0;
 let feeder = null;
 let outputStartedAt = 0;
 let failures = 0;
+/** The vertical stream: a second FFmpeg that turns the same picture into 9:16 (null = none). */
+let vertical = null;
+let verticalFrame = null;
+
+// Phones: our header on top, the whole 16:9 picture under it and the ad below (the picture
+// from renderVerticalFrame). Its own timestamps start at 0, so it can restart at any moment.
+function startVertical() {
+  if (!VERTICAL_OUTPUT || !verticalFrame) return;
+  const toFile = !/^rtmps?:\/\//.test(VERTICAL_OUTPUT);
+  const filter = `[0:v]setpts=PTS-STARTPTS,scale=${VW}:${VFILM_H},setsar=1[film];`
+    + `[1:v][film]overlay=0:${VFILM_Y}:shortest=1,format=yuv420p[v]`;
+  const args = ["-hide_banner", "-loglevel", "error", ...(toFile ? ["-y"] : []),
+    "-re", "-f", "mpegts", "-i", "pipe:0", "-loop", "1", "-framerate", String(FPS), "-i", verticalFrame,
+    "-filter_complex", filter, "-map", "[v]", "-map", "0:a?", "-af", "asetpts=PTS-STARTPTS", ...ENCODE, "-r", String(FPS), "-f", "flv", VERTICAL_OUTPUT];
+  const proc = spawn("ffmpeg", args, { stdio: ["pipe", "inherit", "inherit"] });
+  proc.stdin.on("error", () => {});
+  proc.on("exit", (code, signal) => {
+    if (vertical === proc) vertical = null;
+    if (!stopping) log(`pion: połączenie zakończone (${code ?? signal}), wznowię z następną częścią`);
+  });
+  vertical = proc;
+  log(toFile ? `pion: zapis do pliku ${VERTICAL_OUTPUT}` : "pion: nadawanie na YouTube rozpoczęte");
+}
 
 function startOutput() {
   const toFile = !/^rtmps?:\/\//.test(OUTPUT);
@@ -71,6 +97,9 @@ function startOutput() {
   offset = 0;
   outputStartedAt = Date.now();
   log(toFile ? `zapis do pliku ${OUTPUT}` : "nadawanie na YouTube rozpoczęte");
+  // The main picture starts anew: so does the vertical one.
+  if (vertical) { const old = vertical; vertical = null; old.stdin.end(); old.kill("SIGTERM"); }
+  startVertical();
 }
 
 /** Encodes one part into the output pipe; resolves when it has been written (or skipped). */
@@ -82,7 +111,9 @@ async function feed(inputs, filter, maps, extra = []) {
     if (stopping) return { seconds: 0, killed: true };
     startOutput();
   }
+  if (VERTICAL_OUTPUT && !vertical) startVertical();
   const target = output;
+  const sinks = [target.stdin, vertical?.stdin].filter(Boolean);
   return new Promise((resolve) => {
     const args = ["-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:2",
       ...inputs, "-filter_complex", filter, ...maps, ...extra, ...ENCODE,
@@ -98,10 +129,10 @@ async function feed(inputs, filter, maps, extra = []) {
       errors = (errors + text.replace(/^\w+=.*$/gm, "").trim()).slice(-1500);
     });
     proc.stdout.on("error", () => {});
-    proc.stdout.pipe(target.stdin, { end: false });
+    for (const sink of sinks) proc.stdout.pipe(sink, { end: false });
     proc.on("exit", (code, signal) => {
       if (feeder === proc) feeder = null;
-      proc.stdout.unpipe(target.stdin);
+      for (const sink of sinks) proc.stdout.unpipe(sink);
       // The progress time does not include -output_ts_offset: it is this part's length. Audio runs
       // a few ms past the video, so the next part starts a little later (the viewer sees no gap).
       if (output === target) offset += outUs / 1e6 + PART_GAP;
@@ -263,7 +294,8 @@ async function main() {
   log(`start: ${TEST_FILES.length ? `tryb testowy (${TEST_FILES.length} plików)` : API}`);
   const idle = path.join(WORK, "idle.png");
   const pauseCard = path.join(WORK, "pause.png");
-  await Promise.all([renderIdle(idle), renderPause(pauseCard)]);
+  verticalFrame = VERTICAL_OUTPUT ? path.join(WORK, "vertical.png") : null;
+  await Promise.all([renderIdle(idle), renderPause(pauseCard), verticalFrame && renderVerticalFrame(verticalFrame, env.CONCERT_PRICE || undefined)]);
   startOutput();
   void heartbeatLoop();
 
@@ -316,6 +348,11 @@ async function main() {
 async function shutdown() {
   stopping = true;
   feeder?.kill("SIGTERM");
+  if (vertical) {
+    const proc = vertical;
+    proc.stdin.end();
+    void Promise.race([new Promise((r) => proc.once("exit", r)), sleep(15000)]).then(() => proc.kill("SIGTERM"));
+  }
   if (output) {
     const proc = output;
     proc.stdin.end();

@@ -5,6 +5,11 @@ import sharp from "sharp";
 
 export const W = 1280;
 export const H = 720;
+/** The vertical (9:16) stream: a header, the whole 16:9 picture, then our ad below it. */
+export const VW = 720;
+export const VH = 1280;
+export const VFILM_H = 406;
+export const VFILM_Y = 170;
 
 const WINE = "#7d1430";
 const WINE_DARK = "#3a0614";
@@ -121,6 +126,40 @@ export function renderOverlay(label, out, next = null) {
   <text x="50" y="${H - 68}" font-family="${SERIF}" font-size="30" font-weight="700" fill="${CREAM}">${esc(recipient)}</text>
   ${details ? `<text x="50" y="${H - 40}" font-family="${SANS}" font-size="18" fill="${CREAM}" fill-opacity="0.85">${esc(details)}</text>` : ""}
   ${nextBar(next)}
+</svg>`;
+  return png(svg, out);
+}
+
+/**
+ * The vertical stream's picture behind the film (opaque): "NA ŻYWO · Koncert Życzeń" on top,
+ * the film's place, and the ad below. YouTube puts its own buttons along the bottom and the
+ * right edge on phones, so the ad stays in the middle.
+ */
+export function renderVerticalFrame(out, price = "29,99 zł") {
+  const filmEnd = VFILM_Y + VFILM_H;
+  const y = filmEnd + 60;
+  const perks = ["Piosenka z wokalem", "Teledysk wideo", "Piękna dedykacja"];
+  const svg = `<svg width="${VW}" height="${VH}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="vbg" cx="50%" cy="65%" r="80%">
+      <stop offset="0%" stop-color="${WINE}"/>
+      <stop offset="100%" stop-color="${WINE_DARK}"/>
+    </radialGradient>
+  </defs>
+  <rect width="${VW}" height="${VH}" fill="url(#vbg)"/>
+  <rect x="${VW / 2 - 130}" y="44" width="260" height="50" rx="25" fill="${WINE_DARK}" stroke="${GOLD_DEEP}" stroke-width="2"/>
+  <circle cx="${VW / 2 - 94}" cy="69" r="9" fill="#ff3b3b"/>
+  <text x="${VW / 2 + 14}" y="78" text-anchor="middle" font-family="${SANS}" font-size="23" font-weight="700" letter-spacing="3" fill="${CREAM}">NA ŻYWO</text>
+  <text x="${VW / 2}" y="142" text-anchor="middle" font-family="${SERIF}" font-size="34" font-weight="700" fill="${GOLD}">Koncert Życzeń StoLatCi.pl</text>
+  <rect x="0" y="${VFILM_Y - 4}" width="${VW}" height="4" fill="${GOLD_DEEP}"/>
+  <rect x="0" y="${filmEnd}" width="${VW}" height="4" fill="${GOLD_DEEP}"/>
+  <text x="${VW / 2}" y="${y + 40}" text-anchor="middle" font-family="${SERIF}" font-size="46" font-weight="700" fill="${CREAM}">Zamów piosenkę</text>
+  <text x="${VW / 2}" y="${y + 98}" text-anchor="middle" font-family="${SERIF}" font-size="46" font-weight="700" fill="${CREAM}">z teledyskiem</text>
+  <text x="${VW / 2}" y="${y + 148}" text-anchor="middle" font-family="${SERIF}" font-size="32" font-style="italic" fill="${GOLD}">dla bliskiej osoby</text>
+  ${perks.map((p, i) => `<text x="${VW / 2}" y="${y + 210 + i * 40}" text-anchor="middle" font-family="${SANS}" font-size="25" fill="${CREAM}" fill-opacity="0.92">✓ ${esc(p)}</text>`).join("")}
+  <rect x="${VW / 2 - 200}" y="${y + 340}" width="400" height="76" rx="38" fill="${GOLD_DEEP}"/>
+  <text x="${VW / 2}" y="${y + 390}" text-anchor="middle" font-family="${SANS}" font-size="32" font-weight="700" fill="${WINE_DARK}">stolatci.pl · ${esc(price)}</text>
+  <text x="${VW / 2}" y="${y + 460}" text-anchor="middle" font-family="${SANS}" font-size="24" fill="${CREAM}" fill-opacity="0.9">Twój film zagra tutaj za kilka minut</text>
 </svg>`;
   return png(svg, out);
 }

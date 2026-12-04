@@ -47,3 +47,4 @@ scripts/ad/out/
 
 # Mac admin app build output
 /desktop/mac-admin/build/
+/desktop/mac-streamer/build/
