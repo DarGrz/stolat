@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  ADMIN_COOKIE_NAME,
   getSupabasePublicClient,
   isAllowedAdminEmail,
+  setAdminSessionCookies,
 } from "@/lib/admin-auth";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 
@@ -52,12 +52,6 @@ export async function POST(req: NextRequest) {
   }
 
   const res = NextResponse.json({ ok: true, email: data.user.email });
-  res.cookies.set(ADMIN_COOKIE_NAME, data.session.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: data.session.expires_in || 3600,
-  });
+  setAdminSessionCookies(res, data.session);
   return res;
 }

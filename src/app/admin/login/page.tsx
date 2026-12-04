@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -10,6 +10,13 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // The hour-long session ran out: renew it with the refresh cookie before asking for the password.
+  useEffect(() => {
+    void fetch("/api/admin/refresh", { method: "POST" })
+      .then((res) => { if (res.ok) { router.replace("/admin"); router.refresh(); } })
+      .catch(() => undefined);
+  }, [router]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

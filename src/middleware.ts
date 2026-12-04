@@ -12,6 +12,8 @@ export function middleware(req: NextRequest): NextResponse {
     pathname === "/admin/login" ||
     pathname === "/api/admin/login" ||
     pathname === "/api/admin/logout" ||
+    // Authenticates with its own refresh cookie.
+    pathname === "/api/admin/refresh" ||
     // Cron endpoint authenticates itself with CRON_SECRET (Bearer header).
     pathname === "/api/admin/cleanup"
   ) {

@@ -24,7 +24,7 @@ type ProductionRow = {
   order_id: string;
   state: OrderRecord["productionState"];
   last_error: string | null;
-  parameters_json: Pick<OrderRecord, "lyricsResult" | "assets" | "youtubeResult" | "youtubeShortResult" | "costs"> | null;
+  parameters_json: Pick<OrderRecord, "lyricsResult" | "assets" | "youtubeResult" | "youtubeShortResult" | "costs" | "createdByAdmin"> | null;
 };
 
 type FacebookRow = {
@@ -71,6 +71,7 @@ export async function GET() {
       const extra = production?.parameters_json;
       const eligibility = {
         paymentStatus: row.payment_status,
+        createdByAdmin: extra?.createdByAdmin === true,
         allowPublicDistribution: row.allow_public_distribution,
         facebookConsentVersion: row.facebook_consent_version ?? undefined,
         productionState: production?.state,
@@ -85,6 +86,7 @@ export async function GET() {
         title: extra?.lyricsResult?.title ?? null,
         occasion: row.occasion_type,
         paymentStatus: row.payment_status,
+        createdByAdmin: extra?.createdByAdmin === true,
         allowPublicDistribution: row.allow_public_distribution,
         productionState: production?.state ?? row.fulfillment_status,
         lastError: production?.last_error ?? null,
