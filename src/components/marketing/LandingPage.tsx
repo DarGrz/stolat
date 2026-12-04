@@ -6,7 +6,6 @@ import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
-import { ExplainerVideo } from "@/components/marketing/ExplainerVideo";
 import { formatPricePln } from "@/lib/config";
 import "./landing.css";
 
@@ -48,7 +47,7 @@ export function LandingPage() {
             <ul className="hero-perks"><li><MusicalNoteIcon />Piosenka z wokalem</li><li><PlayCircleIcon />Teledysk wideo</li><li><HeartIcon />Piękna dedykacja</li></ul>
           </div>
       </div></section>
-      <div className="gift-wrap explainer-wrap"><ExplainerVideo quote="„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”" /></div>
+      <figure className="gift-wrap hero-quote"><span className="stars" aria-label="5 na 5 gwiazdek">★★★★★</span><q>„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</q></figure>
       <div className="gift-wrap order-wrap"><OrderForm /></div>
       <div className="gift-wrap sections">
         <section id="jak"><h2 className="lined">Jak to działa?</h2><p className="subline">Zamówienie wyjątkowej, spersonalizowanej piosenki jest proste i szybkie.</p>
