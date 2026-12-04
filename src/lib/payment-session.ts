@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { signForLink } from "@/lib/security/crypto";
 import { APP_CONFIG, singerExtraGrosze } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
@@ -56,7 +57,9 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
       email: order.email,
       customerIp: customerIp === "unknown" ? "127.0.0.1" : customerIp,
       notifyUrl: `${site}/api/payments/payu/notify`,
-      continueUrl: `${site}/api/payments/payu/return?o=${order.id}`,
+      // Signed: the return works without our cookie too (the payment may end in another browser,
+      // e.g. after ordering in the Facebook or Instagram app and confirming BLIK in the bank's).
+      continueUrl: `${site}/api/payments/payu/return?o=${order.id}&s=${signForLink("payu-return", order.id)}`,
     });
     order.jobIds = { ...order.jobIds, payu: payment.orderId };
     await orderStore.saveAsync(order);

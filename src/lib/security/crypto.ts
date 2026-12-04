@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 function getKey(): Buffer {
   const fromEnv = process.env.TOKEN_ENCRYPTION_KEY;
@@ -33,4 +33,16 @@ export function decryptSecret(payload: string): string {
     decipher.final(),
   ]);
   return decrypted.toString("utf8");
+}
+
+/** A short signature of a value for a link (e.g. the return from the payment page). */
+export function signForLink(purpose: string, value: string): string {
+  return createHmac("sha256", getKey()).update(`${purpose}:${value}`).digest("base64url").slice(0, 32);
+}
+
+export function verifyLinkSignature(purpose: string, value: string, signature: string | null | undefined): boolean {
+  if (!signature) return false;
+  const expected = Buffer.from(signForLink(purpose, value));
+  const given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }

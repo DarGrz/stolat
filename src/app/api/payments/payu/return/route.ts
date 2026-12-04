@@ -10,6 +10,7 @@ import {
 } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { confirmPayUPayment } from "@/lib/payments";
+import { decryptSecret, verifyLinkSignature } from "@/lib/security/crypto";
 
 export const runtime = "nodejs";
 // A completed payment starts production inside this request (see startProduction).
@@ -29,16 +30,22 @@ function redirect(url: string) {
  */
 export async function GET(request: NextRequest) {
   const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
-  const orderId = new URL(request.url).searchParams.get("o") ?? "";
+  const params = new URL(request.url).searchParams;
+  const orderId = params.get("o") ?? "";
   const cookieName = pendingCookieName(`payu:${orderId}`);
   const cookie = request.cookies.get(cookieName)?.value;
-  if (!cookie) return redirect(`${site}/#zamow`);
-  let pending;
+  let pending: { orderId: string; orderToken: string } | null = null;
   try {
-    pending = decodeCheckoutConfirmation(cookie);
+    if (cookie) pending = decodeCheckoutConfirmation(cookie);
   } catch {
-    return redirect(`${site}/#zamow`);
+    pending = null;
   }
+  // No cookie (the payment ended in another browser): the signed link finds the order.
+  if (!pending && verifyLinkSignature("payu-return", orderId, params.get("s"))) {
+    const order = await orderStore.findByIdAsync(orderId).catch(() => null);
+    if (order?.accessTokenEnc) pending = { orderId, orderToken: decryptSecret(order.accessTokenEnc) };
+  }
+  if (!pending) return redirect(`${site}/#zamow`);
   const orderUrl = `${site}/zamowienie/${encodeURIComponent(pending.orderToken)}`;
   if (pending.orderId !== orderId) return redirect(orderUrl);
   try {
