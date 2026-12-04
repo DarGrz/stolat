@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { orderStore } from "@/lib/orders-store";
 import { signedStorageUrl } from "@/lib/storage";
 import type { OrderRecord } from "@/types/order";
+import { genderOf, lookupName } from "@/lib/names";
 
 /** Films just played are not repeated: the last this many (at most half of the pool). */
 const NO_REPEAT = 20;
@@ -56,9 +57,17 @@ export function pickConcertSong(
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Dla Zosi" / "z okazji urodzin · od koleżanek z pracy" and the song title, for the overlay. */
+/** "Wiktora", not "Wiktor": the stored form, else the names table, else the name as typed. */
+function genitiveOf(order: OrderRecord): string {
+  if (order.nameForms?.genitive) return order.nameForms.genitive;
+  const known = order.recipientType ? lookupName(order.recipientName, genderOf(order.recipientType))
+    : lookupName(order.recipientName, "female") ?? lookupName(order.recipientName, "male");
+  return known?.genitive ?? order.recipientName;
+}
+
 export function concertLabel(order: OrderRecord): ConcertLabel {
   const lines = order.cardLines;
-  const recipient = capital(lines?.recipient ?? `dla ${order.nameForms?.genitive ?? order.recipientName}`);
+  const recipient = capital(lines?.recipient ?? `dla ${genitiveOf(order)}`);
   const occasion = lines?.occasion
     ?? (order.occasionType === "urodziny" ? "z okazji urodzin" : order.occasionType === "imieniny" ? "z okazji imienin" : "");
   const details = [occasion, lines?.sender].filter(Boolean).join(" · ");
