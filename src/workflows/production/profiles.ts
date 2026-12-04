@@ -1,4 +1,4 @@
-import { ensembleSpec } from "@/lib/ensembles";
+import { ENSEMBLE_LAYOUT, ENSEMBLE_MOVE, ENSEMBLE_VERTICAL, ensembleSpec } from "@/lib/ensembles";
 import { createHash } from "crypto";
 import type { Performance, RecipientType } from "@/types/order";
 import type { SceneRole } from "@/workflows/production/timeline";
@@ -189,6 +189,8 @@ function nearAge(looks: string[], age?: number | null): number[] {
 
 export function performerVariety(cfg: AiConfig, performance: Performance, seed: string, age?: number | null): string {
   const c = cfg.card;
+  // Musicians wear their own costumes and play (the singers' looks and gestures would add microphones).
+  if (performance.ensemble) return "";
   // A duet is a matching pair: the two lists are ordered by age, so it takes the same position.
   const pair = Math.min(c.looksMale.length, c.looksFemale.length);
   const duetIndex = performance.kind === "duet" && pair
@@ -196,8 +198,7 @@ export function performerVariety(cfg: AiConfig, performance: Performance, seed: 
     : -1;
   const male = duetIndex >= 0 ? c.looksMale[duetIndex] : c.looksMale.length ? c.looksMale[pick(nearAge(c.looksMale, age), seed, "look-male")] : "";
   const female = duetIndex >= 0 ? c.looksFemale[duetIndex] : c.looksFemale.length ? c.looksFemale[pick(nearAge(c.looksFemale, age), seed, "look-female")] : "";
-  // Musicians wear their own costumes (and the cat has no human look): only the expression.
-  const looks = performance.ensemble ? [] : performance.kind === "duet"
+  const looks = performance.kind === "duet"
     ? [male && `The male singer: ${male}`, female && `The female singer: ${female}`]
     : [performance.lead === "male" ? male && `The singer: ${male}` : female && `The singer: ${female}`];
   const expression = c.expressions.length ? `Expression and gesture on this card: ${pick(c.expressions, seed, "expression")}` : "";
@@ -206,12 +207,13 @@ export function performerVariety(cfg: AiConfig, performance: Performance, seed: 
 
 function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orderSeed: string, age?: number | null): string {
   const h = cfg.card.horizontal;
-  const who = performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
+  const ensemble = ensembleSpec(performance);
+  const who = ensemble ? "" : performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
   return [
     fill(h.intro, { performers: performerDescription(cfg, performance) }),
-    ensembleSpec(performance)?.attire ?? h.attire,
+    ensemble?.attire ?? h.attire,
     performerVariety(cfg, performance, orderSeed, age),
-    h.layout,
+    ensemble ? ENSEMBLE_LAYOUT : h.layout,
     who,
     h.decor,
     cfg.card.anatomy,
@@ -248,7 +250,7 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
     params.customScene ? fill(c.customScene, { scene: JSON.stringify(params.customScene) }) : "",
     params.performance && vertical
       // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
-      ? `${fill(c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed, params.age)}`.trim()
+      ? `${fill(params.performance.ensemble ? ENSEMBLE_VERTICAL : c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed, params.age)}`.trim()
       : params.performance
       ? horizontalPerformerLayout(cfg, params.performance, orderSeed, params.age)
       : params.customScene
@@ -292,7 +294,7 @@ export function buildAnimationPrompt(
     p.begin,
     performerDescription(cfg, performance),
     ensembleSpec(performance)?.attire ?? p.attire,
-    p.move,
+    performance.ensemble ? ENSEMBLE_MOVE : p.move,
     p.preserve,
     p.objects,
     p.keepText,

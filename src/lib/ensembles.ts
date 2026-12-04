@@ -8,11 +8,11 @@ import type { Ensemble, Performance } from "@/types/order";
 export interface EnsembleSpec {
   /** Label in the order form, summary, payment and admin. */
   label: string;
-  /** "orchestra" = a singer with musicians behind; "solo" = one performer. */
+  /** "orchestra" = a band, "solo" = one performer; this sets the lead voice of the song, not who is drawn. */
   kind: Performance["kind"];
   /** A fixed lead voice; otherwise the opposite sex of the recipient (like the band). */
   lead?: Performance["lead"];
-  /** Who is on the card. `{{singer}}` = the lead singer's description. */
+  /** Who is on the card: everyone plays an instrument, nobody sings into a microphone. */
   performers: string;
   /** What they wear (replaces the generic elegant attire). */
   attire: string;
@@ -28,60 +28,69 @@ export const ENSEMBLES: Record<Ensemble, EnsembleSpec> = {
   orkiestra_deta: {
     label: "Orkiestra dęta",
     kind: "orchestra",
-    performers: "{{singer}}, singing in front of a festive Polish brass band (orkiestra dęta): smiling musicians playing shiny trumpets, trombones, a big tuba and a bass drum.",
-    attire: "The singer wears an elegant festive outfit; the musicians wear matching navy-blue band uniforms with gold braid, gold buttons and peaked caps.",
+    performers: "A festive Polish brass band (orkiestra dęta) of four or five smiling musicians, every one of them playing an instrument: shiny trumpets, a trombone, a big tuba and a bass drum.",
+    attire: "The musicians wear matching navy-blue band uniforms with gold braid, gold buttons and peaked caps.",
     music: "Accompanied by a lively Polish brass band (orkiestra dęta): bright trumpets, trombones, a tuba bass line and snare drum, festive oom-pah rhythm.",
-    check: "a singer with a festive brass band in band uniforms.",
+    check: "a brass band in band uniforms, the musicians playing brass instruments or a drum, with no singer holding a microphone.",
     fallback: "The main motif is a festive still life of shiny brass band instruments: trumpets, a trombone, a big tuba and a bass drum with a navy-and-gold band cap on it, the clear centre of attention, with no people.",
   },
   orkiestra_gornicza: {
     label: "Orkiestra górnicza",
     kind: "orchestra",
-    performers: "{{singer}}, singing in front of a Polish miners' brass band (orkiestra górnicza): proud musicians playing gleaming trumpets, trombones, horns, a tuba and a bass drum.",
-    attire: "The singer wears an elegant festive outfit; the musicians wear traditional black Polish miners' gala uniforms with rows of gold buttons and tall black shako hats with feather plumes.",
+    performers: "A Polish miners' brass band (orkiestra górnicza) of four or five proud musicians, every one of them playing an instrument: gleaming trumpets, a trombone, a horn, a tuba and a bass drum.",
+    attire: "The musicians wear traditional black Polish miners' gala uniforms with rows of gold buttons and tall black shako hats with feather plumes.",
     music: "Accompanied by a ceremonial Polish miners' brass band (orkiestra górnicza): full brass section, trumpets and tubas, solemn yet joyful march rhythm with snare and bass drum.",
-    check: "a singer with a Polish miners' brass band in black gala uniforms.",
+    check: "a miners' brass band in black gala uniforms, the musicians playing brass instruments or a drum, with no singer holding a microphone.",
     fallback: "The main motif is a festive still life of a Polish miners' brass band: gleaming trumpets and a tuba, a bass drum and a black miner's shako hat with a feather plume, the clear centre of attention, with no people.",
   },
   gorale: {
     label: "Zespół góralski",
     kind: "orchestra",
-    performers: "{{singer}}, singing in front of a Polish highlander band (kapela góralska) from the Tatra mountains: musicians playing violins and a bowed double bass, with wooden mountain huts and peaks suggested in the background.",
+    performers: "A Polish highlander band (kapela góralska) from the Tatra mountains, three or four cheerful musicians, every one of them playing an instrument: violins and a double bass, with wooden mountain huts and peaks suggested in the background.",
     attire: "Everyone wears traditional Polish highlander (góral) costume: men in white felt trousers with embroidered parzenica patterns, white shirts, decorated leather belts and black felt hats with a band of small shells; women in flowered skirts, white blouses, embroidered velvet bodices and coral beads.",
     music: "Accompanied by a Polish highlander (góralska) string band: energetic violins and a bowed double bass, spirited Podhale folk rhythm with joyful highland calls.",
-    check: "a singer with a Polish highlander (góral) band in folk costume.",
+    check: "a Polish highlander (góral) band in folk costume, the musicians playing string instruments, with no singer holding a microphone.",
     fallback: "The main motif is a Polish highlander still life: a violin and a double bass leaning by a wooden mountain hut, a black góral hat with shells and a parzenica-embroidered cloth, Tatra peaks behind, the clear centre of attention, with no people.",
   },
   folk: {
     label: "Zespół folklorystyczny",
     kind: "orchestra",
-    performers: "{{singer}}, singing in front of a colourful Polish folk song-and-dance ensemble (zespół folklorystyczny): musicians with a violin, an accordion and a small drum, and dancers in a cheerful pose.",
+    performers: "A colourful Polish folk band (zespół folklorystyczny) of three or four cheerful musicians, every one of them playing an instrument: a violin, an accordion, a double bass and a small drum.",
     attire: "Everyone wears colourful traditional Polish folk costumes: women in bright striped Łowicz skirts, embroidered bodices and flower wreaths with long ribbons; men in embroidered waistcoats, white shirts and red krakowiak caps with peacock feathers.",
     music: "Accompanied by a Polish folk ensemble: violin, accordion, bass and drum, lively oberek and krakowiak rhythm, cheerful folk chorus.",
-    check: "a singer with a Polish folk ensemble in colourful folk costumes.",
+    check: "a Polish folk band in colourful folk costumes, the musicians playing instruments, with no singer holding a microphone.",
     fallback: "The main motif is a colourful Polish folk still life: a violin, an accordion and a small drum with a flower wreath with long ribbons and a striped Łowicz cloth, the clear centre of attention, with no people.",
   },
   akordeon: {
     label: "Król akordeonu",
     kind: "solo",
     lead: "male",
-    performers: "A charismatic, warmly smiling accordion virtuoso, the king of the accordion, singing while playing a shiny red-and-pearl accordion with gold details, a small golden crown pin on his lapel.",
+    performers: "A charismatic, warmly smiling accordion virtuoso, the king of the accordion, playing a shiny red-and-pearl accordion with gold details, a small golden crown pin on his lapel.",
     attire: "He wears a festive embroidered waistcoat, a crisp white shirt with rolled sleeves and a red neckerchief.",
     music: "A virtuoso accordion leads the arrangement with fast joyful runs and rich chords, lively party (biesiadna) feel, bass and light drums.",
-    check: "an accordion player singing.",
+    check: "a man playing an accordion, with no microphone.",
     fallback: "The main motif is a shiny red-and-pearl accordion with gold details and a small golden crown resting on it, the clear centre of attention, with no people.",
   },
   kot: {
     label: "Kot w butach",
     kind: "solo",
     lead: "male",
-    performers: "A charming anthropomorphic ginger tabby cat standing upright like a storybook fairy-tale hero, singing into a vintage microphone — an original illustration-style character, not any film character.",
+    performers: "A charming anthropomorphic ginger tabby cat standing upright like a storybook fairy-tale hero, playing a Spanish guitar with flair, an original illustration-style character, not any film character.",
     attire: "The cat wears tall brown leather boots with folded cuffs, a wide-brimmed hat with a long white feather and a short red cape; its fur, whiskers and green eyes are rendered in rich detail.",
     music: "Playful, charming arrangement with pizzicato strings, Spanish guitar flourishes and light castanets.",
-    check: "an anthropomorphic ginger cat in boots, a feathered hat and a cape, singing.",
-    fallback: "The main motif is a fairy-tale still life: tall brown leather boots, a wide-brimmed hat with a long white feather and a small red cape beside a vintage microphone, the clear centre of attention, with no people or animals.",
+    check: "an anthropomorphic ginger cat in boots, a feathered hat and a cape, playing a guitar, with no microphone.",
+    fallback: "The main motif is a fairy-tale still life: tall brown leather boots, a wide-brimmed hat with a long white feather and a small red cape beside a Spanish guitar, the clear centre of attention, with no people or animals.",
   },
 };
+
+/** Musicians on the 16:9 card: they play, nobody holds a microphone (replaces the singers' layout). */
+export const ENSEMBLE_LAYOUT = "The lettering stack fills the left half of the frame from near the top. The musicians fill the right half, seen from the waist up and large, every one of them clearly playing their instrument, looking at the viewer with joyful faces. Nobody sings into or holds a microphone. Their instruments, arms and hands are fully visible and never cover the lettering.";
+
+/** Musicians on the 9:16 card. */
+export const ENSEMBLE_VERTICAL = "Layout from the top: the recipient line as the huge hero lettering in the upper part, then the musicians in the centre of the frame, seen from the waist up and large, then the remaining lettering on a cream brush-stroke banner, ending no lower than two thirds of the image height. Below that only the musicians' bodies and instruments and small gift decorations in the bottom corners, with no lettering, because karaoke subtitles are added there. The musicians: {{performers}} Every one of them plays their instrument, nobody holds a microphone; joyful, natural faces, never a caricature. {{anatomy}} Their instruments and hands never cover any lettering; every line is readable at thumbnail size.";
+
+/** How musicians move in the card animation (they play, they do not sing). */
+export const ENSEMBLE_MOVE = "They stay on their side of the frame and play their instruments with lively, rhythmic movements and joyful faces, swaying to the music, and never move over the lettering. Keep the karaoke area unobstructed.";
 
 export function ensembleSpec(performance: Performance | undefined): EnsembleSpec | undefined {
   return performance?.ensemble ? ENSEMBLES[performance.ensemble] : undefined;
