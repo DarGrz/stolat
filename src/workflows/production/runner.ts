@@ -1,5 +1,6 @@
 import { orderStore } from "@/lib/orders-store";
 import { cleanupExpiredOrderAssets } from "@/workflows/reconciliation/cleanup-expired-assets";
+import { startDueSeriesFilm } from "@/lib/film-series";
 import {
   STALE_MS,
   isInProgressState,
@@ -59,6 +60,8 @@ const YOUTUBE_RETRY_EVERY_MS = 10 * 60 * 1000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 /** Unfinished payments: the site (which can send e-mail) is asked to send reminders. */
 const REMINDERS_EVERY_MS = 5 * 60 * 1000;
+/** Planned films of the series ("Seria filmów") whose time has come. */
+const SERIES_EVERY_MS = 60 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
@@ -71,6 +74,8 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   let lastCleanup = Date.now() - CLEANUP_EVERY_MS + 5 * 60 * 1000;
   let lastHeartbeat = 0;
   let lastReminders = 0;
+  let lastSeries = 0;
+  let seriesMissing = false;
 
   const track = (work: Promise<void>) => {
     running.add(work);
@@ -118,6 +123,16 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
             else if (body.sent) console.log(`[runner] payment reminders sent: ${body.sent}`);
           })
           .catch((err) => console.error("[runner] payment reminders failed:", err)));
+      }
+      if (!seriesMissing && Date.now() - lastSeries > SERIES_EVERY_MS) {
+        lastSeries = Date.now();
+        track(startDueSeriesFilm()
+          .then((item) => { if (item) console.log(`[runner] series film started: ${item.recipientName} (${item.orderId})`); })
+          .catch((err: unknown) => {
+            // Without migration 0014 the series is simply off.
+            if (/film_series_items/.test(String(err))) { seriesMissing = true; console.warn("[runner] film series off (no table film_series_items)"); }
+            else console.error("[runner] series film failed:", err);
+          }));
       }
       if (Date.now() - lastHeartbeat > 60_000) {
         lastHeartbeat = Date.now();
