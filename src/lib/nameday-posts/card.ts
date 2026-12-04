@@ -2,7 +2,6 @@ import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import sharp from "sharp";
 import { dayLabel, knowQuestion, type NamedayGender } from "@/lib/namedays";
-import { formatPricePln } from "@/lib/config";
 
 /**
  * The 9:16 "Dziś imieniny" card (1080x1920): a generated background (no text on it) with our
@@ -65,7 +64,7 @@ export function cardTextSvg(name: string, gender: NamedayGender, dayKey: string)
   <rect x="440" y="1560" width="560" height="116" rx="58" fill="url(#btn)"/>
   <text x="720" y="1634" text-anchor="middle" font-family="${F}" font-size="42" font-weight="800" fill="#fff4ea">Zamów piosenkę →</text>
 </g>
-<text x="1000" y="1736" text-anchor="end" font-family="${F}" font-size="31" font-weight="600" fill="${t.ink}" fill-opacity="0.75">piosenka + teledysk · ${formatPricePln().replace("\u00a0", " ")}</text>
+<text x="1000" y="1736" text-anchor="end" font-family="${F}" font-size="31" font-weight="600" fill="${t.ink}" fill-opacity="0.75">piosenka + teledysk · stolatci.pl</text>
 </svg>`;
 }
 

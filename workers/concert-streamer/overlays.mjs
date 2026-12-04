@@ -135,7 +135,7 @@ export function renderOverlay(label, out, next = null) {
  * the film's place, and the ad below. YouTube puts its own buttons along the bottom and the
  * right edge on phones, so the ad stays in the middle.
  */
-export function renderVerticalFrame(out, price = "29,99 zł") {
+export function renderVerticalFrame(out) {
   const filmEnd = VFILM_Y + VFILM_H;
   const y = filmEnd + 60;
   const perks = ["Piosenka z wokalem", "Teledysk wideo", "Piękna dedykacja"];
@@ -158,7 +158,7 @@ export function renderVerticalFrame(out, price = "29,99 zł") {
   <text x="${VW / 2}" y="${y + 148}" text-anchor="middle" font-family="${SERIF}" font-size="32" font-style="italic" fill="${GOLD}">dla bliskiej osoby</text>
   ${perks.map((p, i) => `<text x="${VW / 2}" y="${y + 210 + i * 40}" text-anchor="middle" font-family="${SANS}" font-size="25" fill="${CREAM}" fill-opacity="0.92">✓ ${esc(p)}</text>`).join("")}
   <rect x="${VW / 2 - 200}" y="${y + 340}" width="400" height="76" rx="38" fill="${GOLD_DEEP}"/>
-  <text x="${VW / 2}" y="${y + 390}" text-anchor="middle" font-family="${SANS}" font-size="32" font-weight="700" fill="${WINE_DARK}">stolatci.pl · ${esc(price)}</text>
+  <text x="${VW / 2}" y="${y + 390}" text-anchor="middle" font-family="${SANS}" font-size="32" font-weight="700" fill="${WINE_DARK}">stolatci.pl</text>
   <text x="${VW / 2}" y="${y + 460}" text-anchor="middle" font-family="${SANS}" font-size="24" fill="${CREAM}" fill-opacity="0.9">Twój film zagra tutaj za kilka minut</text>
 </svg>`;
   return png(svg, out);

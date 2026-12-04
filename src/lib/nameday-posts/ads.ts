@@ -87,6 +87,19 @@ async function dsaNames(cfg: AdsConfig): Promise<{ dsa_beneficiary: string; dsa_
   }
 }
 
+/** The Instagram account linked to the page, when INSTAGRAM_ACCOUNT_ID is not set. */
+let linkedInstagramId: string | undefined;
+async function linkedInstagram(cfg: AdsConfig): Promise<string | undefined> {
+  if (linkedInstagramId) return linkedInstagramId;
+  try {
+    const page = await graph(cfg, `${cfg.pageId}?fields=instagram_business_account`);
+    linkedInstagramId = (page.instagram_business_account as { id?: string } | undefined)?.id || undefined;
+  } catch {
+    // no Instagram: the ad set falls back to the Facebook feed
+  }
+  return linkedInstagramId;
+}
+
 /** Our campaign and ad set, created the first time (paused until applySettings switches them on). */
 async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ campaignId: string; adsetId: string }> {
   if (s.campaignId && s.adsetId) return { campaignId: s.campaignId, adsetId: s.adsetId };
@@ -104,6 +117,8 @@ async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ 
     // Saved at once: if the ad set fails, the next try reuses this (paused) campaign.
     await setNamedayAdsSettings({ campaignId, applied: { enabled: false, budget: s.budget } });
   }
+  // Meta takes Facebook stories only next to Facebook feed or Instagram stories: with no Instagram
+  // account (not set, nor linked to the page) the ad set adds the Facebook feed.
   const adset = await graph(cfg, `${cfg.account}/adsets`, {
     name: "Imieniny – relacje i rolki, Polska",
     campaign_id: campaignId,
@@ -116,7 +131,7 @@ async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ 
       age_min: 25,
       age_max: 65,
       publisher_platforms: cfg.instagramId ? ["facebook", "instagram"] : ["facebook"],
-      facebook_positions: ["story", "facebook_reels"],
+      facebook_positions: cfg.instagramId ? ["story", "facebook_reels"] : ["feed", "story", "facebook_reels"],
       ...(cfg.instagramId ? { instagram_positions: ["story", "reels"] } : {}),
       targeting_automation: { advantage_audience: 1 },
     },
@@ -187,6 +202,7 @@ export async function runNamedayAds(today: NamedayDay | null, hour: number, earl
   if (!s.enabled && !s.campaignId) return;
   if (s.error && s.errorAt && Date.now() - Date.parse(s.errorAt) < 15 * 60_000) return;
   const cfg = adsConfig();
+  cfg.instagramId ??= await linkedInstagram(cfg);
   try {
     const { campaignId, adsetId } = await ensureCampaign(cfg, s);
     s = await getNamedayAdsSettings();

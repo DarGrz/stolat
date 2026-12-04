@@ -308,7 +308,7 @@ async function main() {
   const idle = path.join(WORK, "idle.png");
   const pauseCard = path.join(WORK, "pause.png");
   verticalFrame = VERTICAL_OUTPUT ? path.join(WORK, "vertical.png") : null;
-  await Promise.all([renderIdle(idle), renderPause(pauseCard), verticalFrame && renderVerticalFrame(verticalFrame, env.CONCERT_PRICE || undefined)]);
+  await Promise.all([renderIdle(idle), renderPause(pauseCard), verticalFrame && renderVerticalFrame(verticalFrame)]);
   startOutput();
   void heartbeatLoop();
 

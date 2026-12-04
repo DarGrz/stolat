@@ -81,6 +81,7 @@ describe("name-day posts", () => {
     expect(svg).toContain("Znasz jakiegoś Krzysztofa?");
     expect(svg).toContain("DZIŚ IMIENINY · 4 GRUDNIA");
     expect(svg).toContain("dla niego");
-    expect(svg).toContain("29,99 zł");
+    expect(svg).toContain("stolatci.pl");
+    expect(svg).not.toMatch(/zł|\d+,\d\d/);
   });
 });

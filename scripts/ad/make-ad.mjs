@@ -196,8 +196,7 @@ async function endCardPng(file) {
     ${ornament(cx, 790, 220)}
     <text x="${cx}" y="935" text-anchor="middle" font-family="${SERIF}" font-size="150" fill="url(#gold)">StoLatCi.pl</text>
     ${ornament(cx, 1010, 220)}
-    <text x="${cx}" y="1130" text-anchor="middle" font-family="${SERIF}" font-size="78" fill="${C.ivory}">29 zł</text>
-    <text x="${cx}" y="1210" text-anchor="middle" font-family="${ITALIC}" font-style="italic" font-size="46" fill="${C.goldLight}">gotowe zwykle w kilka minut</text>
+    <text x="${cx}" y="1130" text-anchor="middle" font-family="${ITALIC}" font-style="italic" font-size="46" fill="${C.goldLight}">gotowe zwykle w kilka minut</text>
   </svg>`;
   await sharp(Buffer.from(svg)).png().toFile(file);
 }

@@ -56,7 +56,6 @@ Ctrl+C kończy transmisję. YouTube po kilku minutach bez sygnału zamyka transm
 | `YOUTUBE_STREAM_KEY` | klucz transmisji z YouTube Studio |
 | `YOUTUBE_VERTICAL_STREAM_KEY` | opcjonalnie: klucz drugiej transmisji, pionowej (telefony). U góry „NA ŻYWO”, pod tym cały film 16:9, na dole reklama. Ok. 2× więcej wysyłania |
 | `CONCERT_VERTICAL_OUTPUT` | zamiast YouTube dla pionu: inny adres RTMP albo plik `.flv` (do testów) |
-| `CONCERT_PRICE` | cena w reklamie pionu, domyślnie „29,99 zł” |
 | `CONCERT_API` | adres strony, domyślnie `https://stolatci.pl` |
 | `CONCERT_OUTPUT` | zamiast YouTube: inny adres RTMP albo plik `.flv` (do testów) |
 | `CONCERT_IDLE_SECONDS` | ile trwa plansza „Za chwilę kolejne piosenki”, gdy nie ma czego grać (domyślnie 30) |
