@@ -98,17 +98,19 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [terms, setTerms] = useState(false);
   /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
   const [publish, setPublish] = useState(true);
-  /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it. */
+  /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it,
+   *  and it is hidden while the live stream is off. Asked again on reaching the summary. */
   const [concert, setConcert] = useState(false);
-  const [concertMode, setConcertMode] = useState<"open" | "paused" | "hidden">("open");
+  const [concertMode, setConcertMode] = useState<"open" | "paused" | "hidden">("hidden");
+  const atSummary = step === SUMMARY;
   useEffect(() => {
     if (admin) return;
     let live = true;
-    fetch("/api/concert/option").then((r) => r.json())
+    fetch("/api/concert/option", { cache: "no-store" }).then((r) => r.json())
       .then((d: { mode?: "open" | "paused" | "hidden" }) => { if (live && d.mode) setConcertMode(d.mode); })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [admin]);
+  }, [admin, atSummary]);
   const concertOn = concert && concertMode === "open";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

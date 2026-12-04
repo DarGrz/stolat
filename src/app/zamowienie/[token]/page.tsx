@@ -76,8 +76,10 @@ export default async function OrderStatusPage({
   const pendingPreview = order && order.paymentStatus === "pending" && !order.createdByAdmin
     ? {
         previewUrl: order.assets?.audioPreview ? await signedStorageUrl(order.assets.audioPreview, 60 * 60 * 24).catch(() => null) : null,
-        preparing: Boolean(order.musicJob || order.songPreview?.startedAt)
-          || (!order.songPreview?.skipped && placedWithin(order.createdAt, 10 * 60 * 1000)),
+        preparing: process.env.SONG_PREVIEW !== "false" && !order.songPreview?.skipped && (order.songPreview?.attempts ?? 0) < 3
+          && (Boolean(order.musicJob || order.songPreview?.startedAt) || placedWithin(order.createdAt, 10 * 60 * 1000)),
+        startedAt: new Date(order.createdAt).getTime(),
+        publicFilm: order.allowPublicDistribution,
         forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
       }
     : null;
@@ -170,7 +172,7 @@ export default async function OrderStatusPage({
               </div>
 
               {pendingPreview && (
-                <SongPreviewOffer {...pendingPreview} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} />
+                <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} />
               )}
               <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />
             </div>

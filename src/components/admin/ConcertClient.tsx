@@ -82,6 +82,7 @@ export function ConcertClient({ films, control, plays, channelId }: { films: Con
             <span className="admin-muted text-sm font-semibold ml-2">
               {control?.heartbeatAt ? `ostatni sygnał ${time(control.heartbeatAt)}` : "jeszcze nie łączył się"}
             </span>
+            {!online && <span className="block text-sm font-semibold text-[var(--muted,#6a5459)]">Opcja „Koncert Życzeń” jest teraz ukryta w formularzu zamówienia (wraca sama ok. 15 s po starcie transmisji).</span>}
           </h2>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="admin-secondary px-4 py-2 text-sm" disabled={busy !== null}

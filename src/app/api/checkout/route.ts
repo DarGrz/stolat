@@ -12,7 +12,7 @@ import { metaClickId, parseEntry } from "@/lib/attribution";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
 import { performanceForMotif } from "@/lib/motif-performance";
-import { getConcertOptionMode } from "@/lib/concert-option";
+import { getOfferedConcertMode } from "@/lib/concert-option";
 
 function cookie(request: Request, name: string): string | undefined {
   const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -55,9 +55,9 @@ export async function POST(request: Request) {
         );
       }
     }
-    // "Koncert Życzeń" paused from the panel (too many songs waiting): the form shows it grey.
-    if (input.concert && (await getConcertOptionMode().catch(() => "open")) !== "open") {
-      return NextResponse.json({ error: "Koncert Życzeń chwilowo nie przyjmuje zgłoszeń — odznacz tę opcję, aby zamówić piosenkę." }, { status: 409 });
+    // "Koncert Życzeń" paused from the panel (too many songs waiting) or the live stream is off.
+    if (input.concert && (await getOfferedConcertMode().catch(() => "hidden")) !== "open") {
+      return NextResponse.json({ error: "Koncert Życzeń chwilowo nie przyjmuje zgłoszeń (transmisja jest wyłączona) — odśwież stronę i zamów piosenkę bez tej opcji." }, { status: 409 });
     }
     // The customer clicks who the song is for; the names table gives the right forms of the name.
     const known = input.recipientType ? lookupName(input.recipientName, genderOf(input.recipientType)) : null;
@@ -113,6 +113,14 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+
+    // First the order page ("Nagrywamy piosenkę…" with the payment button and, a minute or
+    // two later, the first 30 s of the song); the payment opens from there (/api/checkout/resume).
+    // Coming back from the payment with the browser's back button lands there too, not on the
+    // home page. CHECKOUT_DIRECT_PAYMENT=true goes straight to the payment as before.
+    if (process.env.CHECKOUT_DIRECT_PAYMENT !== "true" && process.env.SONG_PREVIEW !== "false") {
+      return NextResponse.json({ orderId: order.id, checkoutUrl: `/zamowienie/${encodeURIComponent(rawToken)}`, mode: "order_page" });
+    }
 
     // PAYMENT_PROVIDER=payu sends every customer to PayU's page (BLIK, cards, transfers);
     // otherwise Stripe. One button for the customer either way.
