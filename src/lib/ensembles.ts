@@ -90,7 +90,10 @@ export const ENSEMBLE_LAYOUT = "The lettering stack fills the left half of the f
 export const ENSEMBLE_VERTICAL = "Layout from the top: the recipient line as the huge hero lettering in the upper part, then the musicians in the centre of the frame, seen from the waist up and large, then the remaining lettering on a cream brush-stroke banner, ending no lower than two thirds of the image height. Below that only the musicians' bodies and instruments and small gift decorations in the bottom corners, with no lettering, because karaoke subtitles are added there. The musicians: {{performers}} Every one of them plays their instrument, nobody holds a microphone; joyful, natural faces, never a caricature. {{anatomy}} Their instruments and hands never cover any lettering; every line is readable at thumbnail size.";
 
 /** How musicians move in the card animation (they play, they do not sing). */
-export const ENSEMBLE_MOVE = "They stay on their side of the frame and play their instruments with lively, rhythmic movements and joyful faces, swaying to the music, and never move over the lettering. Keep the karaoke area unobstructed.";
+export const ENSEMBLE_MOVE = "They stay on their side of the frame and play their instruments with lively, rhythmic movements, swaying to the music, and never move over the lettering. Nobody sings or speaks: their mouths stay closed in a warm smile (wind players keep their lips on the mouthpiece), with no lip movement at all; only their hands, arms, heads and bodies move. Keep the karaoke area unobstructed.";
+
+/** The end of the musicians' animation, for a smooth loop (they keep playing, never start singing). */
+export const ENSEMBLE_FINISH = "By the final seconds, the musicians have settled into gentle, continuous playing suitable for looping, mouths still closed.";
 
 export function ensembleSpec(performance: Performance | undefined): EnsembleSpec | undefined {
   return performance?.ensemble ? ENSEMBLES[performance.ensemble] : undefined;

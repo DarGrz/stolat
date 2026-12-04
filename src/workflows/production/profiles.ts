@@ -1,4 +1,4 @@
-import { ENSEMBLE_LAYOUT, ENSEMBLE_MOVE, ENSEMBLE_VERTICAL, ensembleSpec } from "@/lib/ensembles";
+import { ENSEMBLE_FINISH, ENSEMBLE_LAYOUT, ENSEMBLE_MOVE, ENSEMBLE_VERTICAL, ensembleSpec } from "@/lib/ensembles";
 import { createHash } from "crypto";
 import type { Performance, RecipientType } from "@/types/order";
 import type { SceneRole } from "@/workflows/production/timeline";
@@ -299,7 +299,7 @@ export function buildAnimationPrompt(
     p.objects,
     p.keepText,
     p.lockCamera,
-    p.finish,
+    performance.ensemble ? ENSEMBLE_FINISH : p.finish,
     p.noNewText,
     direction,
   ].filter(Boolean).join(" ");
