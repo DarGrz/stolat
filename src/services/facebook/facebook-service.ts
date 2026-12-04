@@ -150,3 +150,15 @@ export async function finishFacebookReel(
     }
   }
 }
+
+/** A photo post on the Page from a public image URL. Returns the post id. */
+export async function publishFacebookPhoto(config: FacebookConfig, input: { imageUrl: string; caption: string }): Promise<string> {
+  const result = await postJson(`${GRAPH}/${config.pageId}/photos`, graphRequest(config, {
+    url: input.imageUrl,
+    message: input.caption,
+    published: true,
+  }), true);
+  const id = result.post_id ?? result.id;
+  if (typeof id !== "string") throw new FacebookPublishError("Facebook nie zwrócił identyfikatora posta.", true);
+  return id;
+}

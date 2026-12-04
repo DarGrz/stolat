@@ -259,6 +259,12 @@ let paused = false;
 let interrupt = null;
 /** What plays now: "song" (card or film), "pause" (the break card) or "idle". */
 let showing = "idle";
+/** The admin's switch-off timer: the stream ends at that time. A time already past when this
+ *  streamer started is an old timer and is ignored, so starting again later just works. */
+const STARTED_AT = Date.now();
+/** Exit code for "ended by the timer": the Mac app does not restart the streamer after it. */
+const TIMER_EXIT = 3;
+let exitCode = 0;
 async function heartbeatLoop() {
   if (TEST_FILES.length) return;
   while (!stopping) {
@@ -271,6 +277,13 @@ async function heartbeatLoop() {
       });
       if (res.ok) {
         const state = await res.json();
+        const stop = state.stopAt ? Date.parse(state.stopAt) : NaN;
+        if (stop > STARTED_AT && Date.now() >= stop && !stopping) {
+          log(`timer z panelu: koniec transmisji (${new Date(stop).toLocaleTimeString("pl-PL")})`);
+          exitCode = TIMER_EXIT;
+          void shutdown();
+          return;
+        }
         const wasPaused = paused;
         paused = Boolean(state.paused);
         if (paused && !wasPaused) {
@@ -345,7 +358,10 @@ async function main() {
   await shutdown();
 }
 
+let shuttingDown = false;
 async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   stopping = true;
   feeder?.kill("SIGTERM");
   if (vertical) {
@@ -361,7 +377,7 @@ async function shutdown() {
   }
   await fs.rm(WORK, { recursive: true, force: true });
   log("koniec");
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 for (const signal of ["SIGTERM", "SIGINT"]) {

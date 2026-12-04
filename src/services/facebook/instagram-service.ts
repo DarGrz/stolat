@@ -81,3 +81,33 @@ export async function publishInstagramReel(
   }
   return published.id;
 }
+
+/**
+ * A 9:16 picture as an Instagram story (the feed takes 4:5 at most). Stories carry no caption.
+ * Returns the Instagram media id.
+ */
+export async function publishInstagramStoryImage(config: InstagramConfig, imageUrl: string, options: { pollMs?: number; maxWaitMs?: number } = {}): Promise<string> {
+  const container = await postJson(`${GRAPH}/${config.accountId}/media`, graphRequest(config, {
+    media_type: "STORIES",
+    image_url: imageUrl,
+  }), false, "Instagram");
+  if (typeof container.id !== "string" || !/^\d+$/.test(container.id)) {
+    throw new FacebookPublishError("Instagram nie zwrócił identyfikatora kontenera.", false);
+  }
+  const started = Date.now();
+  for (;;) {
+    const status = await postJson(`${GRAPH}/${container.id}?fields=status_code`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${config.accessToken}` },
+    }, false, "Instagram");
+    if (status.status_code === "FINISHED") break;
+    if (status.status_code === "ERROR" || status.status_code === "EXPIRED") {
+      throw new FacebookPublishError(`Instagram nie przetworzył obrazu (${status.status_code}).`, false);
+    }
+    if (Date.now() - started > (options.maxWaitMs ?? 60_000)) throw new FacebookPublishError("Instagram przetwarza obraz zbyt długo.", false);
+    await sleep(options.pollMs ?? 3_000);
+  }
+  const published = await postJson(`${GRAPH}/${config.accountId}/media_publish`, graphRequest(config, { creation_id: container.id }), true, "Instagram");
+  if (typeof published.id !== "string") throw new FacebookPublishError("Instagram nie potwierdził publikacji relacji.", true);
+  return published.id;
+}

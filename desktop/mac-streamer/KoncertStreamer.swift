@@ -25,20 +25,27 @@ enum Keys {
       let name = line[..<eq].trimmingCharacters(in: .whitespaces)
       var value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
       if value.hasPrefix("\"") && value.hasSuffix("\"") && value.count >= 2 { value = String(value.dropFirst().dropLast()) }
-      if keyNames.contains(name) { out[name] = value }
+      // Also accepted: YOUTUBE_STREAM_KEY_PION (the vertical key under its .env.local name).
+      let key = name == "YOUTUBE_STREAM_KEY_PION" ? "YOUTUBE_VERTICAL_STREAM_KEY" : name
+      if keyNames.contains(key) { out[key] = value }
     }
     return out
   }
 
+  /// The app's own keys; a key never set there is taken from the project's .env.local if it is on this Mac
+  /// (a field cleared in Klucze stays empty, so the vertical stream can be switched off).
   static func load() -> [String: String] {
-    if let text = try? String(contentsOf: file, encoding: .utf8) { return parse(text) }
+    var keys = (try? String(contentsOf: file, encoding: .utf8)).map(parse) ?? [:]
     let project = Bundle.main.object(forInfoDictionaryKey: "KoncertProjectEnv") as? String ?? ""
     if let text = try? String(contentsOfFile: project, encoding: .utf8) {
       let found = parse(text)
-      if !found.isEmpty { save(found) }
-      return found
+      let missing = found.filter { keys[$0.key] == nil }  // an emptied field stays off
+      if !missing.isEmpty {
+        keys.merge(missing) { _, new in new }
+        save(keys)
+      }
     }
-    return [:]
+    return keys
   }
 
   static func save(_ keys: [String: String]) {
@@ -279,6 +286,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     startedAt = nil
     vertical = false
     log("— streamer zakończony (kod \(status)) —")
+    // Code 3: the switch-off timer from Admin → Koncert ended the stream; it stays off.
+    if status == 3 {
+      wanted = false
+      log("Wyłączony timerem z panelu (Admin → Koncert).")
+    }
     if wanted {
       nowLabel.stringValue = "Streamer się zatrzymał — uruchamiam ponownie za 10 s…"
       DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in

@@ -253,6 +253,9 @@
 .wizard .motif-extra { position: absolute; top: -11px; right: 12px; transform: rotate(7deg); padding: 4px 11px; border-radius: 7px; background: linear-gradient(135deg,#f9e08a,#d4a23c 55%,#b07d1e); color: #4a1309; font-size: 14px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 8px #6835144d, inset 0 1px 0 #fff7; border: 1px solid #a8761c; white-space: nowrap; pointer-events: none; }
 .wizard .motif-extra-note { text-align: center; font-size: 14px; color: #6b5a4a; margin: -4px 0 12px; }
 .wizard .wizard-next { width: 100%; margin-top: 12px; }
+/* "Dalej" / "Pomiń" between steps: light, so only the final payment button is burgundy. */
+.song-form .step-button { background: #fffaf1; color: var(--wine); border: 1.5px solid #d4a65a; box-shadow: 0 2px 6px #6b29180f; }
+.song-form .step-button:hover { background: #fdf0dc; filter: none; }
 .song-form.wizard { gap: 14px; }
 .wizard label > input, .wizard label > .notes { margin-top: 6px !important; }
 

@@ -21,6 +21,11 @@ export interface ConcertFilm {
 }
 
 const ONLINE_MS = 30_000;
+/** "3 h 12 min" / "8 min". */
+const left = (ms: number) => {
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+};
 const time = (iso: string) => new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export function ConcertClient({ films, control, plays, channelId }: { films: ConcertFilm[]; control: ConcertControl | null; plays: ConcertPlay[]; channelId: string | null }) {
@@ -40,6 +45,9 @@ export function ConcertClient({ films, control, plays, channelId }: { films: Con
   const online = control?.heartbeatAt ? now - new Date(control.heartbeatAt).getTime() < ONLINE_MS : false;
   const paused = Boolean(control?.pausedAt);
   const [preview, setPreview] = useState(false);
+  const [timerHours, setTimerHours] = useState(24);
+  const stopMs = control?.stopAt ? new Date(control.stopAt).getTime() : 0;
+  const timerOn = stopMs > now;
   const playing = control?.playingOrderId ? byId.get(control.playingOrderId) : undefined;
   const queue = films.filter((f) => f.customer && f.concert && !f.plays && !f.excluded).sort((a, b) => a.deliveredAt.localeCompare(b.deliveredAt));
 
@@ -89,6 +97,25 @@ export function ConcertClient({ films, control, plays, channelId }: { films: Con
           </div>
         </div>
         {paused && <p className="text-sm font-semibold text-amber-700">⏸ Pauza od {time(control!.pausedAt!)} — na transmisji plansza przerwy, kolejka czeka.</p>}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {timerOn ? <>
+            <span className="font-semibold">⏱ Transmisja wyłączy się sama o {time(control!.stopAt!)} <span className="admin-muted">(za {left(stopMs - now)})</span></span>
+            <button type="button" className="admin-secondary px-3 py-1 text-xs" disabled={busy !== null}
+              onClick={() => send("timer", { action: "timer", hours: null }, "Timer wyłączony — transmisja trwa, aż ją zatrzymasz.")}>
+              {busy === "timer" ? "…" : "Anuluj timer"}
+            </button>
+          </> : <>
+            <label htmlFor="concert-timer" className="font-semibold">⏱ Wyłącz transmisję za</label>
+            <select id="concert-timer" className="admin-field px-2 py-1 text-sm" value={timerHours} onChange={(e) => setTimerHours(Number(e.target.value))}>
+              {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => <option key={h} value={h}>{h} h</option>)}
+            </select>
+            <button type="button" className="admin-secondary px-3 py-1 text-xs" disabled={busy !== null}
+              onClick={() => send("timer", { action: "timer", hours: timerHours }, `Timer ustawiony — streamer zakończy transmisję za ${timerHours} h.`)}>
+              {busy === "timer" ? "…" : "Ustaw timer"}
+            </button>
+            {control?.stopAt && <span className="admin-muted text-xs">ostatnio wyłączona timerem o {time(control.stopAt)}</span>}
+          </>}
+        </div>
         <p className="text-sm">
           <b>Teraz gra:</b>{" "}
           {online && control?.playingOrderId

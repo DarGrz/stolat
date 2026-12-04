@@ -12,6 +12,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY tsconfig.json ./
 COPY src ./src
+# Fonts of the "Dziś imieniny" cards (drawn by resvg).
+COPY assets/fonts ./assets/fonts
 COPY workers/production-runner ./workers/production-runner
 COPY workers/video-renderer ./workers/video-renderer
 

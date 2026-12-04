@@ -124,8 +124,28 @@ export async function setConcertPaused(paused: boolean): Promise<void> {
   if (error) throw new Error(`Nie udało się ${paused ? "zatrzymać" : "wznowić"} koncertu: ${error.message} — czy migracja 0015_concert_pause.sql jest uruchomiona?`);
 }
 
-/** The streamer's heartbeat with the film it plays now; returns the admin's last skip and the pause. */
-export async function concertHeartbeat(playing?: { orderId: string; since: string } | null): Promise<{ skipRequestedAt: string | null; paused: boolean }> {
+/** Kept in site_settings (migration 0016), so no new column is needed. */
+const STOP_KEY = "concert_stop_at";
+/** Longest timer the admin can set. */
+export const CONCERT_TIMER_MAX_HOURS = 24;
+
+/** When the concert switches itself off (ISO), or null: no timer. */
+async function stopAt(): Promise<string | null> {
+  const { data, error } = await db().from("site_settings").select("value").eq("key", STOP_KEY).maybeSingle();
+  const value = (data as { value?: unknown } | null)?.value;
+  return !error && typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
+/** Sets the switch-off timer: the stream ends `hours` from now (1–24); null removes the timer. */
+export async function setConcertTimer(hours: number | null): Promise<string | null> {
+  const at = hours === null ? null : new Date(Date.now() + hours * 3_600_000).toISOString();
+  const { error } = await db().from("site_settings").upsert({ key: STOP_KEY, value: at, updated_at: new Date().toISOString() });
+  if (error) throw new Error(`Nie udało się ustawić timera: ${error.message} — czy migracja 0016_site_settings.sql jest uruchomiona?`);
+  return at;
+}
+
+/** The streamer's heartbeat with the film it plays now; returns the admin's last skip, the pause and the switch-off time. */
+export async function concertHeartbeat(playing?: { orderId: string; since: string } | null): Promise<{ skipRequestedAt: string | null; paused: boolean; stopAt: string | null }> {
   const { data, error } = await db().from("concert_control")
     .upsert({
       id: 1,
@@ -135,7 +155,8 @@ export async function concertHeartbeat(playing?: { orderId: string; since: strin
     })
     .select("skip_requested_at").single();
   if (error) throw new Error(`Nie udało się zapisać stanu koncertu: ${error.message}`);
-  return { skipRequestedAt: data?.skip_requested_at ?? null, paused: Boolean(await pausedAt()) };
+  const [paused, stop] = await Promise.all([pausedAt(), stopAt()]);
+  return { skipRequestedAt: data?.skip_requested_at ?? null, paused: Boolean(paused), stopAt: stop };
 }
 
 export interface ConcertControl {
@@ -144,6 +165,8 @@ export interface ConcertControl {
   playingOrderId: string | null;
   playingSince: string | null;
   pausedAt: string | null;
+  /** The switch-off timer (ISO), or null. */
+  stopAt: string | null;
 }
 
 export async function concertControl(): Promise<ConcertControl> {
@@ -156,6 +179,7 @@ export async function concertControl(): Promise<ConcertControl> {
     playingOrderId: data?.playing_order_id ?? null,
     playingSince: data?.playing_since ?? null,
     pausedAt: await pausedAt(),
+    stopAt: await stopAt(),
   };
 }
 

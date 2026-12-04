@@ -62,6 +62,8 @@ const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 const REMINDERS_EVERY_MS = 5 * 60 * 1000;
 /** Planned films of the series ("Seria filmów") whose time has come. */
 const SERIES_EVERY_MS = 60 * 1000;
+/** "Dziś imieniny" posts: cards made from 4:00, each published at its time. */
+const NAMEDAY_EVERY_MS = 60 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
@@ -76,6 +78,7 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   let lastReminders = 0;
   let lastSeries = 0;
   let seriesMissing = false;
+  let lastNameday = 0;
 
   const track = (work: Promise<void>) => {
     running.add(work);
@@ -133,6 +136,13 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
             if (/film_series_items/.test(String(err))) { seriesMissing = true; console.warn("[runner] film series off (no table film_series_items)"); }
             else console.error("[runner] series film failed:", err);
           }));
+      }
+      if (Date.now() - lastNameday > NAMEDAY_EVERY_MS) {
+        lastNameday = Date.now();
+        // Loaded on demand: the card renderer brings native modules (resvg, sharp).
+        track(import("@/lib/nameday-posts/runner")
+          .then((m) => m.runNamedayPosts())
+          .catch((err) => console.error("[runner] nameday posts failed:", err)));
       }
       if (Date.now() - lastHeartbeat > 60_000) {
         lastHeartbeat = Date.now();

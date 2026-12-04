@@ -225,7 +225,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
             <input value={customOccasion} onChange={(e) => setCustomOccasion(e.target.value)}
               placeholder="Np. obrona dyplomu" maxLength={100} />
           </label>
-          <button className="wine-button">Dalej</button>
+          <button className="wine-button step-button">Dalej</button>
         </div>}
         {occasion && occasion !== "Inna okazja" && <NextButton />}
       </fieldset>}
@@ -252,7 +252,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <label>{ageLabel}
           <input type="number" inputMode="numeric" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} />
         </label>
-        <button className="wine-button">Dalej</button>
+        <button className="wine-button step-button">Dalej</button>
       </>}
 
       {step === 3 && <>
@@ -265,7 +265,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           <span className="notes"><textarea maxLength={400} value={notes} onChange={(e) => setNotes(e.target.value)}
             placeholder={`Np. pasje, cechy, wspólne wspomnienia, za co ${female ? "ją" : "go"} cenisz…`} /><small>{notes.length} / 400</small></span>
         </label>
-        <button className="wine-button">{sender.trim() || notes.trim() ? "Dalej" : "Pomiń"}</button>
+        <button className="wine-button step-button">{sender.trim() || notes.trim() ? "Dalej" : "Pomiń"}</button>
       </>}
 
       {step === 4 && <fieldset>
@@ -390,5 +390,5 @@ function Row({ label, value, onEdit }: { label: string; value: ReactNode; onEdit
 
 /** Shown under a choice that is already made (e.g. after "Wstecz"): go on without clicking it again. */
 function NextButton() {
-  return <button className="wine-button wizard-next">Dalej</button>;
+  return <button className="wine-button step-button wizard-next">Dalej</button>;
 }

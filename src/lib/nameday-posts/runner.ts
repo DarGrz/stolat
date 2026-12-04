@@ -1,0 +1,124 @@
+import { facebookConfig, publishFacebookPhoto } from "@/services/facebook/facebook-service";
+import { instagramConfig, publishInstagramStoryImage } from "@/services/facebook/instagram-service";
+import { signedStorageUrl, uploadToStorage } from "@/lib/storage";
+import type { NamedayGender } from "@/lib/namedays";
+import { backgroundPrompt, generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
+import { composeBackground, renderNamedayCard } from "./card";
+import {
+  LATE_LIMIT_MIN, PREPARE_FROM_HOUR, getNamedayDay, getNamedaySettings, namedayCaption, plannedCards,
+  saveNamedayDay, setNamedaySettings, slotMinutes, warsawNow, type NamedayCard, type NamedayDay,
+} from "./index";
+
+/**
+ * The runner's part of "Dziś imieniny" (it has sharp, the fonts and no time limit):
+ * makes the day's cards from 4:00 and publishes each one at its time. Called every minute.
+ */
+
+const fileName = (c: Pick<NamedayCard, "slot" | "name">) =>
+  `${c.slot.replace(":", "-")}-${c.name.toLocaleLowerCase("pl-PL").normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-")}.png`;
+
+/** Makes the day's backgrounds and cards and saves them (nothing is published here). */
+export async function prepareNamedayDay(date: string): Promise<NamedayDay> {
+  const dayKey = date.slice(5);
+  const planned = plannedCards(date);
+  const mood = [seasonMood(dayKey), holidayMood(dayKey, Number(date.slice(0, 4))), weatherMood(await warsawWeather())].filter(Boolean).join(" ");
+  const genders = [...new Set(planned.map((c) => c.gender))] as NamedayGender[];
+  const backgrounds = new Map<NamedayGender, Buffer>();
+  await Promise.all(genders.map(async (g) => {
+    backgrounds.set(g, await composeBackground(await generateBackground(backgroundPrompt(g, mood))));
+  }));
+  const cards: NamedayCard[] = [];
+  for (const c of planned) {
+    const png = await renderNamedayCard(backgrounds.get(c.gender)!, c.name, c.gender, dayKey);
+    const image = await uploadToStorage(`video/nameday/${date}/${fileName(c)}`, png, "image/png");
+    cards.push({ ...c, image, state: "ready" });
+  }
+  const day: NamedayDay = { date, dayKey, mood, preparedAt: new Date().toISOString(), cards };
+  await saveNamedayDay(day);
+  return day;
+}
+
+/** Posts one card: a photo on the Facebook Page and a story on Instagram (each if switched on). */
+async function publishCard(card: NamedayCard): Promise<Pick<NamedayCard, "facebookPostId" | "instagramId">> {
+  if (!card.image) throw new Error("Brak obrazu karty.");
+  const url = await signedStorageUrl(card.image, 3600);
+  if (!url) throw new Error("Nie udało się przygotować linku do obrazu.");
+  const fb = facebookConfig();
+  const ig = instagramConfig();
+  if (!fb && !ig) throw new Error("Publikacja na Facebooku i Instagramie jest wyłączona (FACEBOOK_PUBLISH_ENABLED / INSTAGRAM_PUBLISH_ENABLED).");
+  const out: Pick<NamedayCard, "facebookPostId" | "instagramId"> = {};
+  const errors: string[] = [];
+  if (fb && !card.facebookPostId) {
+    try { out.facebookPostId = await publishFacebookPhoto(fb, { imageUrl: url, caption: namedayCaption(card.name, card.gender) }); }
+    catch (e) { errors.push(`Facebook: ${e instanceof Error ? e.message : e}`); }
+  }
+  if (ig && !card.instagramId) {
+    try { out.instagramId = await publishInstagramStoryImage(ig, url); }
+    catch (e) { errors.push(`Instagram: ${e instanceof Error ? e.message : e}`); }
+  }
+  if (errors.length) throw Object.assign(new Error(errors.join(" · ")), { partial: out });
+  return out;
+}
+
+let busy = false;
+
+/** One step: prepare the day if it is time (or the admin asked), then publish what is due. */
+export async function runNamedayPosts(now = new Date()): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    const settings = await getNamedaySettings();
+    const { date, hour, minutes } = warsawNow(now);
+    let day = await getNamedayDay(date);
+
+    const asked = Boolean(settings.prepareRequestedAt);
+    if (asked || (settings.enabled && !day && hour >= PREPARE_FROM_HOUR)) {
+      if (asked) await setNamedaySettings({ prepareRequestedAt: null });
+      // A fresh preparation keeps what was already published today.
+      const published = (day?.cards ?? []).filter((c) => c.state === "published");
+      try {
+        day = await prepareNamedayDay(date);
+        if (published.length) {
+          day.cards = day.cards.map((c) => published.find((p) => p.slot === c.slot && p.name === c.name) ?? c);
+          await saveNamedayDay(day);
+        }
+        console.log(`[nameday] ${date}: ${day.cards.map((c) => `${c.slot} ${c.name}`).join(", ") || "brak imion"}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[nameday] ${date} prepare failed:`, message);
+        await saveNamedayDay({ date, dayKey: date.slice(5), mood: "", preparedAt: new Date().toISOString(), cards: [], error: message.slice(0, 300) });
+        return;
+      }
+    }
+    if (!settings.enabled || !day) return;
+
+    for (const card of day.cards) {
+      if (card.state !== "ready") continue;
+      const late = minutes - slotMinutes(card.slot);
+      if (late < 0) continue;
+      if (late > LATE_LIMIT_MIN) {
+        card.state = "skipped";
+        card.error = "Za późno (runner nie działał o tej godzinie).";
+        await saveNamedayDay(day);
+        continue;
+      }
+      card.state = "publishing";
+      await saveNamedayDay(day);
+      try {
+        Object.assign(card, await publishCard(card), { state: "published", publishedAt: new Date().toISOString(), error: undefined });
+        console.log(`[nameday] ${card.slot} ${card.name}: opublikowano`);
+      } catch (error) {
+        const partial = (error as { partial?: Partial<NamedayCard> }).partial ?? {};
+        Object.assign(card, partial, {
+          state: partial.facebookPostId || partial.instagramId ? "published" : "failed",
+          publishedAt: new Date().toISOString(),
+          error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+        });
+        console.error(`[nameday] ${card.slot} ${card.name}:`, card.error);
+      }
+      await saveNamedayDay(day);
+    }
+  } finally {
+    busy = false;
+  }
+}

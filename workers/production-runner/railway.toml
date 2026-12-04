@@ -4,7 +4,7 @@
 builder = "DOCKERFILE"
 dockerfilePath = "workers/production-runner/Dockerfile"
 # Rebuild only when the code the runner uses changes.
-watchPatterns = ["/src/**", "/workers/production-runner/**", "/package.json", "/package-lock.json", "/tsconfig.json"]
+watchPatterns = ["/src/**", "/assets/fonts/**", "/workers/production-runner/**", "/package.json", "/package-lock.json", "/tsconfig.json"]
 
 [deploy]
 restartPolicyType = "ALWAYS"
