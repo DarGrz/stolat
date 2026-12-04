@@ -43,9 +43,12 @@ export function singerExtraGrosze(motif?: string): number {
   return motif && motif in SINGER_EXTRA_GROSZE ? SINGER_EXTRA_GROSZE[motif as keyof typeof SINGER_EXTRA_GROSZE] : 0;
 }
 
-/** What an order costs: the song, plus the singers when chosen. */
-export function orderPriceGrosze(motif?: string): number {
-  return APP_CONFIG.priceGrosze + singerExtraGrosze(motif);
+/** "Koncert Życzeń": the song also plays on our YouTube live stream. */
+export const CONCERT_EXTRA_GROSZE = 999;
+
+/** What an order costs: the song, plus the singers when chosen, plus the concert when chosen. */
+export function orderPriceGrosze(motif?: string, concert = false): number {
+  return APP_CONFIG.priceGrosze + singerExtraGrosze(motif) + (concert ? CONCERT_EXTRA_GROSZE : 0);
 }
 
 /** "29,99 zł", with a no-break space: the price never splits between two lines. */

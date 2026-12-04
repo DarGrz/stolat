@@ -119,6 +119,8 @@ export interface OrderRecord {
   motif?: { kind: OrderMotif; text?: string };
   /** Created in the admin panel without payment (demo / promo film). */
   createdByAdmin?: boolean;
+  /** Paid "Koncert Życzeń" extra: the film goes into the live stream's queue. */
+  concert?: boolean;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */
   subscribeButton?: boolean;
   /** AI configuration version this order is produced with (snapshot at production start). */

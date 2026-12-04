@@ -6,6 +6,8 @@ import { orderStore } from "@/lib/orders-store";
 import { concertControl, concertLabel, isConcertEligible, listConcertExcluded, listConcertPlays } from "@/lib/concert";
 import { ConcertClient, type ConcertFilm } from "@/components/admin/ConcertClient";
 import { getYouTubeChannelId } from "@/services/youtube/youtube-service";
+import { ConcertOptionSwitch } from "@/components/admin/ConcertOptionSwitch";
+import { getConcertOptionMode } from "@/lib/concert-option";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Koncert życzeń", robots: { index: false, follow: false } };
@@ -15,12 +17,13 @@ export default async function AdminConcertPage() {
   const admin = await getAuthenticatedAdminUser();
   if (!admin) redirect("/admin/login");
 
-  const [orders, controlOrError, plays, excluded, channelId] = await Promise.all([
+  const [orders, controlOrError, plays, excluded, channelId, optionMode] = await Promise.all([
     orderStore.listAllAsync(),
     concertControl().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
     listConcertPlays(500).catch(() => []),
     listConcertExcluded().catch(() => new Set<string>()),
     getYouTubeChannelId().catch(() => null),
+    getConcertOptionMode().catch(() => "open" as const),
   ]);
 
   const control = controlOrError instanceof Error ? null : controlOrError;
@@ -35,6 +38,7 @@ export default async function AdminConcertPage() {
     id: o.id,
     ...concertLabel(o),
     customer: !o.createdByAdmin,
+    concert: Boolean(o.concert),
     deliveredAt: o.emailSentAt ?? o.updatedAt ?? o.createdAt,
     plays: playCount.get(o.id) ?? 0,
     lastPlayedAt: lastPlayed.get(o.id) ?? null,
@@ -49,11 +53,12 @@ export default async function AdminConcertPage() {
           <div>
             <p className="admin-muted break-all text-sm font-semibold">StoLatCi.pl Admin · {admin.email}</p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Koncert życzeń</h1>
-            <p className="admin-muted text-sm mt-1">Transmisja 24/7 na YouTube. Najpierw nowe filmy klientów (jeszcze nie grane), potem losowe starsze.</p>
+            <p className="admin-muted text-sm mt-1">Transmisja 24/7 na YouTube. Najpierw opłacone zgłoszenia „Koncert Życzeń” (+9,99 zł), potem losowe starsze.</p>
           </div>
           <Link href="/admin" className="admin-secondary px-4 py-2 text-sm">← Zamówienia</Link>
         </header>
         {error && <p className="admin-card rounded-xl p-4 text-sm text-red-700">{error} — czy migracja 0013_concert.sql jest uruchomiona?</p>}
+        <ConcertOptionSwitch mode={optionMode} waiting={films.filter((f) => f.customer && f.concert && !f.plays && !f.excluded).length} />
         <ConcertClient
           films={films}
           control={control}

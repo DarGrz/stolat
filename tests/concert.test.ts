@@ -43,13 +43,19 @@ describe("isConcertEligible", () => {
 });
 
 describe("pickConcertSong", () => {
-  it("plays new customer films first, the oldest delivered first", () => {
+  it("plays paid concert songs first, the oldest delivered first", () => {
     const old = film({ createdByAdmin: true });
-    const later = film({ emailSentAt: "2026-12-02T10:00:00Z" });
-    const earlier = film({ emailSentAt: "2026-12-01T10:00:00Z" });
-    const pick = pickConcertSong([old, later, earlier], [], new Set());
+    const unpaid = film({ emailSentAt: "2026-11-30T10:00:00Z" });
+    const later = film({ concert: true, emailSentAt: "2026-12-02T10:00:00Z" });
+    const earlier = film({ concert: true, emailSentAt: "2026-12-01T10:00:00Z" });
+    const pick = pickConcertSong([old, unpaid, later, earlier], [], new Set());
     expect(pick).toEqual({ order: earlier, source: "queue" });
-    expect(pickConcertSong([old, later, earlier], [{ orderId: earlier.id }], new Set())?.order).toBe(later);
+    expect(pickConcertSong([old, unpaid, later, earlier], [{ orderId: earlier.id }], new Set())?.order).toBe(later);
+  });
+
+  it("films without the concert extra only fill in at random", () => {
+    const a = film();
+    expect(pickConcertSong([a], [], new Set(), () => 0)).toEqual({ order: a, source: "random" });
   });
 
   it("with an empty queue plays a random film not among the recent plays", () => {

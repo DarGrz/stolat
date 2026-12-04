@@ -12,6 +12,7 @@ import { metaClickId, parseEntry } from "@/lib/attribution";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
 import { performanceForMotif } from "@/lib/motif-performance";
+import { getConcertOptionMode } from "@/lib/concert-option";
 
 function cookie(request: Request, name: string): string | undefined {
   const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -54,6 +55,10 @@ export async function POST(request: Request) {
         );
       }
     }
+    // "Koncert Życzeń" paused from the panel (too many songs waiting): the form shows it grey.
+    if (input.concert && (await getConcertOptionMode().catch(() => "open")) !== "open") {
+      return NextResponse.json({ error: "Koncert Życzeń chwilowo nie przyjmuje zgłoszeń — odznacz tę opcję, aby zamówić piosenkę." }, { status: 409 });
+    }
     // The customer clicks who the song is for; the names table gives the right forms of the name.
     const known = input.recipientType ? lookupName(input.recipientName, genderOf(input.recipientType)) : null;
     const orderId = randomUUID();
@@ -83,7 +88,8 @@ export async function POST(request: Request) {
       invoiceType: input.invoiceType,
       companyName: input.companyName,
       nip: input.nip || undefined,
-      amountGrosze: orderPriceGrosze(input.motif),
+      amountGrosze: orderPriceGrosze(input.motif, input.concert),
+      concert: input.concert || undefined,
       currency: APP_CONFIG.currency,
       paymentStatus: "pending",
       fulfillmentStatus: "awaiting_payment",

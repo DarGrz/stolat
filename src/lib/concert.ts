@@ -32,8 +32,8 @@ export function isConcertEligible(order: OrderRecord): boolean {
 const deliveredAt = (o: OrderRecord) => o.emailSentAt ?? o.updatedAt ?? o.createdAt;
 
 /**
- * The next film: the oldest customer film never played, else a random one not among the
- * recent plays. `plays` is newest first; `random` is injectable for tests.
+ * The next film: the oldest film with the paid "Koncert Życzeń" extra never played, else a
+ * random one not among the recent plays. `plays` is newest first; `random` is injectable for tests.
  */
 export function pickConcertSong(
   orders: OrderRecord[],
@@ -44,7 +44,7 @@ export function pickConcertSong(
   const pool = orders.filter((o) => isConcertEligible(o) && !excluded.has(o.id));
   if (!pool.length) return null;
   const played = new Set(plays.map((p) => p.orderId));
-  const queue = pool.filter((o) => !o.createdByAdmin && !played.has(o.id))
+  const queue = pool.filter((o) => o.concert && !o.createdByAdmin && !played.has(o.id))
     .sort((a, b) => deliveredAt(a).localeCompare(deliveredAt(b)));
   if (queue.length) return { order: queue[0], source: "queue" };
 

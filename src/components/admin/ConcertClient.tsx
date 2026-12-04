@@ -11,6 +11,8 @@ export interface ConcertFilm {
   recipient: string;
   details: string;
   customer: boolean;
+  /** Paid "Koncert Życzeń" extra. */
+  concert: boolean;
   deliveredAt: string;
   plays: number;
   lastPlayedAt: string | null;
@@ -39,7 +41,7 @@ export function ConcertClient({ films, control, plays, channelId }: { films: Con
   const paused = Boolean(control?.pausedAt);
   const [preview, setPreview] = useState(false);
   const playing = control?.playingOrderId ? byId.get(control.playingOrderId) : undefined;
-  const queue = films.filter((f) => f.customer && !f.plays && !f.excluded).sort((a, b) => a.deliveredAt.localeCompare(b.deliveredAt));
+  const queue = films.filter((f) => f.customer && f.concert && !f.plays && !f.excluded).sort((a, b) => a.deliveredAt.localeCompare(b.deliveredAt));
 
   const send = async (key: string, body: object, done: string) => {
     setBusy(key);

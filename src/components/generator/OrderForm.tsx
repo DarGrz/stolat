@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
-import { APP_CONFIG, FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
+import { APP_CONFIG, CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
 import { readConsent } from "@/lib/consent";
@@ -98,6 +98,18 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [terms, setTerms] = useState(false);
   /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
   const [publish, setPublish] = useState(true);
+  /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it. */
+  const [concert, setConcert] = useState(false);
+  const [concertMode, setConcertMode] = useState<"open" | "paused" | "hidden">("open");
+  useEffect(() => {
+    if (admin) return;
+    let live = true;
+    fetch("/api/concert/option").then((r) => r.json())
+      .then((d: { mode?: "open" | "paused" | "hidden" }) => { if (live && d.mode) setConcertMode(d.mode); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [admin]);
+  const concertOn = concert && concertMode === "open";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -163,7 +175,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
             ...details, email: email.trim(),
             acceptTerms: terms, acceptImmediateDelivery: terms,
             facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
-            allowPublicDistribution: terms, wantsInvoice: false,
+            allowPublicDistribution: terms, wantsInvoice: false, concert: concertOn,
             entry: window.__slcEntry,
             marketing: readConsent()?.marketing === true,
           }),
@@ -331,13 +343,20 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         </> : <>
         <div className="order-product">
           <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
-          {singerExtraGrosze(motif) > 0 && <>
-            <p className="order-line"><span>Piosenka z teledyskiem</span><span>{formatPricePln(APP_CONFIG.priceGrosze)}</span></p>
-            <p className="order-line"><span>{isMusician(motif) ? `Dodatek: muzycy (${musicians.find((m) => m.value === motif)?.label.toLowerCase()})` : `Dodatek: wokaliści (${singers.find((m) => m.value === motif)?.label.toLowerCase()})`}</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>
-          </>}
-          <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln(orderPriceGrosze(motif))} brutto</b></p>
+          {(singerExtraGrosze(motif) > 0 || concertOn) && <p className="order-line"><span>Piosenka z teledyskiem</span><span>{formatPricePln(APP_CONFIG.priceGrosze)}</span></p>}
+          {singerExtraGrosze(motif) > 0 && <p className="order-line"><span>{isMusician(motif) ? `Dodatek: muzycy (${musicians.find((m) => m.value === motif)?.label.toLowerCase()})` : `Dodatek: wokaliści (${singers.find((m) => m.value === motif)?.label.toLowerCase()})`}</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>}
+          {concertOn && <p className="order-line"><span>Dodatek: Koncert Życzeń</span><span>+{formatPricePln(CONCERT_EXTRA_GROSZE)}</span></p>}
+          <p className="order-price"><span>Do zapłaty jednorazowo</span><b>{formatPricePln(orderPriceGrosze(motif, concertOn))} brutto</b></p>
           <p className="order-note">Bez dodatkowych opłat i subskrypcji. Płatność: BLIK, szybki przelew, karta, Google Pay lub Apple Pay.</p>
         </div>
+        {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" ? " unavailable" : ""}`}>
+          <input type="checkbox" checked={concertOn} disabled={concertMode !== "open"} onChange={(e) => setConcert(e.target.checked)} />
+          <span><b>Dodaj do Koncertu Życzeń · +{formatPricePln(CONCERT_EXTRA_GROSZE)}</b>
+            {concertMode === "paused"
+              ? <small>Chwilowo za dużo zgłoszeń — opcja niedostępna. Piosenkę możesz zamówić normalnie.</small>
+              : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń.</small>}
+          </span>
+        </label>}
         <label>Twój adres e-mail *
           <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="Tu wyślemy link do teledysku" />
@@ -346,7 +365,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         </>}
         {error && <p role="alert">{error}</p>}
-        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln(orderPriceGrosze(motif))}`}</button>
+        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln(orderPriceGrosze(motif, concertOn))}`}</button>
       </>}
     </div>
 

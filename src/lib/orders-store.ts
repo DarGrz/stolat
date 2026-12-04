@@ -55,6 +55,7 @@ type DbProductionRow = {
     recipientType?: OrderRecord["recipientType"];
     performance?: OrderRecord["performance"];
     createdByAdmin?: boolean;
+    concert?: boolean;
     subscribeButton?: boolean;
     aiConfig?: OrderRecord["aiConfig"];
     cardLines?: OrderRecord["cardLines"];
@@ -108,6 +109,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     recipientType: extra.recipientType,
     performance: extra.performance,
     createdByAdmin: extra.createdByAdmin,
+    concert: extra.concert,
     subscribeButton: extra.subscribeButton,
     aiConfig: extra.aiConfig,
     cardLines: extra.cardLines,
@@ -211,6 +213,7 @@ async function persistToSupabase(order: OrderRecord): Promise<void> {
             recipientType: order.recipientType,
             performance: order.performance,
             createdByAdmin: order.createdByAdmin,
+            concert: order.concert,
             subscribeButton: order.subscribeButton,
             aiConfig: order.aiConfig,
             cardLines: order.cardLines,

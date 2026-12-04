@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { signForLink } from "@/lib/security/crypto";
-import { APP_CONFIG, singerExtraGrosze } from "@/lib/config";
+import { APP_CONFIG, CONCERT_EXTRA_GROSZE, singerExtraGrosze } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { createPayUOrder, payuConfig } from "@/services/payments/payu";
@@ -9,17 +9,20 @@ import type { Ensemble, OrderRecord } from "@/types/order";
 
 const SINGERS: Record<string, string> = { mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet mężczyzna i kobieta", zespol: "zespół" };
 
-/** The lines of the payment: the song, and the singers as a separate extra when chosen. */
-export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif">): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
+/** The lines of the payment: the song, then each extra chosen (singers or musicians, the concert). */
+export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif" | "concert">): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
   const kind = order.motif?.kind;
-  const extra = singerExtraGrosze(kind);
-  if (kind && extra > 0 && order.amountGrosze > extra) {
-    return [
-      { name: APP_CONFIG.productName, amountGrosze: order.amountGrosze - extra },
-      kind in ENSEMBLES
-        ? { name: `Dodatek: Muzycy w teledysku (${ENSEMBLES[kind as Ensemble].label.toLowerCase()})`, amountGrosze: extra, extra: true }
-        : { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: extra, extra: true },
-    ];
+  const singers = singerExtraGrosze(kind);
+  const extras: Array<{ name: string; amountGrosze: number; extra: true }> = [];
+  if (kind && singers > 0) {
+    extras.push(kind in ENSEMBLES
+      ? { name: `Dodatek: Muzycy w teledysku (${ENSEMBLES[kind as Ensemble].label.toLowerCase()})`, amountGrosze: singers, extra: true }
+      : { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: singers, extra: true });
+  }
+  if (order.concert) extras.push({ name: "Dodatek: Koncert Życzeń (piosenka na żywo na YouTube)", amountGrosze: CONCERT_EXTRA_GROSZE, extra: true });
+  const total = extras.reduce((sum, line) => sum + line.amountGrosze, 0);
+  if (extras.length && order.amountGrosze > total) {
+    return [{ name: APP_CONFIG.productName, amountGrosze: order.amountGrosze - total }, ...extras];
   }
   return [{ name: APP_CONFIG.productName, amountGrosze: order.amountGrosze }];
 }

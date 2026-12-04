@@ -80,6 +80,8 @@ export const createOrderSchema = z
       error: "Potwierdź zgodę na publikację teledysku i fragmentu na Facebooku.",
     }),
     allowPublicDistribution: z.boolean().default(false),
+    /** Paid extra: the song also plays on the "Koncert Życzeń" live stream. */
+    concert: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
     if (data.motifText && (/@|https?:|www\./i.test(data.motifText) || /(\d[\s-]?){7,}/.test(data.motifText))) {
