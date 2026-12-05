@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MusicalNoteIcon } from "@heroicons/react/24/outline";
 import { pollOrderStatus } from "./OrderStatusClient";
 import { PreviewPlayer } from "./PreviewPlayer";
 import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
@@ -123,7 +124,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
       {previewUrl ? (
         <>
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała 🎵</p>
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
             <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]">Posłuchaj początku piosenki {forWhom}</h2>
           </div>
           <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" />
@@ -136,7 +137,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
         <>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
-            <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]">🎵 Nagrywamy piosenkę {forWhom}…</h2>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]"><MusicalNoteIcon className="mr-1.5 inline-block h-6 w-6 -translate-y-0.5 text-[#b66a19]" aria-hidden="true" />Nagrywamy piosenkę {forWhom}…</h2>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0e0d2]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Nagrywanie piosenki">
             <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
