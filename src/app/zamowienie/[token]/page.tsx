@@ -147,7 +147,7 @@ export default async function OrderStatusPage({
             <span>StoLatCi.pl</span>
           </Link>
           <Link href="/#zamow" className="rounded-full bg-gradient-to-b from-[#a53d50] via-[#74162d] to-[#510c21] px-4 py-2.5 text-center text-xs font-bold text-[#fffaf3] shadow-md hover:brightness-110 sm:px-6 sm:text-sm">
-            Zamów piosenkę
+            Stwórz piosenkę
           </Link>
         </nav>
       </header>

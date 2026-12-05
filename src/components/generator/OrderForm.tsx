@@ -249,7 +249,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
   return <form ref={formRef} className="song-form wizard" id="zamow" onSubmit={submit}>
-    <h2><GiftIcon /> Zamów swoją piosenkę</h2>
+    <h2><MusicalNoteIcon /> Stwórz swoją piosenkę</h2>
     <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
       {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
     </div>

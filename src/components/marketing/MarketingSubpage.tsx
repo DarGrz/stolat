@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowRightIcon, MusicalNoteIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { PaymentStrip } from "@/components/marketing/PaymentStrip";
-import { formatPricePln } from "@/lib/config";
 import "./landing.css";
 
 interface MarketingSubpageProps {
@@ -26,7 +25,7 @@ export function MarketingSubpage({ title, lead, children, showCta = true }: Mark
             <p className="subpage-lead">{lead}</p>
             {showCta && (
               <Link href="/#zamow" className="wine-button">
-                <MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon />
+                <MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon />
               </Link>
             )}
           </div>
@@ -35,7 +34,7 @@ export function MarketingSubpage({ title, lead, children, showCta = true }: Mark
         {showCta && (
           <section className="gift-banner">
             <div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div>
-            <Link href="/#zamow" className="wine-button"><MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon /></Link>
+            <Link href="/#zamow" className="wine-button"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></Link>
           </section>
         )}
       </main>

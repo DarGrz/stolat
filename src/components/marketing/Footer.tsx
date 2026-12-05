@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { MusicalNoteIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
 import { Logo } from "@/components/ui/Logo";
-import { APP_CONFIG, LEGAL_ADDRESS, LEGAL_ENTITY, formatPricePln } from "@/lib/config";
+import { APP_CONFIG, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 
 export function Footer() {
@@ -40,7 +40,7 @@ export function Footer() {
           </h2>
           <Link href="/#zamow" className="btn-gold px-7 py-3.5 text-base sm:text-lg">
             <MusicalNoteIcon className="h-5 w-5" />
-            <span>Stwórz piosenkę za {formatPricePln()}</span>
+            <span>Stwórz piosenkę</span>
             <ChevronRightIcon className="h-5 w-5" />
           </Link>
           <p className="text-sm text-[#e8c98b]/90">

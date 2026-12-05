@@ -6,7 +6,6 @@ import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
-import { formatPricePln } from "@/lib/config";
 import "./landing.css";
 
 const script = Dancing_Script({ subsets: ["latin", "latin-ext"], weight: "700", display: "swap", variable: "--script" });
@@ -28,7 +27,7 @@ const reviews = [
   { name: "Ania", photo: "ania", caption: "Piosenka na rocznicę", quote: "Profesjonalnie, szybko i z ogromnym wyczuciem. Prezent, który naprawdę robi wrażenie!" },
 ];
 function OrderLink() {
-  return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon /></a>;
+  return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>;
 }
 
 export function LandingPage({ payments }: { payments?: React.ReactNode }) {

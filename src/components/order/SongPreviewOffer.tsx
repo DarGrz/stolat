@@ -105,7 +105,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
           Nie otrzymaliśmy płatności w ciągu 48 godzin, więc piosenka {forWhom} została usunięta. Możesz zamówić nową w kilka minut.
         </p>
         <Link href="/#zamow" className="inline-flex items-center justify-center rounded-full bg-[#66102a] px-7 py-3.5 text-base font-bold text-[#fffaf3] no-underline hover:bg-[#7d1734]">
-          Zamów piosenkę od nowa →
+          Stwórz piosenkę od nowa →
         </Link>
       </section>
     );
