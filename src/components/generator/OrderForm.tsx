@@ -332,7 +332,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <div className="occasions motifs">
           {shownMotifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
             onClick={() => pick(() => setMotif(value))}>
-            <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Gratis</small>}</span>
+            <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Oferta świąteczna</small>}</span>
           </button>)}
           <button type="button" aria-pressed={isCharacter(motif) || openingCharacters} className="wide"
             onClick={() => {
@@ -352,9 +352,8 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <div className="occasions motifs">
           {characters.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
             onClick={() => pick(() => setMotif(value))}>
-            <span><Icon />{label}{!admin && (singerExtraGrosze(value) > 0
-              ? <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>
-              : isChristmasMotif(value) && <small className="motif-extra">Gratis</small>)}</span>
+            {/* Characters are included in the price: no badges (an extra, if ever priced again, still shows). */}
+            <span><Icon />{label}{!admin && singerExtraGrosze(value) > 0 && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
           </button>)}
         </div>
         {isCharacter(motif) && <NextButton />}

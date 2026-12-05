@@ -24,18 +24,18 @@ export const APP_CONFIG = {
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "spiewam@stolatci.pl",
   siteUrl: resolveSiteUrl(),
   productName: "Personalizowana piosenka z animowanym teledyskiem",
-  priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 3999),
+  priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 9900),
   currency: "PLN" as const,
-  termsVersion: "2026-12-05",
+  termsVersion: "2026-12-06",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 
-/** The singers in the film are a paid extra (lip-synced singing costs us more): one singer, or two and more. */
+/** Extras for the characters in the film. Since the 99 zł price (terms 2026-12-06) every singer and
+ *  musician is included; the table stays so a character can be priced again. */
 export const SINGER_EXTRA_GROSZE = {
-  mezczyzna: 0, kobieta: 1000, duet: 1500, zespol: 1500,
-  // Musicians on the card (no lip-sync): bands +15 zł, one performer +10 zł.
-  orkiestra_deta: 1500, orkiestra_gornicza: 1500, gorale: 1500, folk: 1500, akordeon: 1000, kot: 1000,
-  // Christmas characters (December only): free.
+  mezczyzna: 0, kobieta: 0, duet: 0, zespol: 0,
+  orkiestra_deta: 0, orkiestra_gornicza: 0, gorale: 0, folk: 0, akordeon: 0, kot: 0,
+  // Christmas characters (December only).
   mikolaj: 0, trzej_krolowie: 0,
 } as const;
 export const SINGER_MOTIFS = Object.keys(SINGER_EXTRA_GROSZE) as Array<keyof typeof SINGER_EXTRA_GROSZE>;

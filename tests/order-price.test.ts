@@ -3,39 +3,31 @@ import { APP_CONFIG, orderPriceGrosze } from "@/lib/config";
 import { paymentLines } from "@/lib/payment-session";
 
 describe("orderPriceGrosze", () => {
-  it("adds nothing for the man, 10 zł for the woman and 15 zł for a duet or a band", () => {
+  it("costs 99 zł by default", () => {
+    if (!process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE) expect(APP_CONFIG.priceGrosze).toBe(9900);
+  });
+
+  it("includes every singer, musician and motif in the price", () => {
     const base = APP_CONFIG.priceGrosze;
-    expect(orderPriceGrosze("mezczyzna")).toBe(base);
-    expect(orderPriceGrosze("kobieta")).toBe(base + 1000);
-    expect(orderPriceGrosze("duet")).toBe(base + 1500);
-    expect(orderPriceGrosze("zespol")).toBe(base + 1500);
-    for (const m of [undefined, "tort", "balony", "niespodzianka", "wlasny"]) expect(orderPriceGrosze(m)).toBe(base);
+    for (const m of [undefined, "tort", "balony", "niespodzianka", "wlasny", "mezczyzna", "kobieta", "duet", "zespol", "orkiestra_deta", "akordeon", "kot", "mikolaj"]) {
+      expect(orderPriceGrosze(m)).toBe(base);
+    }
   });
 
   it("adds 9,99 zł for the concert", () => {
     expect(orderPriceGrosze("tort", true)).toBe(APP_CONFIG.priceGrosze + 999);
-    expect(orderPriceGrosze("duet", true)).toBe(APP_CONFIG.priceGrosze + 1500 + 999);
+    expect(orderPriceGrosze("duet", true)).toBe(APP_CONFIG.priceGrosze + 999);
   });
 });
 
 describe("paymentLines", () => {
-  it("shows the singers as a separate extra", () => {
-    const lines = paymentLines({ amountGrosze: orderPriceGrosze("duet"), motif: { kind: "duet" } });
-    expect(lines).toHaveLength(2);
-    expect(lines[0].amountGrosze).toBe(APP_CONFIG.priceGrosze);
-    expect(lines[1]).toMatchObject({ extra: true, amountGrosze: 1500 });
-    expect(lines[1].name).toContain("Wokaliści");
-  });
-
-  it("shows the concert as its own extra, next to the singers", () => {
+  it("shows the concert as its own extra", () => {
     const lines = paymentLines({ amountGrosze: orderPriceGrosze("duet", true), motif: { kind: "duet" }, concert: true });
-    expect(lines.map((l) => l.amountGrosze)).toEqual([APP_CONFIG.priceGrosze, 1500, 999]);
-    expect(lines[2].name).toContain("Koncert Życzeń");
-    expect(paymentLines({ amountGrosze: orderPriceGrosze("tort", true), motif: { kind: "tort" }, concert: true }).map((l) => l.amountGrosze))
-      .toEqual([APP_CONFIG.priceGrosze, 999]);
+    expect(lines.map((l) => l.amountGrosze)).toEqual([APP_CONFIG.priceGrosze, 999]);
+    expect(lines[1].name).toContain("Koncert Życzeń");
   });
 
-  it("keeps one line without singers", () => {
-    expect(paymentLines({ amountGrosze: APP_CONFIG.priceGrosze, motif: { kind: "tort" } })).toEqual([{ name: APP_CONFIG.productName, amountGrosze: APP_CONFIG.priceGrosze }]);
+  it("keeps one line with singers, as they are included", () => {
+    expect(paymentLines({ amountGrosze: APP_CONFIG.priceGrosze, motif: { kind: "duet" } })).toEqual([{ name: APP_CONFIG.productName, amountGrosze: APP_CONFIG.priceGrosze }]);
   });
 });
