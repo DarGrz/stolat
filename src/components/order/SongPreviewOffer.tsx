@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MusicalNoteIcon } from "@heroicons/react/24/outline";
 import { pollOrderStatus } from "./OrderStatusClient";
+import type { Perk } from "@/lib/perks-test";
 import { PreviewPlayer } from "./PreviewPlayer";
 import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
 
@@ -19,8 +20,10 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
+  /** The perks this order sees (A/B test, lib/perks-test). */
+  perks: Perk[];
   /** Unpaid for 48 hours: switched off, the song deleted. */
   expired: boolean;
   /** The film goes on our YouTube channel (the customer agreed): it can be shared with a link. */
@@ -96,12 +99,8 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   // What the customer gets, to read while the song is being recorded.
   const perks = (
     <ul className="list-disc space-y-2 pl-5 text-[15px] leading-snug text-[#38282a] marker:text-[#b66a19]">
-      {/* The link plays at once because the film is on our channel (the customer agreed). */}
-      {publicFilm && (
-        <li><strong>Łatwo wyślesz, nawet przez SMS.</strong> Wystarczy jeden link, bez pobierania i logowania.</li>
-      )}
-      <li><strong>Podarujesz prawdziwe emocje.</strong> Osobista piosenka to wyjątkowy prezent, który zaskoczy i wzruszy bliską osobę.</li>
-      <li><strong>Pamiątka na całe życie.</strong> Piosenka i teledysk pozostaną z Wami na zawsze. Możecie do nich wracać w każdej chwili.</li>
+      {/* The one-link perk only when the film goes on our channel (it plays from there at once). */}
+      {perkList.filter((p) => publicFilm || !p.link).map((p) => <li key={p.lead}><strong>{p.lead}</strong> {p.text}</li>)}
     </ul>
   );
 

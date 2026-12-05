@@ -6,6 +6,7 @@ import { GiftIcon } from "@heroicons/react/24/outline";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 import { OrderStatusClient } from "@/components/order/OrderStatusClient";
 import { ReviewRotator } from "@/components/order/ReviewRotator";
+import { PERK_VARIANTS, perksVariantFor } from "@/lib/perks-test";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
@@ -85,6 +86,7 @@ export default async function OrderStatusPage({
           && (Boolean(order.musicJob || order.songPreview?.startedAt) || placedWithin(order.createdAt, 10 * 60 * 1000)),
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
+        perks: PERK_VARIANTS[perksVariantFor(order.id)].perks,
         expired: order.fulfillmentStatus === "cancelled" || !placedWithin(order.createdAt, 48 * 60 * 60 * 1000),
         forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
         summary: {
