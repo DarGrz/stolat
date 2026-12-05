@@ -32,6 +32,8 @@ export interface NamedayCard {
   /** Paid ad made from this card (ads.ts), paused after its day. */
   adId?: string;
   adPaused?: boolean;
+  /** The campaign goal the ad was made for (ads.ts GOAL); an ad of an earlier goal is made again. */
+  adGoal?: string;
   adError?: string;
 }
 

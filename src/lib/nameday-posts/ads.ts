@@ -218,8 +218,12 @@ export async function runNamedayAds(today: NamedayDay | null, hour: number, earl
 
     if (!s.enabled || !today || hour < ADS_START_HOUR) return;
     for (const card of today.cards) {
-      if (card.adId || card.adError || !card.image) continue;
+      // A card whose ad belongs to the earlier (other-goal, paused) campaign gets one in this one.
+      const current = card.adId && card.adGoal === GOAL;
+      if (current || (card.adError && card.adGoal === GOAL) || !card.image) continue;
       try {
+        card.adError = undefined;
+        card.adGoal = GOAL;
         card.adId = await createCardAd(cfg, adsetId, today.date, card);
         console.log(`[nameday-ads] ${today.date} ${card.name}: reklama ${card.adId}`);
       } catch (e) {
