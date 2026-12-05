@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pollOrderStatus } from "./OrderStatusClient";
+import { PreviewPlayer } from "./PreviewPlayer";
 import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
 
 /** Time scale of the progress bar: the song is usually ready 100–120 s after the order, when the
@@ -69,7 +70,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
   const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
-  const payLabel = `Odbierz całą piosenkę – ${price}`;
+  const payLabel = `Odbierz piosenkę i teledysk za ${price}`;
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -94,13 +95,12 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   // What the customer gets, to read while the song is being recorded.
   const perks = (
     <ul className="list-disc space-y-2 pl-5 text-[15px] leading-snug text-[#38282a] marker:text-[#b66a19]">
+      {/* The link plays at once because the film is on our channel (the customer agreed). */}
       {publicFilm && (
-        <li><strong>Wyślesz go jednym linkiem.</strong> SMS-em albo w komunikatorze, a bliska osoba od razu obejrzy klip, bez pobierania i logowania.</li>
+        <li><strong>Łatwo wyślesz, nawet przez SMS.</strong> Wystarczy jeden link, bez pobierania i logowania.</li>
       )}
-      {publicFilm && (
-        <li><strong>Posłucha cała rodzina.</strong> Ten sam link wyślesz do rodzinnej grupy, a wszyscy zobaczą piosenkę {forWhom}.</li>
-      )}
-      <li><strong>Pliki na zawsze.</strong> Teledysk i piosenka przyjdą na Twój e-mail, zwykle w kilka minut po płatności.</li>
+      <li><strong>Podarujesz prawdziwe emocje.</strong> Osobista piosenka to wyjątkowy prezent, który zaskoczy i wzruszy bliską osobę.</li>
+      <li><strong>Pamiątka na całe życie.</strong> Piosenka i teledysk pozostaną z Wami na zawsze. Możecie do nich wracać w każdej chwili.</li>
     </ul>
   );
 
@@ -126,9 +126,9 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
             <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała 🎵</p>
             <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]">Posłuchaj początku piosenki {forWhom}</h2>
           </div>
-          <audio controls preload="metadata" className="w-full" src={previewUrl} aria-labelledby="odsluch-title" />
-          <p className="text-sm leading-relaxed text-[#38282a]">
-            To pierwsze 30 sekund. Po opłaceniu dostaniesz całą piosenkę z teledyskiem e-mailem, zwykle w kilka minut.
+          <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" />
+          <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
+            To pierwsze 30 sekund. Podoba się? <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, zanim znikną.</strong>
           </p>
           {perks}
         </>
@@ -157,10 +157,12 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
           {perks}
         </>
       )}
-      {showOffer && orderSummary}
+      {/* The summary stands right above the button that places the order with an obligation to pay:
+          above "Zapłać" in our form, or above the button to the payment site when there is no form. */}
+      {showOffer && (paying || !stripeKey) && orderSummary}
       {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
-        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel={`Zapłać ${price}`} onError={onPayError} />
+        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} />
       ) : (
         <>
           {payError && <p role="alert" className="rounded-xl border border-[#e8b4b4] bg-[#fff1f1] p-3 text-sm text-[#8a1c1c]">{payError}</p>}
@@ -171,7 +173,8 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
           <p className="text-xs text-[#6a5459]">{methods}</p>
         </>
       )}
-      {showOffer && stripeKey && (
+      {/* A way out if our payment form fails: only once it is open. */}
+      {showOffer && stripeKey && (paying || payError) && (
         <p className="text-xs text-[#6a5459]">
           Problem z płatnością? <a href={`${payUrl}&hosted=1`} className="underline text-[#66102a]">Zapłać na stronie operatora płatności</a>.
         </p>

@@ -33,7 +33,7 @@ export function MarketingSubpage({ title, lead, children, showCta = true }: Mark
         <div className="gift-wrap subpage-content">{children}</div>
         {showCta && (
           <section className="gift-banner">
-            <div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div>
+            <div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Stwórz piosenkę z teledyskiem już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div>
             <Link href="/#zamow" className="wine-button"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></Link>
           </section>
         )}
