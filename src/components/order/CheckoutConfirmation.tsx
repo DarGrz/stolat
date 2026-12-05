@@ -25,12 +25,16 @@ export function CheckoutConfirmation({ eventId, amountGrosze }: { eventId: strin
             const response = await fetch(`/api/checkout/purchase-event?e=${eventId}`, { method: "POST", signal: AbortSignal.timeout(3000) });
             if (!response.ok) throw new Error(`Pomiar zakupu HTTP ${response.status}`);
             const result: { claimed: boolean } = await response.json();
-            if (result.claimed && active && readConsent()?.marketing) {
-              pixel("trackSingle", META_PIXEL_ID, "Purchase", {
-                value: amountGrosze / 100,
-                currency: "PLN",
-              }, { eventID: eventId });
-              // Google Tag Manager: the same single purchase, for Google Ads (PMax) and GA4.
+            if (result.claimed && active) {
+              // Meta Pixel only with marketing consent.
+              if (readConsent()?.marketing) {
+                pixel("trackSingle", META_PIXEL_ID, "Purchase", {
+                  value: amountGrosze / 100,
+                  currency: "PLN",
+                }, { eventID: eventId });
+              }
+              // Google Tag Manager: the same single purchase, for Google Ads (PMax) and GA4. Without
+              // consent Consent Mode keeps it a cookieless ping, which Google uses to model conversions.
               window.dataLayer?.push({ ecommerce: null });
               window.dataLayer?.push({
                 event: "purchase",

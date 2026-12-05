@@ -107,7 +107,9 @@ export function CookieConsent() {
   return (
     <>
       <MetaPixel allowed={Boolean(consent?.marketing)} />
-      {tagsAllowed && GTM_ID && (
+      {/* Consent Mode v2 (advanced): GTM always loads; until consent its Google tags stay "denied"
+          (no cookies, cookieless pings only), so Google sees the tag and models conversions. */}
+      {GTM_ID && (
         <Script id="gtm" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');`}
         </Script>
