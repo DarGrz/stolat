@@ -1,5 +1,5 @@
 import { facebookConfig, publishFacebookPhoto } from "@/services/facebook/facebook-service";
-import { instagramConfig, publishInstagramStoryImage } from "@/services/facebook/instagram-service";
+import { resolveInstagramConfig, publishInstagramStoryImage } from "@/services/facebook/instagram-service";
 import { signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { NamedayGender } from "@/lib/namedays";
 import { backgroundPrompt, generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
@@ -45,7 +45,7 @@ async function publishCard(card: NamedayCard): Promise<Pick<NamedayCard, "facebo
   const url = await signedStorageUrl(card.image, 3600);
   if (!url) throw new Error("Nie udało się przygotować linku do obrazu.");
   const fb = facebookConfig();
-  const ig = instagramConfig();
+  const ig = await resolveInstagramConfig();
   if (!fb && !ig) throw new Error("Publikacja na Facebooku i Instagramie jest wyłączona (FACEBOOK_PUBLISH_ENABLED / INSTAGRAM_PUBLISH_ENABLED).");
   const out: Pick<NamedayCard, "facebookPostId" | "instagramId"> = {};
   const errors: string[] = [];

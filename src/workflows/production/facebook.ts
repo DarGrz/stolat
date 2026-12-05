@@ -2,7 +2,7 @@ import { APP_CONFIG, FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
 import { signedStorageUrl } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { instagramConfig, publishInstagramReel, type InstagramConfig } from "@/services/facebook/instagram-service";
+import { resolveInstagramConfig, publishInstagramReel, type InstagramConfig } from "@/services/facebook/instagram-service";
 import { socialCaption, type SocialKind } from "@/lib/facebook-publication";
 import {
   facebookConfig,
@@ -66,12 +66,12 @@ async function updateUploading(orderId: string, kind: FacebookKind, values: Part
 }
 
 /** Configuration for the platform that publishes this kind, or null when it is switched off. */
-function platformConfig(kind: FacebookKind) {
-  return kind === "instagram" ? instagramConfig() : facebookConfig();
+async function platformConfig(kind: FacebookKind) {
+  return kind === "instagram" ? await resolveInstagramConfig() : facebookConfig();
 }
 
 export async function publishFacebookOrder(orderId: string, kind: FacebookKind): Promise<void> {
-  const config = platformConfig(kind);
+  const config = await platformConfig(kind);
   if (!config) return;
   const order = await loadFacebookOrder(orderId);
   if (!order || !eligibleForFacebook(order, kind)) return;
@@ -111,7 +111,7 @@ export async function publishFacebookOrder(orderId: string, kind: FacebookKind):
 }
 
 export async function retryFacebookPublication(orderId: string, kind: FacebookKind): Promise<boolean> {
-  if (!platformConfig(kind)) {
+  if (!(await platformConfig(kind))) {
     throw new Error(kind === "instagram" ? "Publikacja na Instagramie jest wyłączona." : "Publikacja na Facebooku jest wyłączona.");
   }
   const order = await loadFacebookOrder(orderId);

@@ -4,6 +4,7 @@ import { GRAPH } from "@/services/facebook/facebook-service";
 import type { NamedayGender } from "@/lib/namedays";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { NamedayCard, NamedayDay } from "./index";
+import { META_PIXEL_ID } from "@/lib/meta-pixel";
 
 /**
  * Paid "Dziś imieniny" ads: one campaign of our own ("StoLatCi.pl – Imieniny", traffic to the
@@ -180,6 +181,8 @@ async function createCardAd(cfg: AdsConfig, adsetId: string, date: string, card:
     name: `Imieniny ${date} ${card.slot} ${card.name}`,
     adset_id: adsetId,
     creative: { creative_id: String(creative.id) },
+    // Purchases from our Pixel (and the server's Conversions API) are counted for the ad.
+    tracking_specs: [{ "action.type": ["offsite_conversion"], fb_pixel: [META_PIXEL_ID] }],
     status: "ACTIVE",
   });
   return String(ad.id);

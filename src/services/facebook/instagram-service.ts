@@ -29,6 +29,27 @@ export function instagramConfig(): InstagramConfig | null {
   return { accountId, accessToken };
 }
 
+let linkedAccountId: string | undefined;
+
+/**
+ * instagramConfig, but when INSTAGRAM_ACCOUNT_ID is not set (the production runner lacked it)
+ * the Instagram account linked to the Facebook Page is used.
+ */
+export async function resolveInstagramConfig(): Promise<InstagramConfig | null> {
+  if (!instagramEnabled()) return null;
+  const accessToken = (process.env.INSTAGRAM_ACCESS_TOKEN || process.env.FACEBOOK_PAGE_ACCESS_TOKEN)?.trim();
+  const pageId = process.env.FACEBOOK_PAGE_ID?.trim();
+  if (!process.env.INSTAGRAM_ACCOUNT_ID?.trim() && accessToken && pageId && !linkedAccountId) {
+    const page = await postJson(`${GRAPH}/${pageId}?fields=instagram_business_account`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }, false, "Instagram").catch(() => null);
+    linkedAccountId = (page?.instagram_business_account as { id?: string } | undefined)?.id;
+  }
+  if (!process.env.INSTAGRAM_ACCOUNT_ID?.trim() && linkedAccountId && accessToken) return { accountId: linkedAccountId, accessToken };
+  return instagramConfig();
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
