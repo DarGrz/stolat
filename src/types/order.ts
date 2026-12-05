@@ -110,7 +110,11 @@ export interface OrderRecord {
    * payment reminder): when it was started, or why not. The song itself is in lyricsResult and
    * musicJob, the clip in assets.audioPreview.
    */
-  songPreview?: { startedAt?: string; skipped?: string; failedAt?: string; error?: string; attempts?: number };
+  songPreview?: {
+    startedAt?: string; skipped?: string; failedAt?: string; error?: string; attempts?: number;
+    /** What the customer did with the clip (for the funnel): first play, most seconds heard, first tap on the pay button. */
+    playedAt?: string; heardSeconds?: number; payClickedAt?: string;
+  };
   /**
    * The name from the names table at checkout: "dla kogo" for the card and the form the song
    * addresses. Missing for names outside the table (they are used as typed).

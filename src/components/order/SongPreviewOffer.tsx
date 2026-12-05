@@ -50,7 +50,14 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   const [paying, setPaying] = useState(Boolean(stripeKey && openPayment && !expired));
   const [payError, setPayError] = useState<string | null>(null);
   const onPayError = useCallback((message: string) => setPayError(message), []);
+  /** The funnel (play, seconds heard, pay tap): fire and forget, survives leaving the page. */
+  const tell = useCallback((event: "play" | "heard" | "pay", seconds?: number) => {
+    void fetch(`/api/orders/${token}/preview-event`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, seconds }), keepalive: true,
+    }).catch(() => {});
+  }, [token]);
   const startPayment = () => {
+    tell("pay");
     setPayError(null);
     setPaying(true);
     requestAnimationFrame(() => document.getElementById("platnosc")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -126,7 +133,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
             <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">Posłuchaj początku swojej piosenki</h2>
           </div>
-          <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" />
+          <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
             To pierwsze 30 sekund. Podoba się? <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, zanim znikną.</strong>
           </p>
@@ -169,7 +176,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
           {/* Right under the summary, on a phone too: the customer sees the button with the order. */}
           {stripeKey
             ? <button type="button" onClick={startPayment} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</button>
-            : <a href={payUrl} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</a>}
+            : <a href={payUrl} onClick={() => tell("pay")} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</a>}
           <p className="text-xs text-[#6a5459]">{methods}</p>
         </>
       )}

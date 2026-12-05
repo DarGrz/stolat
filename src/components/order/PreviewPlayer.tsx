@@ -10,19 +10,36 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  * The first 30 s of the customer's song as a 4:3 card: our gift picture, a big play button
  * and a bar to jump within the clip, instead of the browser's plain audio bar.
  */
-export function PreviewPlayer({ src, title, labelledBy }: { src: string; title: string; labelledBy?: string }) {
+/** `onListen`: the first play ("play"), then how far it got ("heard", every 5 s and on pause or end). */
+export function PreviewPlayer({ src, title, labelledBy, onListen }: {
+  src: string; title: string; labelledBy?: string; onListen?: (event: "play" | "heard", seconds?: number) => void;
+}) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [length, setLength] = useState(30);
+  const listen = useRef(onListen);
+  useEffect(() => { listen.current = onListen; });
 
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
-    const onTime = () => setTime(a.currentTime);
+    let played = false;
+    let reported = 0;
+    const report = () => {
+      const s = Math.floor(a.currentTime);
+      if (s > reported) { reported = s; listen.current?.("heard", s); }
+    };
+    const onTime = () => {
+      setTime(a.currentTime);
+      if (a.currentTime - reported >= 5) report();
+    };
     const onMeta = () => Number.isFinite(a.duration) && a.duration > 0 && setLength(a.duration);
-    const onPlay = () => setPlaying(true);
-    const onStop = () => setPlaying(false);
+    const onPlay = () => {
+      setPlaying(true);
+      if (!played) { played = true; listen.current?.("play"); }
+    };
+    const onStop = () => { setPlaying(false); report(); };
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("loadedmetadata", onMeta);
     a.addEventListener("play", onPlay);
