@@ -18,7 +18,7 @@ const audiences = [
 ];
 const steps = [
   { title: "Podaj szczegóły", Icon: PencilSquareIcon, text: "Wybierz okazję i opisz osobę, dla której tworzymy piosenkę." },
-  { title: "Tworzymy piosenkę", Icon: MusicalNoteIcon, text: "Przygotowujemy oryginalny tekst, muzykę i wokal." },
+  { title: "Tworzymy klip", Icon: MusicalNoteIcon, text: "Piszemy tekst, nagrywamy muzykę i wokal, a do tego składamy elegancki teledysk z dedykacją." },
   { title: "Odbierz i podaruj", Icon: GiftIcon, text: "Na e-mail dostaniesz link do teledysku na YouTube. Wyślij go bliskiej osobie lub obejrzyjcie klip razem." },
 ];
 const reviews = [
@@ -41,15 +41,15 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
           <Image className="hero-people" src="/images/hero-people.webp" width={941} height={436} alt="" priority sizes="100vw" />
           <div className="hero-copy"><p className="eyebrow">Piosenka z teledyskiem na prezent</p>
             <h1><span className="hero-title-wide">Piosenka z teledyskiem<br />i piękną dedykacją<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Piosenka i teledysk</span> <em>z dedykacją</em> <span>dla kogoś bliskiego</span><HeartIcon aria-hidden="true" /></span></h1>
-            <p className="intro">Nie musisz szukać idealnych słów. Kilka zdań o bliskiej osobie zamienimy w piosenkę z teledyskiem i piękną dedykacją na ekranie. Gotowy film wyślesz jednym linkiem — SMS-em lub w komunikatorze.</p>
+            <p className="intro">Nie dostajesz samego pliku z piosenką. Z kilku zdań o bliskiej osobie tworzymy cały klip: oryginalną piosenkę, elegancki teledysk i dedykację na ekranie. Gotowy film wyślesz jednym linkiem, SMS-em lub w komunikatorze.</p>
             <OrderLink />
-            <ul className="hero-perks"><li><MusicalNoteIcon />Piosenka z wokalem</li><li><PlayCircleIcon />Teledysk wideo</li><li><HeartIcon />Piękna dedykacja</li></ul>
+            <ul className="hero-perks"><li><PlayCircleIcon />Teledysk premium</li><li><MusicalNoteIcon />Piosenka z wokalem</li><li><HeartIcon />Dedykacja na ekranie</li></ul>
           </div>
       </div></section>
       <figure className="gift-wrap hero-quote"><span className="stars" aria-label="5 na 5 gwiazdek">★★★★★</span><q>„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</q></figure>
       <div className="gift-wrap order-wrap"><OrderForm /></div>
       <div className="gift-wrap sections">
-        <section id="jak"><h2 className="lined">Jak to działa?</h2><p className="subline">Zamówienie wyjątkowej, spersonalizowanej piosenki jest proste i szybkie.</p>
+        <section id="jak"><h2 className="lined">Jak to działa?</h2><p className="subline">Ty opisujesz bliską osobę, a my tworzymy cały klip z dedykacją.</p>
           <ol className="gift-steps">{steps.map(({title, Icon, text}, i) => <li key={title}><span className="medallion"><Icon /><b>{i + 1}</b></span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol>
         </section>
         <section id="dla-kogo"><h2 className="lined">Dla kogo tworzymy piosenki?</h2><p className="subline">Na każdą ważną okazję i dla bliskich, którzy zasługują na coś wyjątkowego.</p>
@@ -67,7 +67,7 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
           </div><div className="review-dots" aria-hidden="true">{reviews.map((r,i) => <i key={r.name} data-active={review === i} />)}</div>
         </section>
       </div>
-      <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div><OrderLink /></section>
+      <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Podaruj nie samą piosenkę, ale elegancki klip z dedykacją, do którego bliska osoba będzie wracać.</p></div><OrderLink /></section>
     </main>
     <SiteFooter payments={payments} />
   </div>;

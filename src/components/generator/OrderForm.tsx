@@ -379,7 +379,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>
         </> : <>
         <div className="order-product">
-          <p><b>Piosenka z teledyskiem</b> — tekst, muzyka i wokal stworzone {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
+          <p><b>Klip premium z dedykacją</b>: elegancki teledysk z piosenką, której tekst, muzykę i wokal tworzymy {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
           {(singerExtraGrosze(motif) > 0 || concertOn) && <p className="order-line"><span>Piosenka z teledyskiem</span><span>{formatPricePln(APP_CONFIG.priceGrosze)}</span></p>}
           {singerExtraGrosze(motif) > 0 && <p className="order-line"><span>{isMusician(motif) ? `Dodatek: muzycy (${musicians.find((m) => m.value === motif)?.label.toLowerCase()})` : `Dodatek: wokaliści (${singers.find((m) => m.value === motif)?.label.toLowerCase()})`}</span><span>+{formatPricePln(singerExtraGrosze(motif))}</span></p>}
           {concertOn && <p className="order-line"><span>Dodatek: Koncert Życzeń</span><span>+{formatPricePln(CONCERT_EXTRA_GROSZE)}</span></p>}

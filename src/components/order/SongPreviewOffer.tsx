@@ -76,7 +76,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
         <dt className="text-[#6a5459]">Dla</dt><dd className="font-bold text-[#66102a]">{summary.recipient}</dd>
         <dt className="text-[#6a5459]">Okazja</dt><dd className="font-semibold">{summary.occasion}</dd>
         {summary.mood && <><dt className="text-[#6a5459]">Nastrój</dt><dd className="font-semibold">{summary.mood}</dd></>}
-        <dt className="text-[#6a5459]">W cenie</dt><dd className="font-semibold">cała piosenka i teledysk z dedykacją, pliki na e-mail</dd>
+        <dt className="text-[#6a5459]">W cenie</dt><dd className="font-semibold">elegancki teledysk z całą piosenką i dedykacją, pliki na e-mail</dd>
       </dl>
       <p className="mt-3 flex items-baseline justify-between border-t border-[#e8d4c6] pt-3 text-[#66102a]">
         <span className="font-semibold">Do zapłaty</span><span className="text-xl font-bold">{price}</span>

@@ -26,7 +26,10 @@
 .wine-button svg { width: 1.15em; height: 1.15em; }
 .gift-hero { background: #f9eee3; overflow: clip; }
 .hero-pitch { position: relative; display: flex; flex-direction: column; justify-content: center; padding-block: clamp(24px, 3vw, 44px); }
-.hero-art { position: absolute; inset: 0 0 0 48%; background: url("/images/gift-music.webp") center / contain no-repeat; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 95%, transparent); }
+.hero-art { position: absolute; inset: 0 0 0 48%; background: url("/images/gift-music.webp") center / cover no-repeat;
+  /* The picture fills the box and fades out on all four sides: no visible line where it ends. */
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 90%, transparent), linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect; -webkit-mask-composite: source-in; }
 .hero-copy { position: relative; }
 .gift-message { max-width: 62ch; padding-block: 18px; text-align: center; color: var(--wine); font: italic clamp(15px, 1.4vw, 20px)/1.4 var(--serif); }
 .eyebrow { display: flex; align-items: center; gap: .7em; color: var(--wine); font-size: clamp(10px, .99vw, 14px); text-transform: uppercase; letter-spacing: .09em; }
@@ -205,7 +208,7 @@
   .gift-banner .wine-button { margin-top: 8px; background: linear-gradient(#a53d50,#601028); color: white; font-size: clamp(12px,2.5vw,17px); }
 }
 @media (min-width: 801px) {
-  .hero-art { background-position: center bottom; }
+  .hero-art { background-position: center; }
   .hero-copy { width: 46%; }
   .intro { max-width: 44ch; }
   .order-wrap { max-width: 1000px; }
