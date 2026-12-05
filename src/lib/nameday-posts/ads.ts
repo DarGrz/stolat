@@ -4,6 +4,7 @@ import { GRAPH } from "@/services/facebook/facebook-service";
 import type { NamedayGender } from "@/lib/namedays";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { NamedayCard, NamedayDay } from "./index";
+import { FEED_TOP } from "./card";
 
 /**
  * Paid "Dziś imieniny" ads: one campaign of our own ("StoLatCi.pl – Imieniny polubienia", page
@@ -139,10 +140,9 @@ function adText(name: string, gender: NamedayGender): string {
   return `🎉 Dziś imieniny obchodzi ${name}! Złóż ${pron} życzenia 🎁 Polub StoLatCi.pl, a co rano przypomnimy Ci, kto ma imieniny, i podpowiemy muzyczny prezent 🎵`;
 }
 
-/** The feed shows at most 4:5: the 9:16 card is cut to 1080x1350 from the date line down (the logo
- *  at the top is left out: the page's name and picture head the ad). */
+/** The feed shows at most 4:5: the 9:16 card is cut to its centre 1080x1350, where all the text is. */
 async function feedImage(png: Buffer): Promise<Buffer> {
-  return sharp(png).resize(1080, 1920).extract({ left: 0, top: 560, width: 1080, height: 1350 }).png().toBuffer();
+  return sharp(png).resize(1080, 1920).extract({ left: 0, top: FEED_TOP, width: 1080, height: 1350 }).png().toBuffer();
 }
 
 /** One card as an ad: the image uploaded to the account, a link creative and the ad itself. */

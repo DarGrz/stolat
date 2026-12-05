@@ -109,7 +109,7 @@ export function pickMotifs(dayKey: string, count: number, random: () => number =
 /** The picture prompt: our layout rules, the template's scene and the day's mood. */
 export function motifPrompt(motif: Motif, mood: string): string {
   return `Photorealistic premium commercial ADVERTISING photography (a luxury brand's campaign), cinematic lighting, shallow depth of field, rich atmosphere with depth, warm bokeh lights.
-COMPOSITION for a vertical ad with large text on the LEFT: the sharp main subject sits in the RIGHT half and the lower part of the image, fully inside the frame, at least 10% away from the right edge. The LEFT half from 15% to 78% of the height shows the same scene softly out of focus and calmer, so large text on top stays readable. Nothing important in the outer 8% at the left and right edges (they may be cropped).
+COMPOSITION for a vertical ad with large text on the LEFT: the sharp main subject sits in the RIGHT half, in the middle band between 22% and 80% of the height, fully inside that band, at least 10% away from the right edge. The LEFT half from 18% to 80% of the height shows the same scene softly out of focus and calmer, so large text on top stays readable. The top and bottom 15% and the outer 8% at the left and right edges may be cropped: only background there, nothing important.
 SCENE: ${motif.scene}
 ${mood}
 ABSOLUTELY NO text, NO letters, NO numbers, NO logos, NO brand names, NO real people, NO human faces, NO hands, NO frames.`;
