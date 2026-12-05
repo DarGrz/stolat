@@ -2,6 +2,7 @@ import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import sharp from "sharp";
 import { dayLabel, knowQuestion, type NamedayGender } from "@/lib/namedays";
+import { CARD_H, CARD_W } from "./layout";
 
 /**
  * The 9:16 "Dziś imieniny" card (1080x1920): a generated background (no text on it) with our
@@ -9,10 +10,7 @@ import { dayLabel, knowQuestion, type NamedayGender } from "@/lib/namedays";
  * same on the server (Linux) as on a Mac. All text sits in the centre 4:5 (1080x1350 from y 285),
  * the part the Facebook feed shows of a tall picture, so the post is never cut.
  */
-export const CARD_W = 1080;
-export const CARD_H = 1920;
-/** The centre 4:5 window of the card (what the Facebook feed shows). */
-export const FEED_TOP = (CARD_H - 1350) / 2;
+export { CARD_H, CARD_W, FEED_TOP } from "./layout";
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
 const FONTS = ["ExtraBold", "Bold", "SemiBold", "Medium"].map((w) => path.join(FONT_DIR, `Montserrat-${w}.ttf`));
 const F = "Montserrat";

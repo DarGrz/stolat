@@ -4,7 +4,7 @@ import { GRAPH } from "@/services/facebook/facebook-service";
 import type { NamedayGender } from "@/lib/namedays";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { NamedayCard, NamedayDay } from "./index";
-import { FEED_TOP } from "./card";
+import { FEED_TOP } from "./layout";
 
 /**
  * Paid "Dziś imieniny" ads: one campaign of our own ("StoLatCi.pl – Imieniny polubienia", page
