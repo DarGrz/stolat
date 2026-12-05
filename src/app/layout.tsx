@@ -6,6 +6,9 @@ import { CONSENT_DEFAULT_SCRIPT } from "@/lib/consent";
 import { CookieConsent } from "@/components/consent/CookieConsent";
 import { EntryCapture } from "@/components/EntryCapture";
 
+/** Google Ads account tag (Performance Max). */
+const GOOGLE_ADS_TAG_ID = "AW-18612013089";
+
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
   variable: "--font-sans",
@@ -44,6 +47,14 @@ export default function RootLayout({
         <script
           id="consent-default"
           dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SCRIPT }}
+        />
+        {/* Google tag for Google Ads, plain in the HTML so Google's tag check finds it; after the
+            consent defaults, so it stays "denied" until consent. No page_view of its own: the
+            Google tag in GTM sends it and the purchase conversion. */}
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_TAG_ID}`} />
+        <script
+          id="google-ads-tag"
+          dangerouslySetInnerHTML={{ __html: `gtag('js', new Date()); gtag('config', '${GOOGLE_ADS_TAG_ID}', { send_page_view: false });` }}
         />
       </head>
       <body className="antialiased selection:bg-[#d8b06a]/30 selection:text-white">
