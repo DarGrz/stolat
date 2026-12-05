@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { GiftIcon } from "@heroicons/react/24/outline";
 import { CookieSettingsLink } from "@/components/consent/CookieSettingsLink";
 import { OrderStatusClient } from "@/components/order/OrderStatusClient";
+import { ReviewRotator } from "@/components/order/ReviewRotator";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
@@ -152,7 +153,7 @@ export default async function OrderStatusPage({
         </nav>
       </header>
       <main className="flex-1 bg-[radial-gradient(ellipse_at_50%_30%,#fffdfa_0%,#fcf6f0_75%)] py-8 sm:py-12">
-        <div className="mx-auto w-[92%] max-w-3xl rounded-[22px] border border-[#e8d4c6] bg-gradient-to-br from-[#fffaf5] to-[#f8eee5] p-5 shadow-[0_9px_24px_#69351624] sm:p-8">
+        <div className="mx-auto w-[94%] max-w-3xl rounded-[22px] border border-[#e8d4c6] bg-gradient-to-br from-[#fffaf5] to-[#f8eee5] px-4 py-5 shadow-[0_9px_24px_#69351624] sm:p-8">
           {!safeOrder ? (
             <div className="text-center space-y-4">
               <h1 className="font-serif text-3xl font-semibold text-[#66102a]">
@@ -193,6 +194,10 @@ export default async function OrderStatusPage({
             </div>
           )}
         </div>
+        {/* While the song is recorded: what other customers said, in its own card under the order. */}
+        {pendingPreview && !pendingPreview.expired && !pendingPreview.previewUrl && pendingPreview.preparing && (
+          <ReviewRotator className="mx-auto mt-5 w-[94%] max-w-3xl" />
+        )}
       </main>
       <footer className="px-5 py-6 text-center text-xs text-[#6a5459]">
         <div className="mb-2 flex flex-wrap justify-center gap-x-5 gap-y-2">

@@ -6,6 +6,7 @@ import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
+import { REVIEWS } from "@/lib/reviews";
 import "./landing.css";
 
 const script = Dancing_Script({ subsets: ["latin", "latin-ext"], weight: "700", display: "swap", variable: "--script" });
@@ -21,11 +22,7 @@ const steps = [
   { title: "Tworzymy klip", Icon: MusicalNoteIcon, text: "Piszemy tekst, nagrywamy muzykę i wokal, a do tego składamy elegancki teledysk z dedykacją." },
   { title: "Odbierz i podaruj", Icon: GiftIcon, text: "Na e-mail dostaniesz link do teledysku na YouTube. Wyślij go bliskiej osobie lub obejrzyjcie klip razem." },
 ];
-const reviews = [
-  { name: "Kasia", photo: "kasia", caption: "Piosenka dla mamy", quote: "To był najbardziej wzruszający prezent, jaki kiedykolwiek podarowałam! Mama płakała ze szczęścia." },
-  { name: "Michał", photo: "michal", caption: "Piosenka dla partnerki", quote: "Świetny pomysł i cudowna realizacja. Tekst idealnie oddał naszą historię. Polecam z całego serca!" },
-  { name: "Ania", photo: "ania", caption: "Piosenka na rocznicę", quote: "Profesjonalnie, szybko i z ogromnym wyczuciem. Prezent, który naprawdę robi wrażenie!" },
-];
+const reviews = REVIEWS;
 function OrderLink() {
   return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>;
 }

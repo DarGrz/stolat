@@ -45,8 +45,10 @@ export function previewSkipReason(order: Pick<OrderRecord, "paymentStatus" | "cr
   if (order.paymentStatus !== "pending" || order.createdByAdmin) return "nie czeka na płatność";
   if (now - Date.parse(order.createdAt) > WITHIN_MS) return "za stare";
   const ip = order.visitor?.ip;
-  // Our own addresses (PREVIEW_UNLIMITED_IPS, comma-separated) test without the limit.
-  const unlimited = (process.env.PREVIEW_UNLIMITED_IPS ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  // Our own addresses (PREVIEW_UNLIMITED_IPS, comma-separated) test without the limit, and so do
+  // orders from a local dev server (loopback: every local test shares the one address).
+  const unlimited = ["::1", "127.0.0.1", "::ffff:127.0.0.1",
+    ...(process.env.PREVIEW_UNLIMITED_IPS ?? "").split(",").map((v) => v.trim()).filter(Boolean)];
   if (ip && !unlimited.includes(ip) && others.filter((o) => o.id !== order.id && o.visitor?.ip === ip && o.musicJob).length >= MAX_PER_IP) {
     return `limit ${MAX_PER_IP} fragmentów z jednego adresu IP`;
   }

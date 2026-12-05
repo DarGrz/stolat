@@ -40,6 +40,8 @@ export async function GET(
     fulfillmentStatus: order.fulfillmentStatus,
     // The first 30 s of the song (made before payment) are ready: the page shows them.
     previewReady: Boolean(order.assets?.audioPreview),
+    // No clip will come (over the per-IP limit, or it failed 3 times): the page shows the offer at once.
+    previewSkipped: Boolean(order.songPreview?.skipped) || (order.songPreview?.attempts ?? 0) >= 3,
     allowPublicDistribution: order.allowPublicDistribution,
     amountGrosze: order.amountGrosze,
     currency: order.currency,

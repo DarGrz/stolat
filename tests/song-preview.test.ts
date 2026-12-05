@@ -31,4 +31,8 @@ describe("song preview before payment", () => {
       delete process.env.PREVIEW_UNLIMITED_IPS;
     }
   });
+  it("has no limit for orders from a local dev server", () => {
+    const others = Array.from({ length: MAX_PER_IP }, (_, i) => ({ id: `o${i}`, visitor: { ip: "::1", source: "direct" }, musicJob: {} as never }));
+    expect(previewSkipReason(order({ visitor: { ip: "::1", source: "direct" } }), others, now)).toBeNull();
+  });
 });

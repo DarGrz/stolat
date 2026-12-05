@@ -36,7 +36,7 @@ interface OrderStatusClientProps {
 
 export function pollOrderStatus(
   token: string,
-  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean }) => void,
+  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean; previewSkipped?: boolean }) => void,
   everyMs = 6000,
 ): () => void {
   let stopped = false;
@@ -52,7 +52,7 @@ export function pollOrderStatus(
       if (!res.ok) {
         console.error("[order-status] Status request failed:", res.status);
       } else {
-        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean };
+        const data = (await res.json()) as Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean; previewSkipped?: boolean };
         if (!stopped) onStatus(data);
       }
     } catch {
