@@ -9,6 +9,8 @@ import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
 /** Time scale of the progress bar: the song is usually ready 100–120 s after the order, when the
  *  bar is near 90%; it moves fast at first and never stops before the end. */
 const PROGRESS_SCALE_MS = 50_000;
+/** The price and the button wait for the first 30 s of the song, but never longer than this. */
+const PRICE_AFTER_MS = 180_000;
 
 /**
  * The page right after "Zamawiam" (and after coming back from the payment): the song is being
@@ -63,9 +65,12 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
     if (s.paymentStatus !== "pending" || (waiting && s.previewReady)) router.refresh();
   }, waiting ? 3000 : 6000), [token, router, waiting]);
 
+  // The customer hears their song first and sees the price under it. Without a clip (none is
+  // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
+  const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
   // The price stands in the summary right above; the final button in the payment form names it.
-  const payLabel = "Odbierz piosenkę z teledyskiem";
+  const payLabel = "Odbierz swoją piosenkę";
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -135,16 +140,16 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
             <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
           </div>
           <p className="text-sm leading-relaxed text-[#38282a]">
-            Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Nie musisz czekać: możesz zapłacić od razu,
-            a całą piosenkę z teledyskiem dostaniesz e-mailem, zwykle w kilka minut.
+            Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
+            z teledyskiem, a pliki przyjdą e-mailem, zwykle w kilka minut.
           </p>
           {perks}
         </>
       ) : (
         <h2 id="odsluch-title" className="font-serif text-2xl font-semibold text-[#66102a]">Zostało tylko opłacić zamówienie</h2>
       )}
-      {orderSummary}
-      {stripeKey && paying && !payError ? (
+      {showOffer && orderSummary}
+      {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
         <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel={`Zapłać ${price}`} onError={onPayError} />
       ) : (
@@ -163,7 +168,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
           </div>
         </>
       )}
-      {stripeKey && (
+      {showOffer && stripeKey && (
         <p className="text-xs text-[#6a5459]">
           Problem z płatnością? <a href={`${payUrl}&hosted=1`} className="underline text-[#66102a]">Zapłać na stronie operatora płatności</a>.
         </p>
