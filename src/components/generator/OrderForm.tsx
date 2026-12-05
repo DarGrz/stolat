@@ -10,6 +10,7 @@ import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
+import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
 import { CHRISTMAS_MOTIFS, type Ensemble, type OrderMotif, type RecipientType } from "@/types/order";
 
 function onConsentChange(onChange: () => void) {
@@ -64,8 +65,9 @@ const motifs: MotifChoice[] = [
   { value: "balony", label: "Balony", Icon: SparklesIcon },
   { value: "niespodzianka", label: "Niespodzianka", Icon: GiftIcon, wide: true },
 ];
-/** December only, free: the tree with gifts among the motifs, Santa Claus first among the characters. */
+/** December only, free: the tree with gifts and Santa Claus, right among the motifs. */
 const christmasTree: MotifChoice = { value: "choinka", label: "Choinka z prezentami", Icon: ChristmasTreeIcon, wide: true };
+const santa: MotifChoice = { value: "mikolaj", label: ENSEMBLES.mikolaj.label, Icon: SantaHatIcon, wide: true };
 const isChristmasMotif = (motif: string) => (CHRISTMAS_MOTIFS as readonly string[]).includes(motif);
 
 /** The singers on the card; they also choose the voice of the song. */
@@ -78,20 +80,20 @@ const singers: MotifChoice[] = [
 const isSinger = (motif: string) => singers.some((s) => s.value === motif);
 
 /** Musicians on the card ("Muzycy"): they play in the film and set the arrangement, no lip-sync. */
-const ENSEMBLE_ICONS: Record<Ensemble, typeof CakeIcon> = {
-  orkiestra_deta: MusicalNoteIcon, orkiestra_gornicza: MusicalNoteIcon, gorale: UserGroupIcon, folk: UserGroupIcon, akordeon: StarIcon, kot: SparklesIcon, mikolaj: GiftIcon, trzej_krolowie: StarIcon,
+const ENSEMBLE_ICONS: Record<Ensemble, MotifChoice["Icon"]> = {
+  orkiestra_deta: MusicalNoteIcon, orkiestra_gornicza: MusicalNoteIcon, gorale: UserGroupIcon, folk: UserGroupIcon, akordeon: StarIcon, kot: SparklesIcon, mikolaj: SantaHatIcon, trzej_krolowie: StarIcon,
 };
 const musicians: MotifChoice[] = (Object.keys(ENSEMBLES) as Ensemble[]).map((value) => ({ value, label: ENSEMBLES[value].label, Icon: ENSEMBLE_ICONS[value] }));
 const isMusician = (motif: string) => musicians.some((m) => m.value === motif);
-/** "Postacie": Santa Claus (free, December only) first, then the singers and the musicians. */
+/** "Postacie": the Three Kings (free, December only), the singers, then the musicians; Santa has his own card. */
 const allCharacters: MotifChoice[] = [
-  ...musicians.filter((m) => isChristmasMotif(m.value)),
+  ...musicians.filter((m) => isChristmasMotif(m.value) && m.value !== "mikolaj"),
   ...singers,
   ...musicians.filter((m) => !isChristmasMotif(m.value)),
 ];
 const isCharacter = (motif: string) => isSinger(motif) || isMusician(motif);
 /** The extra card of the gift step a motif belongs to. */
-const subCardOf = (motif: string): SubCard => (isCharacter(motif) ? "characters" : "");
+const subCardOf = (motif: string): SubCard => (allCharacters.some((m) => m.value === motif) ? "characters" : "");
 type SubCard = "" | "characters";
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
@@ -107,7 +109,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [occasion, setOccasion] = useState("");
   /** December (Warsaw): the free Christmas tree and Santa Claus are offered. */
   const [december] = useState(() => isChristmasSeason());
-  const shownMotifs = december ? [...motifs, christmasTree] : motifs;
+  const shownMotifs = december ? [...motifs, christmasTree, santa] : motifs;
   const characters = december ? allCharacters : allCharacters.filter((m) => !isChristmasMotif(m.value));
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientType, setRecipientType] = useState<RecipientType | "">("");
@@ -334,7 +336,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
             onClick={() => pick(() => setMotif(value))}>
             <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Oferta świąteczna</small>}</span>
           </button>)}
-          <button type="button" aria-pressed={isCharacter(motif) || openingCharacters} className="wide"
+          <button type="button" aria-pressed={subCardOf(motif) === "characters" || openingCharacters} className="wide"
             onClick={() => {
               if (picking) return;
               setOpeningCharacters(true);
@@ -356,7 +358,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
             <span><Icon />{label}{!admin && singerExtraGrosze(value) > 0 && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
           </button>)}
         </div>
-        {isCharacter(motif) && <NextButton />}
+        {subCardOf(motif) === "characters" && <NextButton />}
       </fieldset>}
 
       {step === SUMMARY && <>
@@ -369,7 +371,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
-          <Row label="Prezent" value={isCharacter(motif) ? `Postać: ${characters.find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
         {admin ? <><label>E-mail do wysyłki filmu
           <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
