@@ -64,7 +64,8 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   }, waiting ? 3000 : 6000), [token, router, waiting]);
 
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
-  const payLabel = `Odbierz piosenkę z teledyskiem – ${price}`;
+  // The price stands in the summary right above; the final button in the payment form names it.
+  const payLabel = "Odbierz piosenkę z teledyskiem";
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -145,7 +146,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
       {orderSummary}
       {stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
-        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel={payLabel} onError={onPayError} />
+        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel={`Zapłać ${price}`} onError={onPayError} />
       ) : (
         <>
           {payError && <p role="alert" className="rounded-xl border border-[#e8b4b4] bg-[#fff1f1] p-3 text-sm text-[#8a1c1c]">{payError}</p>}
