@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { MetaPixel } from "@/components/consent/MetaPixel";
 import {
@@ -17,7 +16,7 @@ import {
 const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID;
 // Google Tag Manager container (public id; Vercel can override it).
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-TK9BJB5X";
-const decisionClass = "rounded-full bg-gradient-to-b from-[#923047] to-[#66102a] px-4 py-2 text-xs font-bold text-[#fff9f3] hover:brightness-110 transition";
+const decisionClass = "rounded-full bg-gradient-to-b from-[#923047] to-[#66102a] px-6 py-3 text-sm font-bold text-[#fff9f3] hover:brightness-110 transition";
 
 function Toggle({
   checked,
@@ -69,7 +68,6 @@ function getSnapshot(): string | null {
 }
 
 export function CookieConsent() {
-  const isHome = usePathname() === "/";
   // undefined on the server / before hydration → render nothing (no hydration mismatch)
   const raw = useSyncExternalStore(subscribe, getSnapshot, () => undefined);
   const consent = useMemo<ConsentState | null>(
@@ -128,42 +126,36 @@ export function CookieConsent() {
           role="dialog"
           aria-live="polite"
           aria-label="Ustawienia plików cookies"
-          className="fixed inset-x-0 bottom-0 z-[60] p-3 sm:p-4 pointer-events-none"
+          className="fixed inset-x-0 bottom-0 z-[60] p-3 pb-14 sm:p-4 pointer-events-none"
         >
-          <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border border-[#dfc6b3] bg-[#fff9f3] px-4 py-3.5 sm:px-5 text-[#66102a] shadow-[0_6px_26px_#5721232b]">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-              <p className="flex-1 text-xs sm:text-[13px] leading-relaxed text-[#503b3c]">
-                {isHome
-                  ? "Używamy cookies, żeby strona działała. Za Twoją zgodą mierzymy też ruch i skuteczność reklam."
-                  : "Używamy cookies, żeby strona działała i — za Twoją zgodą — żeby mierzyć ruch i skuteczność reklam."}{" "}
-                <Link href="/polityka-prywatnosci#cookies" className="underline text-[#66102a] hover:text-[#873b22]">
-                  Więcej
-                </Link>
-              </p>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSettings((v) => !v)}
-                  className="px-2 py-2 text-xs font-semibold underline-offset-2 hover:underline"
-                  aria-expanded={showSettings}
-                >
-                  Ustawienia
-                </button>
-                <button
-                  type="button"
-                  onClick={() => decide({ analytics: false, marketing: false })}
-                  className={decisionClass}
-                >
-                  Odrzuć
-                </button>
-                <button
-                  type="button"
-                  onClick={() => decide({ analytics: true, marketing: true })}
-                  className={decisionClass}
-                >
-                  Akceptuję
-                </button>
+          <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border-2 border-[#d6a35c] bg-[#fff9f3] px-4 py-4 sm:px-6 sm:py-5 text-[#66102a] shadow-[0_10px_40px_#5721234d]">
+            <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:gap-6">
+              <div className="flex-1 space-y-1.5">
+                <p className="font-serif text-lg font-semibold leading-snug">Strona korzysta z plików cookies</p>
+                <p className="text-sm leading-relaxed text-[#503b3c]">
+                  Za Twoją zgodą Facebook i Google dowiedzą się, że reklama przyprowadziła Cię do nas,
+                  więc mniej wydajemy na reklamy, a piosenki trafiają do kolejnych osób. Bez zgody strona działa tak samo.{" "}
+                  <Link href="/polityka-prywatnosci#cookies" className="underline text-[#66102a] hover:text-[#873b22]">
+                    Więcej
+                  </Link>
+                  {" · "}
+                  {/* Refusing (only the necessary cookies) stays one click away. */}
+                  <button
+                    type="button"
+                    onClick={() => decide({ analytics: false, marketing: false })}
+                    className="underline text-[#66102a] hover:text-[#873b22]"
+                  >
+                    Odrzuć
+                  </button>
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => decide({ analytics: true, marketing: true })}
+                className={`${decisionClass} w-full shrink-0 sm:w-auto`}
+              >
+                Akceptuję
+              </button>
             </div>
 
             {showSettings && (

@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { APP_CONFIG, CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, isChristmasSeason, orderPriceGrosze, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, lookupName } from "@/lib/names";
-import { readConsent } from "@/lib/consent";
+import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { CHRISTMAS_MOTIFS, type Ensemble, type OrderMotif, type RecipientType } from "@/types/order";
+
+function onConsentChange(onChange: () => void) {
+  window.addEventListener(CONSENT_CHANGED_EVENT, onChange);
+  return () => window.removeEventListener(CONSENT_CHANGED_EVENT, onChange);
+}
 
 const occasions = [
   { label: "Urodziny", Icon: CakeIcon },
@@ -132,6 +137,9 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     return () => { live = false; };
   }, [admin, atSummary]);
   const concertOn = concert && concertMode === "open";
+  /** No cookie choice yet (the banner was ignored): the summary asks once more, unticked. */
+  const cookiesUndecided = useSyncExternalStore(onConsentChange, () => readConsent() === null, () => false);
+  const [adsConsent, setAdsConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -192,6 +200,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     const occasionType = occasion === "Urodziny" ? "urodziny" : custom.toLowerCase() === "imieniny" ? "imieniny" : "custom";
     setBusy(true);
     setError("");
+    if (!admin && cookiesUndecided && adsConsent) saveConsent({ analytics: true, marketing: true });
     try {
       const details = {
         occasionType, customOccasion: occasionType === "custom" ? custom || undefined : undefined,
@@ -393,6 +402,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         </label>
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie i Facebooku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         </>}
+        {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}
         <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Przekierowanie do płatności…" : `Zamawiam i płacę ${formatPricePln(orderPriceGrosze(motif, concertOn))}`}</button>
       </>}
