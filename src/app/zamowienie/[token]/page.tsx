@@ -188,7 +188,8 @@ export default async function OrderStatusPage({
               {pendingPreview && (
                 <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} stripeKey={embeddedStripeKey()} openPayment={zaplac === "1"} methods={await paymentMethodsLabel()} />
               )}
-              <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />
+              {/* Unpaid: just the song and the way to get it; the status and the stages come after payment. */}
+              {!pendingPreview && <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />}
             </div>
           )}
         </div>

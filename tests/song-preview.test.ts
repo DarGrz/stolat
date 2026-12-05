@@ -22,4 +22,13 @@ describe("song preview before payment", () => {
     expect(previewSkipReason(order({ visitor: { ip: "5.6.7.8", source: "facebook" } }), others, now)).toBeNull();
     expect(previewSkipReason(order(), others.slice(1), now)).toBeNull();
   });
+  it("has no limit for our own addresses", () => {
+    const others = Array.from({ length: MAX_PER_IP }, (_, i) => ({ id: `o${i}`, visitor: { ip: "1.2.3.4", source: "facebook" }, musicJob: {} as never }));
+    process.env.PREVIEW_UNLIMITED_IPS = "9.9.9.9, 1.2.3.4";
+    try {
+      expect(previewSkipReason(order(), others, now)).toBeNull();
+    } finally {
+      delete process.env.PREVIEW_UNLIMITED_IPS;
+    }
+  });
 });

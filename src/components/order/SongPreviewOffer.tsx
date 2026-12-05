@@ -69,8 +69,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
   const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
-  // The price stands in the summary right above; the final button in the payment form names it.
-  const payLabel = "Odbierz swoją piosenkę";
+  const payLabel = `Odbierz piosenkę za ${price}`;
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -93,10 +92,10 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   const perks = (
     <ul className="list-disc space-y-2 pl-5 text-[15px] leading-snug text-[#38282a] marker:text-[#b66a19]">
       {publicFilm && (
-        <li><strong>Teledysk trafi na YouTube.</strong> Wyślesz link SMS-em, na WhatsAppie czy Messengerze, a każdy od razu go odtworzy, bez pobierania i logowania.</li>
+        <li><strong>Wyślesz go jednym linkiem.</strong> SMS-em albo w komunikatorze, a bliska osoba od razu obejrzy klip, bez pobierania i logowania.</li>
       )}
       {publicFilm && (
-        <li><strong>Łatwo się podzielisz.</strong> Wrzucisz na Facebooka albo do rodzinnej grupy, a cała rodzina posłucha piosenki {forWhom}.</li>
+        <li><strong>Posłucha cała rodzina.</strong> Ten sam link wyślesz do rodzinnej grupy, a wszyscy zobaczą piosenkę {forWhom}.</li>
       )}
       <li><strong>Pliki na zawsze.</strong> Teledysk i piosenka przyjdą na Twój e-mail, zwykle w kilka minut po płatności.</li>
     </ul>
@@ -146,7 +145,17 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
           {perks}
         </>
       ) : (
-        <h2 id="odsluch-title" className="font-serif text-2xl font-semibold text-[#66102a]">Zostało tylko opłacić zamówienie</h2>
+        // No clip for this order (none made, or it failed): what happens next and what they get.
+        <>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]">Ostatni krok: piosenka {forWhom}</h2>
+          </div>
+          <p className="text-sm leading-relaxed text-[#38282a]">
+            Po płatności od razu nagramy całą piosenkę i złożymy teledysk z dedykacją. Pliki przyjdą e-mailem, zwykle w kilka minut.
+          </p>
+          {perks}
+        </>
       )}
       {showOffer && orderSummary}
       {!showOffer ? null : stripeKey && paying && !payError ? (
@@ -155,17 +164,11 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
       ) : (
         <>
           {payError && <p role="alert" className="rounded-xl border border-[#e8b4b4] bg-[#fff1f1] p-3 text-sm text-[#8a1c1c]">{payError}</p>}
-          {/* On a phone the button stays at the bottom of the screen; on a computer it sits here. */}
+          {/* Right under the summary, on a phone too: the customer sees the button with the order. */}
           {stripeKey
-            ? <button type="button" onClick={startPayment} className={`${payClass} hidden sm:inline-flex`}>{payLabel} →</button>
-            : <a href={payUrl} className={`${payClass} hidden sm:inline-flex`}>{payLabel} →</a>}
+            ? <button type="button" onClick={startPayment} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</button>
+            : <a href={payUrl} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</a>}
           <p className="text-xs text-[#6a5459]">{methods}</p>
-          <div className="h-20 sm:hidden" aria-hidden="true" />
-          <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[#e8d4c6] bg-[#fffaf5]/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_20px_#69351624] backdrop-blur sm:hidden">
-            {stripeKey
-              ? <button type="button" onClick={startPayment} className={`${payClass} flex`}>{payLabel}</button>
-              : <a href={payUrl} className={`${payClass} flex`}>{payLabel}</a>}
-          </div>
         </>
       )}
       {showOffer && stripeKey && (

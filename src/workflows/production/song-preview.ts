@@ -45,7 +45,9 @@ export function previewSkipReason(order: Pick<OrderRecord, "paymentStatus" | "cr
   if (order.paymentStatus !== "pending" || order.createdByAdmin) return "nie czeka na płatność";
   if (now - Date.parse(order.createdAt) > WITHIN_MS) return "za stare";
   const ip = order.visitor?.ip;
-  if (ip && others.filter((o) => o.id !== order.id && o.visitor?.ip === ip && o.musicJob).length >= MAX_PER_IP) {
+  // Our own addresses (PREVIEW_UNLIMITED_IPS, comma-separated) test without the limit.
+  const unlimited = (process.env.PREVIEW_UNLIMITED_IPS ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (ip && !unlimited.includes(ip) && others.filter((o) => o.id !== order.id && o.visitor?.ip === ip && o.musicJob).length >= MAX_PER_IP) {
     return `limit ${MAX_PER_IP} fragmentów z jednego adresu IP`;
   }
   return null;

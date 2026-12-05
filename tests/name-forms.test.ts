@@ -19,7 +19,8 @@ describe("lookupName", () => {
     expect(lookupName("Dominika", "female")?.nominative).toBe("Dominika");
     expect(lookupName("Dominika", "male")?.nominative).toBe("Dominik");
     expect(lookupName("Kuba", "male")).toMatchObject({ nominative: "Kuba", genitive: "Kuby" });
-    expect(lookupName("Kuba", "female")).toBeNull();
+    // A name of the other gender typed as itself is still declined.
+    expect(lookupName("Kuba", "female")).toMatchObject({ nominative: "Kuba", genitive: "Kuby" });
   });
 
   it("leaves unknown names and several names alone", () => {

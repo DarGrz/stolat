@@ -28,10 +28,13 @@ export function genderOf(type: RecipientType): NameGender {
 /**
  * Finds a single first name typed in any of its forms, with or without Polish letters
  * ("Krzyśka", "krzyska" → Krzysiek). Only names of the chosen gender count; a name typed as
- * itself wins over another name's inflected form. Null when the name is not in the table.
+ * itself wins over another name's inflected form. A name of the other gender typed as itself
+ * still counts ("Janusz" for a wife is still Janusz → "dla Janusza"). Null when the name is not
+ * in the table.
  */
 export function lookupName(input: string, gender: NameGender): PolishName | null {
-  const hits = (INDEX.get(nameKey(input)) ?? []).filter((h) => h.name.gender === gender);
-  if (!hits.length) return null;
-  return [...hits].sort((a, b) => a.form - b.form)[0].name;
+  const all = INDEX.get(nameKey(input)) ?? [];
+  const hits = all.filter((h) => h.name.gender === gender);
+  if (hits.length) return [...hits].sort((a, b) => a.form - b.form)[0].name;
+  return all.find((h) => h.form === 0)?.name ?? null;
 }

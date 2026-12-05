@@ -50,3 +50,11 @@ describe("createOrderSchema name normalization", () => {
     expect(result.senderName).toBe("Od całej ekipy");
   });
 });
+
+describe("lookupName across genders", () => {
+  it("declines a name typed as itself even when the recipient is of the other gender", async () => {
+    const { lookupName } = await import("@/lib/names");
+    expect(lookupName("Janusz", "female")?.genitive).toBe("Janusza");
+    expect(lookupName("Anna", "male")?.genitive).toBe("Anny");
+  });
+});
