@@ -71,7 +71,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
   const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
-  const payLabel = `Odbierz piosenkę i teledysk za ${price}`;
+  const payLabel = `Odbierz piosenkę za ${price}`;
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -109,7 +109,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
     return (
       <section className="space-y-3 sm:rounded-2xl sm:border sm:border-[#e8d4c6] sm:bg-[#fffaf5] sm:p-6">
         <h2 className="font-serif text-2xl font-semibold text-[#66102a]">To zamówienie wygasło</h2>
-        <p className="text-sm leading-relaxed text-[#38282a]">
+        <p className="text-[15px] leading-snug text-[#38282a]">
           Nie otrzymaliśmy płatności w ciągu 48 godzin, więc piosenka {forWhom} została usunięta. Możesz zamówić nową w kilka minut.
         </p>
         <Link href="/#zamow" className="inline-flex items-center justify-center rounded-full bg-[#66102a] px-7 py-3.5 text-base font-bold text-[#fffaf3] no-underline hover:bg-[#7d1734]">
@@ -125,7 +125,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
         <>
           <div>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
-            <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]">Posłuchaj początku piosenki {forWhom}</h2>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">Posłuchaj początku swojej piosenki</h2>
           </div>
           <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" />
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
@@ -137,12 +137,12 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
         <>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
-            <h2 id="odsluch-title" className="mt-2 font-serif text-2xl font-semibold text-[#66102a]"><MusicalNoteIcon className="mr-1.5 inline-block h-6 w-6 -translate-y-0.5 text-[#b66a19]" aria-hidden="true" />Nagrywamy piosenkę {forWhom}…</h2>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]"><MusicalNoteIcon className="mr-1.5 inline-block h-5 w-5 -translate-y-0.5 sm:h-6 sm:w-6 text-[#b66a19]" aria-hidden="true" />Nagrywamy Twoją piosenkę…</h2>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0e0d2]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Nagrywanie piosenki">
             <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
           </div>
-          <p className="text-sm leading-relaxed text-[#38282a]">
+          <p className="text-[15px] leading-snug text-[#38282a]">
             Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
             z teledyskiem, a pliki przyjdą e-mailem, zwykle w kilka minut.
           </p>
@@ -152,7 +152,7 @@ export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparin
         // No clip for this order (none made, or it failed): what happens next and what they get.
         <>
           <p id="odsluch-title" className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
-          <p className="text-sm leading-relaxed text-[#38282a]">
+          <p className="text-[15px] leading-snug text-[#38282a]">
             Po płatności od razu nagramy całą piosenkę i złożymy teledysk z dedykacją. Pliki przyjdą e-mailem, zwykle w kilka minut.
           </p>
           {perks}

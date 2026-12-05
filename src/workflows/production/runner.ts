@@ -64,8 +64,8 @@ const REMINDERS_EVERY_MS = 5 * 60 * 1000;
 const SERIES_EVERY_MS = 60 * 1000;
 /** "Dziś imieniny" posts: cards made from 4:00, each published at its time. */
 const NAMEDAY_EVERY_MS = 60 * 1000;
-/** Songs of unpaid orders (the 30 s preview before payment). */
-const PREVIEW_EVERY_MS = 30 * 1000;
+/** Songs of unpaid orders (the 30 s preview before payment): often, as the customer waits on the page. */
+const PREVIEW_EVERY_MS = 10 * 1000;
 
 export function startRunner(options: RunnerOptions): { stop: () => Promise<void> } {
   const inFlight = new Set<string>();
