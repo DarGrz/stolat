@@ -77,9 +77,23 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
   if (!stripeSecret || process.env.PAYMENTS_ENABLED !== "true") {
     return { checkoutUrl: `/zamowienie/${rawToken}`, mode: stripeSecret ? "stripe_configured_awaiting_enable" : "sandbox_preview" };
   }
+  const session = await new Stripe(stripeSecret).checkout.sessions.create({
+    ...stripeSessionBase(order, rawToken),
+    success_url: `${site}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${site}/#zamow?cancelled=1`,
+  });
+  return {
+    checkoutUrl: session.url || `/zamowienie/${rawToken}`,
+    mode: "stripe_live_checkout",
+    cookie: { name: pendingCookieName(session.id), value: pendingValue(), maxAge: CHECKOUT_PENDING_MAX_AGE },
+  };
+}
+
+/** The Stripe Checkout fields shared by the hosted page and the panel on our order page. */
+function stripeSessionBase(order: OrderRecord, rawToken: string): Stripe.Checkout.SessionCreateParams {
   const productId = process.env.NEXT_STRIPE_PRODUCT_PIOSENKA;
   const taxRateId = process.env.NEXT_STRIPE_TAX_RATE;
-  const session = await new Stripe(stripeSecret).checkout.sessions.create({
+  return {
     mode: "payment",
     // Always Polish, whatever the customer's browser language.
     locale: "pl",
@@ -97,13 +111,48 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
       ...(taxRateId ? { tax_rates: [taxRateId] } : {}),
     })),
     metadata: { orderId: order.id, tokenHash: order.tokenHash, rawToken },
-    success_url: `${site}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${site}/#zamow?cancelled=1`,
-  });
+  };
+}
+
+/** Stripe's publishable key when the payment panel sits on our order page (STRIPE_EMBEDDED=true), else null. */
+export function embeddedStripeKey(): string | null {
+  const secret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
+  const publishable = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_STRIPE_PUBLIC_KEY;
+  return process.env.STRIPE_EMBEDDED === "true" && process.env.PAYMENTS_ENABLED === "true" && secret && publishable ? publishable : null;
+}
+
+/**
+ * A Stripe payment shown inside our order page (no redirect): the browser mounts it with the
+ * client secret; Stripe sends the customer back to the order page with the session id.
+ */
+export async function createEmbeddedStripeSession(order: OrderRecord, rawToken: string): Promise<{ clientSecret: string; cookie: NonNullable<PaymentSession["cookie"]> }> {
+  const secret = process.env.STRIPE_SECRET_KEY || process.env.NEXT_STRIPE_KEY;
+  if (!secret || !embeddedStripeKey()) throw new Error("Stripe embedded payments are not configured.");
+  const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  const stripe = new Stripe(secret);
+  // Reloading the page reuses the order's open session instead of opening a new one each time.
+  const previousId = order.jobIds?.stripeEmbedded;
+  const previous = previousId
+    ? await stripe.checkout.sessions.retrieve(previousId).catch(() => null)
+    : null;
+  let session = previous?.status === "open" && previous.amount_total === order.amountGrosze && previous.client_secret ? previous : null;
+  if (!session) {
+    session = await stripe.checkout.sessions.create({
+      ...stripeSessionBase(order, rawToken),
+      ui_mode: "elements",
+      return_url: `${site}/zamowienie/${rawToken}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
+    });
+    order.jobIds = { ...order.jobIds, stripeEmbedded: session.id };
+    await orderStore.saveAsync(order);
+  }
+  if (!session.client_secret) throw new Error("Stripe returned no client secret.");
   return {
-    checkoutUrl: session.url || `/zamowienie/${rawToken}`,
-    mode: "stripe_live_checkout",
-    cookie: { name: pendingCookieName(session.id), value: pendingValue(), maxAge: CHECKOUT_PENDING_MAX_AGE },
+    clientSecret: session.client_secret,
+    cookie: {
+      name: pendingCookieName(session.id),
+      value: encodeCheckoutConfirmation({ orderId: order.id, orderToken: rawToken, amountGrosze: order.amountGrosze, currency: "PLN", expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000 }),
+      maxAge: CHECKOUT_PENDING_MAX_AGE,
+    },
   };
 }
 

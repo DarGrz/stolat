@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRightIcon, MusicalNoteIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
+import { PaymentStrip } from "@/components/marketing/PaymentStrip";
 import { formatPricePln } from "@/lib/config";
 import "./landing.css";
 
@@ -38,7 +39,7 @@ export function MarketingSubpage({ title, lead, children, showCta = true }: Mark
           </section>
         )}
       </main>
-      <SiteFooter />
+      <SiteFooter payments={<PaymentStrip />} />
     </div>
   );
 }

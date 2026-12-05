@@ -251,6 +251,10 @@
 .order-price b { font-size: 18px; }
 .order-note { font-size: 12px; color: #736267; }
 .payment-strip { display: block; width: min(92vw, 760px); height: auto; margin: 4px auto 16px; }
+.payment-methods { width: min(92vw, 760px); margin: 4px auto 16px; text-align: center; }
+.payment-methods ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.payment-methods li { padding: 7px 14px; border: 1px solid #e8d4c6; border-radius: 999px; background: #fffaf5; color: #66102a; font-size: 14px; font-weight: 700; }
+.payment-methods p { margin: 10px 0 0; color: #6a5459; font-size: 13px; }
 .wizard .motifs .wide { grid-column: 1 / -1; }
 .wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
 .wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pollOrderStatus } from "./OrderStatusClient";
+import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
 
 /** Time scale of the progress bar: the song is usually ready 100–120 s after the order, when the
  *  bar is near 90%; it moves fast at first and never stops before the end. */
@@ -14,7 +15,7 @@ const PROGRESS_SCALE_MS = 50_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, forWhom, previewUrl, preparing, startedAt, payUrl, price, publicFilm, expired }: {
+export function SongPreviewOffer({ token, forWhom, summary, previewUrl, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** Unpaid for 48 hours: switched off, the song deleted. */
   expired: boolean;
@@ -22,6 +23,8 @@ export function SongPreviewOffer({ token, forWhom, previewUrl, preparing, starte
   publicFilm: boolean;
   /** "dla Janusza" or "dla: Brajan". */
   forWhom: string;
+  /** What was ordered, shown above the payment button. */
+  summary: { recipient: string; occasion: string; mood: string | null };
   previewUrl: string | null;
   /** The song is being made (or about to be). */
   preparing: boolean;
@@ -29,8 +32,22 @@ export function SongPreviewOffer({ token, forWhom, previewUrl, preparing, starte
   startedAt: number;
   payUrl: string;
   price: string;
+  /** Stripe's publishable key: the payment form opens inside this page instead of a payment site. */
+  stripeKey?: string | null;
+  /** Open the payment form at once (the "finish your order" link of the reminder). */
+  openPayment?: boolean;
+  /** What the customer can pay with, e.g. "BLIK, karta, Google Pay lub Apple Pay." */
+  methods: string;
 }) {
   const router = useRouter();
+  const [paying, setPaying] = useState(Boolean(stripeKey && openPayment && !expired));
+  const [payError, setPayError] = useState<string | null>(null);
+  const onPayError = useCallback((message: string) => setPayError(message), []);
+  const startPayment = () => {
+    setPayError(null);
+    setPaying(true);
+    requestAnimationFrame(() => document.getElementById("platnosc")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const waiting = !expired && !previewUrl && preparing;
   const [now, setNow] = useState(startedAt);
 
@@ -47,10 +64,23 @@ export function SongPreviewOffer({ token, forWhom, previewUrl, preparing, starte
   }, waiting ? 3000 : 6000), [token, router, waiting]);
 
   const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
-  const payButton = (
-    <a href={payUrl} className="inline-flex w-full items-center justify-center rounded-full bg-[#66102a] px-7 py-4 text-lg font-bold text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto">
-      Zapłać {price} i odbierz piosenkę →
-    </a>
+  const payLabel = `Odbierz piosenkę z teledyskiem – ${price}`;
+  const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
+
+  // The customer's own order, right above the price: they see their song, not an offer.
+  const orderSummary = (
+    <div className="rounded-xl border border-[#e8d4c6] bg-[#fcf6f0] p-4">
+      <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoje zamówienie</p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[15px] text-[#38282a]">
+        <dt className="text-[#6a5459]">Dla</dt><dd className="font-bold text-[#66102a]">{summary.recipient}</dd>
+        <dt className="text-[#6a5459]">Okazja</dt><dd className="font-semibold">{summary.occasion}</dd>
+        {summary.mood && <><dt className="text-[#6a5459]">Nastrój</dt><dd className="font-semibold">{summary.mood}</dd></>}
+        <dt className="text-[#6a5459]">W cenie</dt><dd className="font-semibold">cała piosenka i teledysk z dedykacją, pliki na e-mail</dd>
+      </dl>
+      <p className="mt-3 flex items-baseline justify-between border-t border-[#e8d4c6] pt-3 text-[#66102a]">
+        <span className="font-semibold">Do zapłaty</span><span className="text-xl font-bold">{price}</span>
+      </p>
+    </div>
   );
 
   // What the customer gets, to read while the song is being recorded.
@@ -110,10 +140,33 @@ export function SongPreviewOffer({ token, forWhom, previewUrl, preparing, starte
           {perks}
         </>
       ) : (
-        <h2 id="odsluch-title" className="font-serif text-2xl font-semibold text-[#66102a]">Zamówienie piosenki {forWhom} czeka na płatność</h2>
+        <h2 id="odsluch-title" className="font-serif text-2xl font-semibold text-[#66102a]">Zostało tylko opłacić zamówienie</h2>
       )}
-      {payButton}
-      <p className="text-xs text-[#6a5459]">BLIK, szybki przelew, karta, Google Pay lub Apple Pay.</p>
+      {orderSummary}
+      {stripeKey && paying && !payError ? (
+        // The payment form right here: no jump to a payment site.
+        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel={payLabel} onError={onPayError} />
+      ) : (
+        <>
+          {payError && <p role="alert" className="rounded-xl border border-[#e8b4b4] bg-[#fff1f1] p-3 text-sm text-[#8a1c1c]">{payError}</p>}
+          {/* On a phone the button stays at the bottom of the screen; on a computer it sits here. */}
+          {stripeKey
+            ? <button type="button" onClick={startPayment} className={`${payClass} hidden sm:inline-flex`}>{payLabel} →</button>
+            : <a href={payUrl} className={`${payClass} hidden sm:inline-flex`}>{payLabel} →</a>}
+          <p className="text-xs text-[#6a5459]">{methods}</p>
+          <div className="h-20 sm:hidden" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[#e8d4c6] bg-[#fffaf5]/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_20px_#69351624] backdrop-blur sm:hidden">
+            {stripeKey
+              ? <button type="button" onClick={startPayment} className={`${payClass} flex`}>{payLabel}</button>
+              : <a href={payUrl} className={`${payClass} flex`}>{payLabel}</a>}
+          </div>
+        </>
+      )}
+      {stripeKey && (
+        <p className="text-xs text-[#6a5459]">
+          Problem z płatnością? <a href={`${payUrl}&hosted=1`} className="underline text-[#66102a]">Zapłać na stronie operatora płatności</a>.
+        </p>
+      )}
     </section>
   );
 }

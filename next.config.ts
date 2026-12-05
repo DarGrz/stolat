@@ -18,7 +18,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), payment=()",
+            // Payments only for us and Stripe's payment form (Apple Pay / Google Pay in its frame).
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com")',
           },
         ],
       },

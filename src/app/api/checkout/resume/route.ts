@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { APP_CONFIG } from "@/lib/config";
 import { orderStore } from "@/lib/orders-store";
-import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
+import { createPaymentSession, embeddedStripeKey, pendingCookieOptions } from "@/lib/payment-session";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { hashToken } from "@/lib/security/tokens";
 
@@ -34,6 +34,9 @@ export async function GET(request: Request) {
   if (order.paymentStatus !== "pending") return redirect(orderPage);
   // Switched off after 48 h: the order page says so and offers a new order.
   if (order.fulfillmentStatus === "cancelled" || Date.now() - new Date(order.createdAt).getTime() > RESUME_HOURS * 60 * 60 * 1000) return redirect(orderPage);
+
+  // The payment form sits on the order page: open it there ("hosted=1" still goes to the payment site).
+  if (embeddedStripeKey() && new URL(request.url).searchParams.get("hosted") !== "1") return redirect(`${orderPage}?zaplac=1`);
 
   try {
     const payment = await createPaymentSession(order, token, ip, true);

@@ -1,4 +1,5 @@
 import { LandingPage } from "@/components/marketing/LandingPage";
+import { PaymentStrip } from "@/components/marketing/PaymentStrip";
 import type { Metadata } from "next";
 import { APP_CONFIG } from "@/lib/config";
 
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <LandingPage />;
+  return <LandingPage payments={<PaymentStrip />} />;
 }

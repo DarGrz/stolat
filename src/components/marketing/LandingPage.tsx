@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
@@ -31,7 +31,7 @@ function OrderLink() {
   return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę za {formatPricePln()} <ArrowRightIcon /></a>;
 }
 
-export function LandingPage() {
+export function LandingPage({ payments }: { payments?: React.ReactNode }) {
   const [review, setReview] = useState(0);
   return <div className={`gift-site ${script.variable}`}>
     <SiteHeader home />
@@ -70,6 +70,6 @@ export function LandingPage() {
       </div>
       <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Zamów spersonalizowaną piosenkę już dziś i podaruj bliskiej osobie prawdziwe emocje.</p></div><OrderLink /></section>
     </main>
-    <SiteFooter />
+    <SiteFooter payments={payments} />
   </div>;
 }

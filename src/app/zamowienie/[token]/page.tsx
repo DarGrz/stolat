@@ -10,6 +10,8 @@ import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
+import { embeddedStripeKey } from "@/lib/payment-session";
+import { paymentMethodsLabel } from "@/lib/payment-methods";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
 import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
@@ -22,6 +24,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const MOOD_LABELS: Record<string, string> = { wesola: "Wesoła", zabawna: "Zabawna", wzruszajaca: "Wzruszająca", uroczysta: "Uroczysta" };
+
 /** The order was placed less than `ms` ago (a fresh order whose song may start any moment). */
 function placedWithin(createdAt: string, ms: number): boolean {
   return Date.now() - new Date(createdAt).getTime() < ms;
@@ -32,10 +36,10 @@ export default async function OrderStatusPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ session_id?: string }>;
+  searchParams: Promise<{ session_id?: string; zaplac?: string }>;
 }) {
   const { token } = await params;
-  const { session_id: sessionId } = await searchParams;
+  const { session_id: sessionId, zaplac } = await searchParams;
   let order = await orderStore.findByTokenHashAsync(hashToken(token));
   if (order && sessionId && /^cs_[A-Za-z0-9_]+$/.test(sessionId)
     && (await cookies()).has(pendingCookieName(sessionId))) {
@@ -82,6 +86,11 @@ export default async function OrderStatusPage({
         publicFilm: order.allowPublicDistribution,
         expired: order.fulfillmentStatus === "cancelled" || !placedWithin(order.createdAt, 48 * 60 * 60 * 1000),
         forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
+        summary: {
+          recipient: order.recipientName,
+          occasion: order.occasionType === "urodziny" ? "Urodziny" : order.occasionType === "imieniny" ? "Imieniny" : order.customOccasion || "Bez okazji",
+          mood: MOOD_LABELS[order.mood] ?? null,
+        },
       }
     : null;
 
@@ -164,16 +173,20 @@ export default async function OrderStatusPage({
                     Prywatna strona zamówienia
                   </p>
                   <h1 className="mt-2 font-serif text-3xl font-semibold text-[#66102a] sm:text-4xl">
-                    Piosenka dla: {safeOrder.recipientName}
+                    {/* Declined ("dla Marka") when we have the forms; otherwise the name as typed. */}
+                    {order?.nameForms?.genitive ? `Piosenka dla ${order.nameForms.genitive}` : `Piosenka dla: ${safeOrder.recipientName}`}
                   </h1>
                 </div>
-                <span className="rounded-full border border-[#e8d4c6] bg-[#fffaf5] px-4 py-1.5 text-sm font-bold text-[#66102a]">
-                  {order?.createdByAdmin ? "Bez opłaty" : formatPricePln(safeOrder.amountGrosze)}
-                </span>
+                {/* Unpaid: the price stands in the summary and on the button below, not a third time here. */}
+                {!pendingPreview && (
+                  <span className="rounded-full border border-[#e8d4c6] bg-[#fffaf5] px-4 py-1.5 text-sm font-bold text-[#66102a]">
+                    {order?.createdByAdmin ? "Bez opłaty" : formatPricePln(safeOrder.amountGrosze)}
+                  </span>
+                )}
               </div>
 
               {pendingPreview && (
-                <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} />
+                <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} stripeKey={embeddedStripeKey()} openPayment={zaplac === "1"} methods={await paymentMethodsLabel()} />
               )}
               <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />
             </div>
