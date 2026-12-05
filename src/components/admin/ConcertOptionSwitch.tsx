@@ -6,7 +6,7 @@ import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { ConcertOptionMode } from "@/lib/concert-option";
 
 const OPTIONS: { mode: ConcertOptionMode; label: string; hint: string }[] = [
-  { mode: "open", label: "Przyjmuję zgłoszenia", hint: "W podsumowaniu zamówienia można zaznaczyć „Dodaj do Koncertu Życzeń” (+9,99 zł)." },
+  { mode: "open", label: "Przyjmuję zgłoszenia", hint: "W podsumowaniu zamówienia można zaznaczyć „Dodaj do Koncertu Życzeń” (+29,99 zł)." },
   { mode: "paused", label: "Za dużo zgłoszeń (szare)", hint: "Opcja jest widoczna, ale szara: „Chwilowo za dużo zgłoszeń — opcja niedostępna”." },
   { mode: "hidden", label: "Ukryj opcję", hint: "Formularz w ogóle nie pokazuje opcji koncertu." },
 ];
@@ -39,7 +39,7 @@ export function ConcertOptionSwitch({ mode, waiting }: { mode: ConcertOptionMode
   return (
     <section className={`admin-card rounded-xl p-5 space-y-2 ${current === "open" ? "" : "border-2 border-amber-500"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-extrabold">Opcja w zamówieniu · +9,99 zł <span className="admin-muted text-sm font-semibold">· czeka {waiting}</span></h2>
+        <h2 className="text-lg font-extrabold">Opcja w zamówieniu · +29,99 zł <span className="admin-muted text-sm font-semibold">· czeka {waiting}</span></h2>
         <div className="flex flex-wrap gap-2">
           {OPTIONS.map((o) => (
             <button key={o.mode} type="button" disabled={busy} onClick={() => void choose(o.mode)}

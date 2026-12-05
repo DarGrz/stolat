@@ -51,7 +51,7 @@ export function isChristmasSeason(now = new Date()): boolean {
 }
 
 /** "Koncert Życzeń": the song also plays on our YouTube live stream. */
-export const CONCERT_EXTRA_GROSZE = 999;
+export const CONCERT_EXTRA_GROSZE = 2999;
 
 /** What an order costs: the song, plus the singers when chosen, plus the concert when chosen. */
 export function orderPriceGrosze(motif?: string, concert = false): number {

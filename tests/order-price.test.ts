@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_CONFIG, orderPriceGrosze } from "@/lib/config";
+import { APP_CONFIG, CONCERT_EXTRA_GROSZE, orderPriceGrosze } from "@/lib/config";
 import { paymentLines } from "@/lib/payment-session";
 
 describe("orderPriceGrosze", () => {
@@ -14,16 +14,17 @@ describe("orderPriceGrosze", () => {
     }
   });
 
-  it("adds 9,99 zł for the concert", () => {
-    expect(orderPriceGrosze("tort", true)).toBe(APP_CONFIG.priceGrosze + 999);
-    expect(orderPriceGrosze("duet", true)).toBe(APP_CONFIG.priceGrosze + 999);
+  it("adds 29,99 zł for the concert", () => {
+    expect(CONCERT_EXTRA_GROSZE).toBe(2999);
+    expect(orderPriceGrosze("tort", true)).toBe(APP_CONFIG.priceGrosze + CONCERT_EXTRA_GROSZE);
+    expect(orderPriceGrosze("duet", true)).toBe(APP_CONFIG.priceGrosze + CONCERT_EXTRA_GROSZE);
   });
 });
 
 describe("paymentLines", () => {
   it("shows the concert as its own extra", () => {
     const lines = paymentLines({ amountGrosze: orderPriceGrosze("duet", true), motif: { kind: "duet" }, concert: true });
-    expect(lines.map((l) => l.amountGrosze)).toEqual([APP_CONFIG.priceGrosze, 999]);
+    expect(lines.map((l) => l.amountGrosze)).toEqual([APP_CONFIG.priceGrosze, CONCERT_EXTRA_GROSZE]);
     expect(lines[1].name).toContain("Koncert Życzeń");
   });
 

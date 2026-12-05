@@ -53,7 +53,7 @@ export default async function AdminConcertPage() {
           <div>
             <p className="admin-muted break-all text-sm font-semibold">StoLatCi.pl Admin · {admin.email}</p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Koncert życzeń</h1>
-            <p className="admin-muted text-sm mt-1">Transmisja 24/7 na YouTube. Najpierw opłacone zgłoszenia „Koncert Życzeń” (+9,99 zł), potem losowe starsze.</p>
+            <p className="admin-muted text-sm mt-1">Transmisja 24/7 na YouTube. Najpierw opłacone zgłoszenia „Koncert Życzeń” (+29,99 zł), potem losowe starsze.</p>
           </div>
           <Link href="/admin" className="admin-secondary px-4 py-2 text-sm">← Zamówienia</Link>
         </header>
