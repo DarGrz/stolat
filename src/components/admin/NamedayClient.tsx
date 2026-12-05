@@ -93,7 +93,7 @@ export function NamedayClient({ enabled, prepareRequested, today, upcoming, ads 
             <div>
               <h2 className="text-lg font-extrabold">{ads.enabled ? `🟢 Reklamy włączone · ${ads.budget} zł dziennie` : "⚫ Reklamy wyłączone"}</h2>
               <p className="admin-muted text-sm">
-                Płatna kampania „StoLatCi.pl – Imieniny (automat)”: od 6:00 dzisiejsze karty jako reklamy w relacjach i rolkach (Facebook, Instagram), ruch na stronę.
+                Płatna kampania „StoLatCi.pl – Imieniny polubienia (automat)”: od 6:00 dzisiejsze karty jako reklamy w aktualnościach Facebooka z przyciskiem „Lubię to”, cel: polubienia strony.
                 O północy reklamy dnia się zatrzymują, więc budżet wydaje się między 6:00 a 24:00.
               </p>
             </div>
@@ -135,6 +135,7 @@ export function NamedayClient({ enabled, prepareRequested, today, upcoming, ads 
                   : <div className="aspect-[9/16] rounded-lg bg-[var(--line)]" />}
                 <figcaption className="text-sm">
                   <b>{c.slot}</b> · {c.name}
+                  {c.motif && <span className="admin-muted block text-xs">Motyw: {c.motif}</span>}
                   <span className={`block text-xs ${c.state === "failed" ? "text-red-700" : "admin-muted"}`}>
                     {STATE[c.state]}
                     {c.facebookPostId && <> · <a className="underline" href={`https://www.facebook.com/${encodeURIComponent(c.facebookPostId)}`} target="_blank" rel="noreferrer">Facebook</a></>}

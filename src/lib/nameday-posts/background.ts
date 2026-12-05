@@ -1,10 +1,9 @@
 import { getOpenAI } from "@/services/openai/openai-service";
-import type { NamedayGender } from "@/lib/namedays";
 
 /**
- * Backgrounds of the name-day cards: one per gender per day (blue for men, pink for women),
- * made by the OpenAI image model with the season, the day's weather in Poland and any holiday
- * worked in. The picture carries no text: the card draws it (card.ts).
+ * Backgrounds of the name-day cards: one per gender per day, each from a template drawn at random
+ * (motifs.ts), made by the OpenAI image model with the season, the day's weather in Poland and any
+ * holiday worked in. The picture carries no text: the card draws it (card.ts).
  */
 
 export interface DayWeather { code: number; tempMax: number; snowCm: number; rainMm: number }
@@ -65,20 +64,6 @@ export function weatherMood(w: DayWeather | null): string {
   if (w.code <= 1 && w.tempMax >= 22) return "Today is hot and sunny: bright sunlight and a light summery feel.";
   if (w.code <= 1) return w.tempMax <= 2 ? "Today is clear and frosty: crisp sparkling frost." : "Today is sunny: bright, fresh daylight.";
   return "";
-}
-
-const PALETTES: Record<NamedayGender, string> = {
-  male: "Light background: soft icy sky-blue fading to pale powder blue and a hint of cool white, smooth studio gradient. The 3D music note is glossy deep navy blue with soft gold highlights; the gift box is glossy navy blue with a cream satin ribbon bow.",
-  female: "Light background: soft warm cream-white fading to delicate blush pink and a hint of peach, smooth studio gradient. The 3D music note is glossy deep wine-red with soft gold highlights; the gift box is glossy wine-red with a cream satin ribbon bow.",
-};
-
-export function backgroundPrompt(gender: NamedayGender, mood: string): string {
-  return `Vertical social-media ad BACKGROUND, bright, airy and modern, premium 3D render in the style of a contemporary Apple / Spotify campaign.
-${PALETTES[gender]}
-Upper right corner: the floating 3D music note (beamed eighth notes) with a soft shadow. Lower left corner: the 3D gift box, partly cropped by the edge. A few tiny floating gold confetti dots.
-${mood}
-The top 15% of the image is a plain, calm gradient. The whole left and middle of the image, from 25% to 80% of the height, is calm, clean and EMPTY for large text. Minimal, lots of negative space.
-ABSOLUTELY NO text, NO letters, NO numbers, NO logos, NO people, NO faces, NO hands, NO frames.`;
 }
 
 const MODELS = [process.env.NAMEDAY_IMAGE_MODEL, "gpt-image-2.6-sunburst", "gpt-image-2"].filter(Boolean) as string[];

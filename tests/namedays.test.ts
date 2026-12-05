@@ -3,6 +3,7 @@ import { dayLabel, knowQuestion, MAIN_DAYS, namedayPicks, warsawDayKey } from "@
 import { namedayCaption, plannedCards, slotMinutes, warsawNow } from "@/lib/nameday-posts";
 import { easter, holidayMood, seasonMood, weatherMood } from "@/lib/nameday-posts/background";
 import { cardTextSvg } from "@/lib/nameday-posts/card";
+import { CHRISTMAS_MOTIFS, YEAR_MOTIFS, motifPrompt, pickMotifs } from "@/lib/nameday-posts/motifs";
 
 describe("name-day picks", () => {
   it("picks popular names of the day, at most two per gender", () => {
@@ -83,5 +84,27 @@ describe("name-day posts", () => {
     expect(svg).toContain("dla niego");
     expect(svg).toContain("stolatci.pl");
     expect(svg).not.toMatch(/zł|\d+,\d\d/);
+  });
+
+  it("draws light text and a gold button on a dark picture", () => {
+    const light = cardTextSvg("Ewa", "female", "12-24");
+    const dark = cardTextSvg("Ewa", "female", "12-24", true);
+    expect(light).toContain("#6a0d25");
+    expect(dark).not.toContain("#6a0d25");
+    expect(dark).toContain("#fffaf2");
+    expect(dark).toContain("#f8dc9a");
+  });
+
+  it("draws different templates for the day, Christmas ones in December", () => {
+    const xmas = pickMotifs("12-06", 2);
+    expect(xmas).toHaveLength(2);
+    expect(xmas[0].id).not.toBe(xmas[1].id);
+    expect(xmas.every((m) => CHRISTMAS_MOTIFS.includes(m))).toBe(true);
+    expect(pickMotifs("12-27", 2).every((m) => YEAR_MOTIFS.includes(m))).toBe(true);
+    expect(pickMotifs("07-15", 2).every((m) => YEAR_MOTIFS.includes(m))).toBe(true);
+    expect(new Set(CHRISTMAS_MOTIFS.map((m) => m.id)).size).toBe(CHRISTMAS_MOTIFS.length);
+    const prompt = motifPrompt(CHRISTMAS_MOTIFS[0], "Winter.");
+    expect(prompt).toContain("NO text");
+    expect(prompt).toContain("Winter.");
   });
 });

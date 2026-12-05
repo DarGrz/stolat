@@ -1,23 +1,26 @@
-import { APP_CONFIG } from "@/lib/config";
+import sharp from "sharp";
 import { downloadFromStorage } from "@/lib/storage";
 import { GRAPH } from "@/services/facebook/facebook-service";
 import type { NamedayGender } from "@/lib/namedays";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { NamedayCard, NamedayDay } from "./index";
-import { META_PIXEL_ID } from "@/lib/meta-pixel";
 
 /**
- * Paid "Dziś imieniny" ads: one campaign of our own ("StoLatCi.pl – Imieniny", traffic to the
- * site, stories and reels only, because the cards are 9:16) with a daily budget. Every day at
- * 6:00 the day's cards become its ads; yesterday's are paused, so nothing spends between midnight
- * and 6:00. The ad account is shared with other businesses: only this campaign is ever touched.
+ * Paid "Dziś imieniny" ads: one campaign of our own ("StoLatCi.pl – Imieniny polubienia", page
+ * likes, Facebook feed with a "Lubię to" button; the 9:16 card is cut to 4:5 for the feed) with a
+ * daily budget. Every day at 6:00 the day's cards become its ads; yesterday's are paused, so
+ * nothing spends between midnight and 6:00. The ad account is shared with other businesses: only
+ * this campaign is ever touched.
  */
 
 export const ADS_START_HOUR = 6;
 export const ADS_DEFAULT_BUDGET_PLN = 20;
 export const ADS_MIN_BUDGET_PLN = 5;
 export const ADS_MAX_BUDGET_PLN = 200;
-const CAMPAIGN_NAME = "StoLatCi.pl – Imieniny (automat)";
+const CAMPAIGN_NAME = "StoLatCi.pl – Imieniny polubienia (automat)";
+/** What the campaign is optimised for. A campaign made for another goal (the earlier traffic one)
+ *  is paused and a new one is made: Meta does not change a campaign's objective. */
+const GOAL = "page_likes";
 const SETTINGS_KEY = "nameday_ads";
 /** Meta refuses new ad posts from an app in development mode; the app must be switched to Live. */
 const DEV_MODE_SUBCODE = 1885183;
@@ -29,6 +32,8 @@ export interface NamedayAdsSettings {
   budget: number;
   campaignId?: string;
   adsetId?: string;
+  /** The goal the stored campaign was made for (GOAL). */
+  goal?: string;
   /** What the campaign on Meta was last set to, so a change in the panel is applied once. */
   applied?: { enabled: boolean; budget: number };
   error?: string | null;
@@ -53,14 +58,14 @@ export async function setNamedayAdsSettings(patch: Partial<NamedayAdsSettings>):
   if (error) throw new Error(`Nie udało się zapisać ustawień reklam: ${error.message}`);
 }
 
-interface AdsConfig { account: string; token: string; pageId: string; instagramId?: string }
+interface AdsConfig { account: string; token: string; pageId: string }
 
 function adsConfig(): AdsConfig {
   const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN?.trim();
   const pageId = process.env.FACEBOOK_PAGE_ID?.trim();
   if (!token || !pageId) throw new Error("Brak FACEBOOK_PAGE_ACCESS_TOKEN / FACEBOOK_PAGE_ID.");
   const account = (process.env.META_AD_ACCOUNT_ID?.trim() || "act_462183431570213").replace(/^(\d)/, "act_$1");
-  return { account, token, pageId, instagramId: process.env.INSTAGRAM_ACCOUNT_ID?.trim() || undefined };
+  return { account, token, pageId };
 }
 
 async function graph(cfg: AdsConfig, path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -88,19 +93,6 @@ async function dsaNames(cfg: AdsConfig): Promise<{ dsa_beneficiary: string; dsa_
   }
 }
 
-/** The Instagram account linked to the page, when INSTAGRAM_ACCOUNT_ID is not set. */
-let linkedInstagramId: string | undefined;
-async function linkedInstagram(cfg: AdsConfig): Promise<string | undefined> {
-  if (linkedInstagramId) return linkedInstagramId;
-  try {
-    const page = await graph(cfg, `${cfg.pageId}?fields=instagram_business_account`);
-    linkedInstagramId = (page.instagram_business_account as { id?: string } | undefined)?.id || undefined;
-  } catch {
-    // no Instagram: the ad set falls back to the Facebook feed
-  }
-  return linkedInstagramId;
-}
-
 /** Our campaign and ad set, created the first time (paused until applySettings switches them on). */
 async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ campaignId: string; adsetId: string }> {
   if (s.campaignId && s.adsetId) return { campaignId: s.campaignId, adsetId: s.adsetId };
@@ -108,7 +100,7 @@ async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ 
   if (!campaignId) {
     const campaign = await graph(cfg, `${cfg.account}/campaigns`, {
       name: CAMPAIGN_NAME,
-      objective: "OUTCOME_TRAFFIC",
+      objective: "OUTCOME_ENGAGEMENT",
       status: "PAUSED",
       special_ad_categories: [],
       daily_budget: String(Math.round(s.budget * 100)),
@@ -116,24 +108,23 @@ async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ 
     });
     campaignId = String(campaign.id);
     // Saved at once: if the ad set fails, the next try reuses this (paused) campaign.
-    await setNamedayAdsSettings({ campaignId, applied: { enabled: false, budget: s.budget } });
+    await setNamedayAdsSettings({ campaignId, goal: GOAL, applied: { enabled: false, budget: s.budget } });
   }
-  // Meta takes Facebook stories only next to Facebook feed or Instagram stories: with no Instagram
-  // account (not set, nor linked to the page) the ad set adds the Facebook feed.
+  // Page likes are shown in the Facebook feed (Instagram has no page likes).
   const adset = await graph(cfg, `${cfg.account}/adsets`, {
-    name: "Imieniny – relacje i rolki, Polska",
+    name: "Imieniny – polubienia strony, Polska",
     campaign_id: campaignId,
     status: "ACTIVE",
-    optimization_goal: "LANDING_PAGE_VIEWS",
+    optimization_goal: "PAGE_LIKES",
     billing_event: "IMPRESSIONS",
-    destination_type: "WEBSITE",
+    destination_type: "ON_PAGE",
+    promoted_object: { page_id: cfg.pageId },
     targeting: {
       geo_locations: { countries: ["PL"] },
       age_min: 25,
       age_max: 65,
-      publisher_platforms: cfg.instagramId ? ["facebook", "instagram"] : ["facebook"],
-      facebook_positions: cfg.instagramId ? ["story", "facebook_reels"] : ["feed", "story", "facebook_reels"],
-      ...(cfg.instagramId ? { instagram_positions: ["story", "reels"] } : {}),
+      publisher_platforms: ["facebook"],
+      facebook_positions: ["feed"],
       targeting_automation: { advantage_audience: 1 },
     },
     ...(await dsaNames(cfg)),
@@ -143,37 +134,34 @@ async function ensureCampaign(cfg: AdsConfig, s: NamedayAdsSettings): Promise<{ 
   return { campaignId, adsetId };
 }
 
-function adLink(name: string): string {
-  const tag = name.toLocaleLowerCase("pl-PL").normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l");
-  return `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/?utm_source=facebook&utm_medium=paid_imieniny&utm_campaign=${encodeURIComponent(tag)}#zamow`;
-}
-
 function adText(name: string, gender: NamedayGender): string {
   const pron = gender === "male" ? "mu" : "jej";
-  const forWhom = gender === "male" ? "niego" : "niej";
-  return `🎉 Dziś imieniny obchodzi ${name}! Złóż ${pron} życzenia w wyjątkowy sposób: piosenka z teledyskiem dla ${forWhom} 🎵`;
+  return `🎉 Dziś imieniny obchodzi ${name}! Złóż ${pron} życzenia 🎁 Polub StoLatCi.pl, a co rano przypomnimy Ci, kto ma imieniny, i podpowiemy muzyczny prezent 🎵`;
+}
+
+/** The feed shows at most 4:5: the 9:16 card is cut to 1080x1350 from the date line down (the logo
+ *  at the top is left out: the page's name and picture head the ad). */
+async function feedImage(png: Buffer): Promise<Buffer> {
+  return sharp(png).resize(1080, 1920).extract({ left: 0, top: 560, width: 1080, height: 1350 }).png().toBuffer();
 }
 
 /** One card as an ad: the image uploaded to the account, a link creative and the ad itself. */
 async function createCardAd(cfg: AdsConfig, adsetId: string, date: string, card: NamedayCard): Promise<string> {
   if (!card.image) throw new Error("Brak obrazu karty.");
-  const png = await downloadFromStorage(card.image);
+  const png = await feedImage(await downloadFromStorage(card.image));
   const fileName = `imieniny-${date}-${card.slot.replace(":", "")}.png`;
   const images = (await graph(cfg, `${cfg.account}/adimages`, { bytes: png.toString("base64"), name: fileName })).images as Record<string, { hash: string }>;
   const hash = Object.values(images ?? {})[0]?.hash;
   if (!hash) throw new Error("Meta nie zwróciła obrazu reklamy.");
-  const link = adLink(card.name);
   const creative = await graph(cfg, `${cfg.account}/adcreatives`, {
     name: `Imieniny ${date} ${card.name}`,
     object_story_spec: {
       page_id: cfg.pageId,
-      ...(cfg.instagramId ? { instagram_user_id: cfg.instagramId } : {}),
       link_data: {
         image_hash: hash,
-        link,
+        link: `https://www.facebook.com/${cfg.pageId}`,
         message: adText(card.name, card.gender),
-        name: `Dziś imieniny: ${card.name}`,
-        call_to_action: { type: "ORDER_NOW", value: { link } },
+        call_to_action: { type: "LIKE_PAGE", value: { page: cfg.pageId } },
       },
     },
   });
@@ -181,8 +169,6 @@ async function createCardAd(cfg: AdsConfig, adsetId: string, date: string, card:
     name: `Imieniny ${date} ${card.slot} ${card.name}`,
     adset_id: adsetId,
     creative: { creative_id: String(creative.id) },
-    // Purchases from our Pixel (and the server's Conversions API) are counted for the ad.
-    tracking_specs: [{ "action.type": ["offsite_conversion"], fb_pixel: [META_PIXEL_ID] }],
     status: "ACTIVE",
   });
   return String(ad.id);
@@ -205,8 +191,14 @@ export async function runNamedayAds(today: NamedayDay | null, hour: number, earl
   if (!s.enabled && !s.campaignId) return;
   if (s.error && s.errorAt && Date.now() - Date.parse(s.errorAt) < 15 * 60_000) return;
   const cfg = adsConfig();
-  cfg.instagramId ??= await linkedInstagram(cfg);
   try {
+    if (s.campaignId && s.goal !== GOAL) {
+      // The earlier campaign had another goal: it stops, and a page-likes campaign takes over.
+      await graph(cfg, s.campaignId, { status: "PAUSED" });
+      console.log(`[nameday-ads] kampania ${s.campaignId} (inny cel) zatrzymana`);
+      await setNamedayAdsSettings({ campaignId: undefined, adsetId: undefined, applied: undefined, goal: GOAL });
+      s = await getNamedayAdsSettings();
+    }
     const { campaignId, adsetId } = await ensureCampaign(cfg, s);
     s = await getNamedayAdsSettings();
     await applySettings(cfg, s, campaignId);

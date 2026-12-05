@@ -22,6 +22,8 @@ export interface NamedayCard {
   name: string;
   /** Storage path of the PNG ("video/nameday/…"). */
   image: string | null;
+  /** The picture template (motifs.ts), for the panel. */
+  motif?: string;
   state: "ready" | "publishing" | "published" | "failed" | "skipped";
   facebookPostId?: string;
   instagramId?: string;

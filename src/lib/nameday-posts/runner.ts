@@ -2,9 +2,10 @@ import { facebookConfig, publishFacebookPhoto } from "@/services/facebook/facebo
 import { resolveInstagramConfig, publishInstagramStoryImage } from "@/services/facebook/instagram-service";
 import { signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { NamedayGender } from "@/lib/namedays";
-import { backgroundPrompt, generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
+import { generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
 import { getNamedayAdsSettings, runNamedayAds } from "./ads";
 import { composeBackground, renderNamedayCard } from "./card";
+import { motifPrompt, pickMotifs } from "./motifs";
 import {
   LATE_LIMIT_MIN, PREPARE_FROM_HOUR, getNamedayDay, getNamedaySettings, namedayCaption, plannedCards,
   saveNamedayDay, setNamedaySettings, slotMinutes, warsawNow, type NamedayCard, type NamedayDay,
@@ -24,15 +25,17 @@ export async function prepareNamedayDay(date: string): Promise<NamedayDay> {
   const planned = plannedCards(date);
   const mood = [seasonMood(dayKey), holidayMood(dayKey, Number(date.slice(0, 4))), weatherMood(await warsawWeather())].filter(Boolean).join(" ");
   const genders = [...new Set(planned.map((c) => c.gender))] as NamedayGender[];
+  // A different template for each gender, at random.
+  const motifs = pickMotifs(dayKey, genders.length);
   const backgrounds = new Map<NamedayGender, Buffer>();
-  await Promise.all(genders.map(async (g) => {
-    backgrounds.set(g, await composeBackground(await generateBackground(backgroundPrompt(g, mood))));
+  await Promise.all(genders.map(async (g, i) => {
+    backgrounds.set(g, await composeBackground(await generateBackground(motifPrompt(motifs[i], mood))));
   }));
   const cards: NamedayCard[] = [];
   for (const c of planned) {
     const png = await renderNamedayCard(backgrounds.get(c.gender)!, c.name, c.gender, dayKey);
     const image = await uploadToStorage(`video/nameday/${date}/${fileName(c)}`, png, "image/png");
-    cards.push({ ...c, image, state: "ready" });
+    cards.push({ ...c, image, state: "ready", motif: motifs[genders.indexOf(c.gender)]?.label });
   }
   const day: NamedayDay = { date, dayKey, mood, preparedAt: new Date().toISOString(), cards };
   await saveNamedayDay(day);
