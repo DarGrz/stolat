@@ -24,9 +24,9 @@ export const APP_CONFIG = {
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "spiewam@stolatci.pl",
   siteUrl: resolveSiteUrl(),
   productName: "Personalizowana piosenka z animowanym teledyskiem",
-  priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 2999),
+  priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 3999),
   currency: "PLN" as const,
-  termsVersion: "2026-12-01",
+  termsVersion: "2026-12-05",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 
@@ -58,7 +58,7 @@ export function orderPriceGrosze(motif?: string, concert = false): number {
   return APP_CONFIG.priceGrosze + singerExtraGrosze(motif) + (concert ? CONCERT_EXTRA_GROSZE : 0);
 }
 
-/** "29,99 zł", with a no-break space: the price never splits between two lines. */
+/** "39,99 zł", with a no-break space: the price never splits between two lines. */
 export function formatPricePln(grosze: number = APP_CONFIG.priceGrosze): string {
   if (grosze % 100 === 0) return `${grosze / 100}\u00a0zł`;
   return `${(grosze / 100).toFixed(2).replace(".", ",")}\u00a0zł`;

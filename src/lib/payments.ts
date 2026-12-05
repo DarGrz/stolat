@@ -40,6 +40,7 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
       to: order.email,
       recipientName: order.recipientName,
       orderUrl: `${siteUrl}/zamowienie/${rawToken}`,
+      amountGrosze: order.amountGrosze,
       facebookConsentVersion: order.facebookConsentVersion,
     });
   }

@@ -105,6 +105,37 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
   );
 }
 
+/** Unpaid orders sit in "queued": say what the customer got instead. */
+function stateLabel(order: OrderRecord, state: string | undefined) {
+  if (order.paymentStatus === "paid" || state !== "queued") return state;
+  if (order.assets?.audioPreview) return "czeka na płatność · fragment gotowy";
+  if (order.musicJob) return "czeka na płatność · piosenka powstaje";
+  return order.songPreview?.skipped
+    ? `czeka na płatność · bez fragmentu (${order.songPreview.skipped})`
+    : "czeka na płatność · bez fragmentu";
+}
+
+/** Listen to or download the song (also before payment) and the 30 s clip. */
+function SongLinks({ order }: { order: OrderRecord }) {
+  const full = Boolean(order.assets?.mp3 || order.assets?.sourceAudio || order.musicJob?.audioUrl);
+  const clip = Boolean(order.assets?.audioPreview);
+  if (!full && !clip) return null;
+  const href = (part: string, download = false) =>
+    `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/song?part=${part}${download ? "&download=1" : ""}`;
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-2 text-xs">
+      {full && <>
+        <a href={href("full")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Piosenka</a>
+        <a href={href("full", true)} className="admin-accent underline">pobierz</a>
+      </>}
+      {clip && <>
+        <a href={href("preview")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Fragment 30 s</a>
+        <a href={href("preview", true)} className="admin-accent underline">pobierz</a>
+      </>}
+    </div>
+  );
+}
+
 export function AdminWorkflowClient({ initialOrders, facebookPublications }: { initialOrders: OrderRecord[]; facebookPublications: FacebookPublication[] }) {
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   // Pick up orders created in the form above after router.refresh().
@@ -267,8 +298,9 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                   </td>
                   <td className="md:py-3 md:pr-4 md:align-top">
                     <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">
-                      {state}
+                      {stateLabel(order, state)}
                     </span>
+                    <SongLinks order={order} />
                     {order.publishHold && (
                       <div className="mt-1 font-semibold text-amber-900 max-w-xs wrap-anywhere">Nie opublikowano (moderacja): {order.publishHold}</div>
                     )}

@@ -92,9 +92,15 @@ async function advancePreview(order: OrderRecord): Promise<void> {
   if (!url) throw new Error("Brak pliku piosenki.");
   const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Nie udało się pobrać piosenki (HTTP ${res.status}).`);
-  const clip = await cutPreview(Buffer.from(await res.arrayBuffer()));
-  // The same place the renderer later writes its own preview of this song.
-  order.assets = { ...order.assets, audioPreview: await uploadToStorage(`audio/${order.id}/preview.mp3`, clip, "audio/mpeg") };
+  const song = Buffer.from(await res.arrayBuffer());
+  const clip = await cutPreview(song);
+  // The provider's file is temporary: keep the whole song for the admin (the same path the
+  // pipeline copies it to after payment), and the clip where the renderer later writes its own.
+  const [sourceAudio, audioPreview] = await Promise.all([
+    uploadToStorage(`audio/${order.id}/source.mp3`, song, "audio/mpeg"),
+    uploadToStorage(`audio/${order.id}/preview.mp3`, clip, "audio/mpeg"),
+  ]);
+  order.assets = { ...order.assets, sourceAudio, audioPreview };
   await carefulPersist(order);
   console.log(`[preview] ${order.id}: fragment gotowy`);
 }

@@ -18,12 +18,14 @@ describe("transactional email branding", () => {
 
   it("embeds the gift logo and keeps confirmation details and link", async () => {
     expect(await sendOrderConfirmationEmail({
-      to: "test@example.com", recipientName: "<Basia>", orderUrl: "https://example.com/order",
+      to: "test@example.com", recipientName: "<Basia>", orderUrl: "https://example.com/order", amountGrosze: 4999,
     })).toMatchObject({ sent: true });
     const mail = sendMail.mock.calls[0][0] as SendMailOptions;
     expect(mail.html).toContain("&lt;Basia&gt;");
     expect(mail.html).toContain("https://example.com/order");
     expect(mail.html).toContain("POTWIERDZENIE ZAWARCIA UMOWY");
+    // The amount the customer paid (with extras), not today's base price.
+    expect(mail.text).toContain("cena 49,99\u00a0zł brutto");
     expect(mail.html).toContain("cid:gift-logo@stolatci.pl");
     expect(mail.html).not.toContain("Bezpieczne zamówienie");
     expect(mail.html).not.toContain("Szybka realizacja");
@@ -35,7 +37,7 @@ describe("transactional email branding", () => {
 
   it("confirms Facebook publication only for orders with the new consent", async () => {
     await sendOrderConfirmationEmail({
-      to: "test@example.com", recipientName: "Basia", orderUrl: "https://example.com/order",
+      to: "test@example.com", recipientName: "Basia", orderUrl: "https://example.com/order", amountGrosze: 3999,
       facebookConsentVersion: "facebook-full-video-2026-11-30-v1",
     });
     const mail = sendMail.mock.calls[0][0] as SendMailOptions;
