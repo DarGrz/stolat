@@ -500,8 +500,9 @@ export async function handleRender(body) {
       const vInputs = ["-stream_loop", "-1", "-i", vStoryPath ?? vLoop, "-t", String(dur), "-i", audioPath];
       let vFilter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p[vo]";
       if (brandLabel) {
+        // Inside the centre 4:5 (the feed's view), just under the karaoke line.
         const brandSvg = `<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
-          <text x="1040" y="1860" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700"
+          <text x="1040" y="1618" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700"
             fill="#ffffff" fill-opacity="0.72" stroke="#000000" stroke-opacity="0.25" stroke-width="1">${escapeXml(brandLabel)}</text>
         </svg>`;
         const vBrand = path.join(workDir, "overlay-brand-9x16.png");

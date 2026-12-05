@@ -3,6 +3,7 @@ function assTime(cs) {
   return `${Math.floor(cs / 360000)}:${pad(Math.floor(cs / 6000) % 60)}:${pad(Math.floor(cs / 100) % 60)}.${pad(cs % 100)}`;
 }
 
+/** Vertical lyrics sit low but inside the centre 4:5 of the frame (y 285–1635), the part the Facebook feed shows. */
 export function buildKaraokeAss(words, vertical = false) {
   const events = [];
   let line = [];
@@ -39,7 +40,7 @@ PlayResY: ${vertical ? 1920 : 1080}
 ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Gift,DejaVu Sans,${vertical ? 54 : 62},&H002A1066,&H00695E58,&H00F0F6FC,&H00F0F6FC,-1,0,0,0,100,100,0,0,3,7,0,2,70,70,${vertical ? 250 : 100},1
+Style: Gift,DejaVu Sans,${vertical ? 54 : 62},&H002A1066,&H00695E58,&H00F0F6FC,&H00F0F6FC,-1,0,0,0,100,100,0,0,3,7,0,2,70,70,${vertical ? 360 : 100},1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${events.join("\n")}
