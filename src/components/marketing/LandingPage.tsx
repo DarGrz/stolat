@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { Dancing_Script } from "next/font/google";
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, GiftIcon, HeartIcon, MusicalNoteIcon, PencilSquareIcon, PlayCircleIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, FilmIcon, GiftIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderForm } from "@/components/generator/OrderForm";
 import { REVIEWS } from "@/lib/reviews";
@@ -23,6 +23,15 @@ const steps = [
   { title: "Odbierz i podaruj", Icon: GiftIcon, text: "Na e-mail dostaniesz link do teledysku na YouTube. Wyślij go bliskiej osobie lub obejrzyjcie klip razem." },
 ];
 const reviews = REVIEWS;
+/** Headphones in the Heroicons outline style (the set has none). */
+function HeadphonesIcon(props: React.SVGProps<SVGSVGElement>) {
+  return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true" {...props}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 15V12a8.25 8.25 0 0 1 16.5 0v3" />
+    <rect x="3.75" y="13.5" width="4" height="7" rx="1.75" />
+    <rect x="16.25" y="13.5" width="4" height="7" rx="1.75" />
+  </svg>;
+}
+
 function OrderLink() {
   return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>;
 }
@@ -34,14 +43,28 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
     <main>
       <section className="gift-hero"><div className="gift-wrap hero-pitch">
           <div className="hero-art" aria-hidden="true" />
-          {/* Phones: three people listening, like our ad graphic. */}
-          <Image className="hero-people" src="/images/hero-people.webp" width={941} height={436} alt="" priority sizes="100vw" />
+          {/* Phones, Christmas: a woman listening with headphones in a snowy Christmas scene. */}
+          <Image className="hero-people" src="/images/hero-xmas.webp" width={1100} height={619} alt="" priority sizes="100vw" />
           <div className="hero-copy"><p className="eyebrow">Piosenka z teledyskiem na prezent</p>
-            <h1><span className="hero-title-wide">Piosenka z teledyskiem<br />i piękną dedykacją<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Piosenka i teledysk</span> <em>z dedykacją</em> <span>dla kogoś bliskiego</span><HeartIcon aria-hidden="true" /></span></h1>
+            <div className="hero-card">
+              <h1><span className="hero-title-wide">Piosenka z teledyskiem<br />i piękną dedykacją<br />dla bliskiej osoby</span><span className="hero-title-short"><span>Wyjątkowy prezent</span> <em>dla bliskiej osoby</em></span></h1>
+              <svg className="hero-ornament" viewBox="0 0 300 30" aria-hidden="true">
+                <path d="M8 17 C40 9 72 9 104 15 S128 21 134 17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M292 17 C260 9 228 9 196 15 S172 21 166 17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M150 26 C140 19 136 15 136 11 C136 7 139 5 142.5 5 C146 5 148.5 7.5 150 10 C151.5 7.5 154 5 157.5 5 C161 5 164 7 164 11 C164 15 160 19 150 26 Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              </svg>
+              <p className="hero-sub">Piosenka i teledysk z dedykacją, które wzruszają i zostają na lata.</p>
+              <span className="hero-card-ribbon" aria-hidden="true" />
+              <Image className="hero-bow" src="/images/hero-bow.webp" width={480} height={515} alt="" priority sizes="110px" />
+            </div>
             <p className="intro">Nie dostajesz samego pliku z piosenką. Z kilku zdań o bliskiej osobie tworzymy cały klip: oryginalną piosenkę, elegancki teledysk i dedykację na ekranie. Gotowy film wyślesz jednym linkiem, SMS-em lub w komunikatorze.</p>
-            <OrderLink />
-            <ul className="hero-perks"><li><PlayCircleIcon />Teledysk premium</li><li><MusicalNoteIcon />Piosenka z wokalem</li><li><HeartIcon />Dedykacja na ekranie</li></ul>
+            {/* Phones say "Stwórz wyjątkowy prezent" with a gift, as the card above. */}
+            <a className="wine-button hero-cta" href="#zamow"><MusicalNoteIcon className="cta-wide" /><GiftIcon className="cta-short" /> <span className="cta-wide">Stwórz piosenkę</span><span className="cta-short">Stwórz wyjątkowy prezent</span> <ArrowRightIcon /></a>
+            <ul className="hero-perks"><li><MicrophoneIcon />Piosenka<br />z wokalem</li><li><FilmIcon />Piękny<br />teledysk</li><li><HeartIcon />Osobista<br />dedykacja</li></ul>
+            <p className="hero-sample"><HeadphonesIcon /><span><b>Najpierw posłuchaj próbki.</b> Zapłać tylko wtedy, gdy Ci się spodoba.</span><svg className="hero-rays" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 3 9 8M15 10l6-2M13 17l6 3" /></svg></p>
           </div>
+          {/* Phones: snow, fir twigs, baubles and a gift under the hero. */}
+          <Image className="hero-decor" src="/images/hero-xmas-bottom.webp" width={1100} height={619} alt="" sizes="100vw" />
       </div></section>
       <figure className="gift-wrap hero-quote"><span className="stars" aria-label="5 na 5 gwiazdek">★★★★★</span><q>„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</q></figure>
       <div className="gift-wrap order-wrap"><OrderForm /></div>

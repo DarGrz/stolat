@@ -44,6 +44,7 @@ node_modules
 client_secret_*.json
 public/demos/
 scripts/ad/out/
+scripts/preview-video/out/
 
 # Mac admin app build output
 /desktop/mac-admin/build/
