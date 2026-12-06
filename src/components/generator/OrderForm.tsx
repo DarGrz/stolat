@@ -18,20 +18,29 @@ function onConsentChange(onChange: () => void) {
   return () => window.removeEventListener(CONSENT_CHANGED_EVENT, onChange);
 }
 
-const occasions = [
+type OccasionChoice = { label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> };
+const occasions: OccasionChoice[] = [
   { label: "Urodziny", Icon: CakeIcon },
   { label: "Imieniny", Icon: GiftIcon },
   { label: "Rocznica", Icon: CalendarDaysIcon },
-  { label: "Święta", Icon: StarIcon },
-  { label: "Walentynki", Icon: HeartIcon },
   { label: "Na przeprosiny", Icon: HandRaisedIcon },
   { label: "Inna okazja", Icon: EllipsisHorizontalIcon },
   { label: "Bez okazji", Icon: MusicalNoteIcon },
-] as const;
+];
+
+/**
+ * December only, before the other occasions: a ready Christmas song, so the mood and gift steps
+ * are skipped. "Mikołaj": Santa sings (the occasion is Mikołajki on 6 December, then Christmas);
+ * "Święta": a Christmas tree. Santa's tile is first until Mikołajki, then Christmas is.
+ */
+const CHRISTMAS_OCCASIONS: Record<string, OrderMotif> = { "Mikołaj": "mikolaj", "Święta": "choinka" };
+const SANTA_FIRST_UNTIL = Date.parse("2026-12-07T00:00:00+01:00");
+const santaOccasion: OccasionChoice = { label: "Mikołaj", Icon: SantaHatIcon };
+const christmasOccasion: OccasionChoice = { label: "Święta", Icon: StarIcon };
 
 /** Shown after "Inna okazja": one tap picks it, or the customer types their own. */
 const otherOccasions = [
-  "Ślub", "Zaręczyny", "Dzień Matki", "Dzień Ojca", "Dzień Babci", "Dzień Dziadka",
+  "Walentynki", "Ślub", "Zaręczyny", "Dzień Matki", "Dzień Ojca", "Dzień Babci", "Dzień Dziadka",
   "Dzień Kobiet", "Emerytura", "Awans", "Nowa praca", "Powrót do zdrowia", "Podziękowanie",
 ];
 
@@ -117,6 +126,14 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   /** December (Warsaw): the free Christmas tree and Santa Claus are offered. */
   const [december] = useState(() => isChristmasSeason());
   const shownMotifs = december ? [...motifs, christmasTree, santa] : motifs;
+  const [santaFirst] = useState(() => Date.now() < SANTA_FIRST_UNTIL);
+  const shownOccasions = december
+    ? [...(santaFirst ? [santaOccasion, christmasOccasion] : [christmasOccasion, santaOccasion]), ...occasions]
+    : occasions;
+  /** A Christmas tile: the song is ready (mood and gift chosen), steps 4 and 5 are skipped. */
+  const christmasPick = occasion in CHRISTMAS_OCCASIONS;
+  /** What the occasion is called in the song and on the card. */
+  const occasionName = occasion === "Mikołaj" ? (santaFirst ? "Mikołajki" : "Święta") : occasion;
   const characters = december ? allCharacters : allCharacters.filter((m) => !isChristmasMotif(m.value));
   const [customOccasion, setCustomOccasion] = useState("");
   const [recipientType, setRecipientType] = useState<RecipientChoice | "">("");
@@ -191,7 +208,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     if (editing) {
       setEditing(false);
       go(SUMMARY);
-    } else go(step + 1);
+    } else go(christmasPick && step === 3 ? SUMMARY : step + 1);
   };
   const edit = (to: number) => {
     setEditing(true);
@@ -206,7 +223,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       if (step === 2 && known) setName(known.nominative);
       return next();
     }
-    const custom = occasion === "Inna okazja" ? customOccasion.trim() : occasion === "Bez okazji" ? "" : occasion;
+    const custom = occasion === "Inna okazja" ? customOccasion.trim() : occasion === "Bez okazji" ? "" : occasionName;
     const occasionType = occasion === "Urodziny" ? "urodziny" : custom.toLowerCase() === "imieniny" ? "imieniny" : "custom";
     setBusy(true);
     setError("");
@@ -253,7 +270,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     }
   }
 
-  const occasionText = occasion === "Inna okazja" ? customOccasion.trim() || "Inna okazja" : occasion || "Bez okazji";
+  const occasionText = occasion === "Inna okazja" ? customOccasion.trim() || "Inna okazja" : occasionName || "Bez okazji";
   const recipientText = recipients.find((r) => r.type === recipientType)?.label ?? "";
   const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
@@ -268,8 +285,12 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       {step === 0 && <fieldset>
         <legend>Na jaką okazję?</legend>
         <div className="occasions">
-          {occasions.map(({ label, Icon }) => <button type="button" key={label} aria-pressed={occasion === label}
-            onClick={() => pick(() => setOccasion(label), label !== "Inna okazja")}>
+          {shownOccasions.map(({ label, Icon }) => <button type="button" key={label} aria-pressed={occasion === label}
+            onClick={() => pick(() => {
+              setOccasion(label);
+              // A Christmas tile picks the gift and a cheerful song itself.
+              if (CHRISTMAS_OCCASIONS[label]) { setMotif(CHRISTMAS_OCCASIONS[label]); setMood("wesola"); }
+            }, label !== "Inna okazja")}>
             <span><Icon />{label}</span>
           </button>)}
         </div>
@@ -380,7 +401,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
           {age && <Row label="Wiek" value={age} onEdit={() => edit(2)} />}
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
-          <Row label="Charakter" value={moodText} onEdit={() => edit(4)} />
+          <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(4)} />
           <Row label="Prezent" value={isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
         {admin ? <><label>E-mail do wysyłki filmu
@@ -419,7 +440,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       // From the singers or musicians card, back to the gifts first.
       if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
       setEditing(false);
-      go(editing ? SUMMARY : step - 1);
+      go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : step - 1);
     }}>
       <ArrowLeftIcon /> {editing ? "Wróć do podsumowania" : "Wstecz"}
     </button>}
