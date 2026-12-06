@@ -26,6 +26,8 @@ type Stage = (typeof STAGES)[number];
 
 function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["productionState"]> {
   const assets = { ...order.assets };
+  // A free song with new lyrics or music waits for the admin's approval again.
+  if (order.freeSong && (stage === "lyrics" || stage === "music")) order.freeSong = { ...order.freeSong, approvedAt: undefined };
   switch (stage) {
     case "lyrics":
       order.lyricsResult = undefined;
@@ -101,6 +103,35 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     const warnings = await redo(order, parsed.data);
     await kickProduction(order.id);
     return NextResponse.json({ ok: true, order, warnings });
+  }
+  if (body.action === "approve_song" || body.action === "song_lyrics") {
+    if (!order.freeSong || order.productionState !== "lyrics_ready") {
+      return NextResponse.json({ error: "Ta piosenka nie czeka na zatwierdzenie." }, { status: 409 });
+    }
+    if (body.action === "approve_song") {
+      if (order.musicJob?.status !== "completed" || !order.musicJob.audioUrl) {
+        return NextResponse.json({ error: "Piosenka jeszcze powstaje — posłuchaj jej przed zatwierdzeniem." }, { status: 409 });
+      }
+      order.freeSong = { ...order.freeSong, approvedAt: new Date().toISOString() };
+    } else {
+      // The admin's own corrected lyrics: kept as they are, the music is made again.
+      const lyrics = typeof body.data === "string" ? body.data.trim() : "";
+      if (lyrics.length < 40 || lyrics.length > 4000) {
+        return NextResponse.json({ error: "Tekst musi mieć od 40 do 4000 znaków." }, { status: 400 });
+      }
+      if (!order.lyricsResult) return NextResponse.json({ error: "Brak tekstu do poprawienia." }, { status: 409 });
+      order.lyricsResult = { ...order.lyricsResult, lyrics };
+      order.lyricImages = undefined;
+      order.musicJob = undefined;
+      order.lastError = undefined;
+      order.pipelineAttempts = 0;
+      order.productionState = "paid";
+      order.fulfillmentStatus = "queued";
+    }
+    order.updatedAt = new Date().toISOString();
+    await orderStore.saveAsync(order);
+    await kickProduction(order.id);
+    return NextResponse.json({ ok: true, order });
   }
   if (body.action === "unpublish") {
     if (order.productionState === "youtube_uploading" && busy) {

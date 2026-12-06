@@ -65,6 +65,7 @@ type DbProductionRow = {
     unpublishedAt?: string;
     graphicRejections?: OrderRecord["graphicRejections"];
     customPrompts?: OrderRecord["customPrompts"];
+    freeSong?: OrderRecord["freeSong"];
     assets?: OrderRecord["assets"];
     costs?: OrderRecord["costs"];
     jobIds?: OrderRecord["jobIds"];
@@ -123,6 +124,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     unpublishedAt: extra.unpublishedAt,
     graphicRejections: extra.graphicRejections,
     customPrompts: extra.customPrompts,
+    freeSong: extra.freeSong,
     assets: extra.assets,
     costs: extra.costs,
     jobIds: extra.jobIds,
@@ -177,6 +179,7 @@ function productionRow(order: OrderRecord) {
       unpublishedAt: order.unpublishedAt,
       graphicRejections: order.graphicRejections,
       customPrompts: order.customPrompts,
+      freeSong: order.freeSong,
       assets: order.assets,
       costs: order.costs,
       jobIds: order.jobIds,

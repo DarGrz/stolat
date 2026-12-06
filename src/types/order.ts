@@ -157,6 +157,12 @@ export interface OrderRecord {
   assetsPurgedAt?: string;
   /** Why generated cards were rejected by the text check (latest 20), for tuning the prompts. */
   graphicRejections?: Array<{ orientation: "horizontal" | "vertical"; performers: boolean; attempt: number; reason: string; at: string }>;
+  /**
+   * A song without wishes made in the admin panel (e.g. a highlander song): no recipient,
+   * the card shows the title and the band "Sto Lat Ci". Production waits after the lyrics and
+   * the music until the admin approves them (approvedAt), before any picture or video is made.
+   */
+  freeSong?: FreeSong;
   /** Admin-only creative direction; empty fields use the default prompts. */
   customPrompts?: CustomPrompts;
   lyricsResult?: {
@@ -280,11 +286,26 @@ export interface OrderRecord {
     url?: string;
     error?: string;
     attemptedAt?: string;
+    /** Our comment under the Short (admin films only); pinning it has no API, it is done in YouTube Studio. */
+    commentId?: string;
+    commentError?: string;
     /** When the admin set the full film as the Short's "related video" in YouTube Studio (no API for it). */
     relatedLinkedAt?: string;
   };
   createdAt: string;
   updatedAt: string;
+}
+
+/** The band every free song is credited to. */
+export const SONG_BAND = "Sto Lat Ci";
+
+export interface FreeSong {
+  title: string;
+  /** What the song is about (lyrics and, without a graphic prompt, the card scene). */
+  theme: string;
+  /** Who sings; a choir or a band is described in the music style. */
+  voice: "female" | "male" | "duet";
+  approvedAt?: string;
 }
 
 export interface TimedWord {

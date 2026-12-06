@@ -4,10 +4,11 @@ import { genderOf, lookupName } from "@/lib/names";
 import { orderStore } from "@/lib/orders-store";
 import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
-import type { AdminOrderInput } from "@/lib/validation/admin-order";
+import type { AdminOrderInput, AdminSongInput } from "@/lib/validation/admin-order";
+import { ENSEMBLES } from "@/lib/ensembles";
 import { performanceForMotif } from "@/lib/motif-performance";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
-import type { OrderRecord } from "@/types/order";
+import { SONG_BAND, type Ensemble, type OrderRecord, type Performance } from "@/types/order";
 import { RECIPIENT_PROFILES, resolveRecipientType, selectPerformance } from "@/workflows/production/profiles";
 
 /**
@@ -62,6 +63,54 @@ export async function createAdminFilm(input: AdminOrderInput, email: string): Pr
     createdByAdmin: true,
     customPrompts: Object.values(input.prompts).some(Boolean) ? input.prompts : undefined,
     performance,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { order, rawToken };
+}
+
+/** The performers on a free song's card: the lead follows the chosen voice. */
+function songPerformance(input: AdminSongInput): Performance | undefined {
+  const lead = input.voice === "male" ? "male" : "female";
+  if (input.performers === "none") return undefined;
+  if (input.performers === "solo") return { kind: "solo", lead };
+  if (input.performers === "duet") return { kind: "duet", lead };
+  if (input.performers === "orchestra") return { kind: "orchestra", lead };
+  const ensemble = input.performers as Ensemble;
+  return { kind: ENSEMBLES[ensemble].kind, lead: ENSEMBLES[ensemble].lead ?? lead, ensemble };
+}
+
+/**
+ * A song without wishes (admin panel only). Production stops after the lyrics and the music
+ * until the admin approves them; the film goes to YouTube (film and Short), not to Facebook
+ * and not by e-mail.
+ */
+export async function createAdminSong(input: AdminSongInput, email: string): Promise<{ order: OrderRecord; rawToken: string }> {
+  const rawToken = generateOrderToken();
+  const now = new Date().toISOString();
+  const order = await orderStore.saveAsync({
+    id: randomUUID(),
+    tokenHash: hashToken(rawToken),
+    occasionType: "custom",
+    // Shown in the admin list and used where a name is required; never sung or printed.
+    recipientName: SONG_BAND,
+    musicStyle: "auto",
+    mood: input.mood,
+    email,
+    wantsInvoice: false,
+    amountGrosze: APP_CONFIG.priceGrosze,
+    currency: APP_CONFIG.currency,
+    paymentStatus: "paid",
+    fulfillmentStatus: "queued",
+    productionState: "paid",
+    invoiceStatus: "pending",
+    allowPublicDistribution: input.publish,
+    termsVersion: APP_CONFIG.termsVersion,
+    accessTokenEnc: encryptSecret(rawToken),
+    createdByAdmin: true,
+    customPrompts: input.prompts,
+    performance: songPerformance(input),
+    freeSong: { title: input.title, theme: input.theme, voice: input.voice },
     createdAt: now,
     updatedAt: now,
   });

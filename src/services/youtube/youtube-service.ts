@@ -215,6 +215,24 @@ export async function deleteYouTubeVideo(videoId: string): Promise<{ ok: boolean
   }
 }
 
+/** Adds a top-level comment from our channel under a video (the full "youtube" scope allows it). */
+export async function commentOnYouTubeVideo(videoId: string, text: string): Promise<{ ok: boolean; commentId?: string; error?: string }> {
+  const client = getOAuth2Client();
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN;
+  if (!client || !refreshToken) return { ok: false, error: "Brak konfiguracji OAuth YouTube." };
+  try {
+    client.setCredentials({ refresh_token: refreshToken });
+    const youtube = google.youtube({ version: "v3", auth: client });
+    const res = await youtube.commentThreads.insert({
+      part: ["snippet"],
+      requestBody: { snippet: { videoId, topLevelComment: { snippet: { textOriginal: text } } } },
+    });
+    return { ok: true, commentId: res.data.id ?? undefined };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Nie udało się dodać komentarza na YouTube." };
+  }
+}
+
 let channelId: string | null = null;
 
 /** Our channel's id (for the live stream embed in Admin → Koncert); null without YouTube access. */

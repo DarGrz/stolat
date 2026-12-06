@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { nameKey } from "@/lib/names";
 import { RedoOrderForm } from "@/components/admin/RedoOrderForm";
 import { formatPricePln } from "@/lib/config";
@@ -136,6 +137,66 @@ function SongLinks({ order }: { order: OrderRecord }) {
   );
 }
 
+/**
+ * A free song waiting for approval: the lyrics (editable) and the song. Approving starts the
+ * card and the film; a new text, new music or corrected lyrics come back here for approval.
+ */
+function SongApproval({ order, busy, onAction }: {
+  order: OrderRecord;
+  busy: boolean;
+  onAction: (action: { action: string; stage?: string; data?: string }) => Promise<void>;
+}) {
+  const router = useRouter();
+  const [lyrics, setLyrics] = useState(order.lyricsResult?.lyrics ?? "");
+  const [seenLyrics, setSeenLyrics] = useState(order.lyricsResult?.lyrics);
+  if (seenLyrics !== order.lyricsResult?.lyrics) {
+    setSeenLyrics(order.lyricsResult?.lyrics);
+    setLyrics(order.lyricsResult?.lyrics ?? "");
+  }
+  const ready = order.musicJob?.status === "completed" && Boolean(order.musicJob.audioUrl);
+  const failed = order.musicJob?.status === "failed";
+  const edited = lyrics.trim() !== (order.lyricsResult?.lyrics ?? "").trim();
+  const src = `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/song?part=full`;
+  return (
+    <div className="mt-2 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs md:max-w-md">
+      <div className="mb-1 font-semibold text-amber-900">Czeka na zatwierdzenie: „{order.freeSong?.title}”</div>
+      {ready ? (
+        <audio controls preload="none" src={src} className="mb-2 w-full" />
+      ) : failed ? (
+        <p className="mb-2 font-semibold text-red-800">Muzyka się nie udała — zrób nową.</p>
+      ) : (
+        <p className="mb-2">
+          Piosenka powstaje (kilka minut)…{" "}
+          <button type="button" onClick={() => router.refresh()} className="admin-accent underline">Odśwież</button>
+        </p>
+      )}
+      <textarea
+        value={lyrics}
+        onChange={(e) => setLyrics(e.target.value)}
+        rows={12}
+        aria-label={`Tekst piosenki ${order.freeSong?.title ?? ""}`}
+        className="admin-field mb-2 w-full px-2 py-1.5 font-mono text-xs"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy || !ready || edited} onClick={() => onAction({ action: "approve_song" })} className="admin-primary px-3 py-1.5 text-xs">
+          Zatwierdź → karta i teledysk
+        </button>
+        {edited && (
+          <button type="button" disabled={busy} onClick={() => onAction({ action: "song_lyrics", data: lyrics })} className="admin-secondary px-3 py-1.5 text-xs font-semibold">
+            Zapisz tekst i zrób nową muzykę
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => onAction({ action: "resume_from", stage: "music" })} className="admin-secondary px-3 py-1.5 text-xs">
+          Nowa muzyka
+        </button>
+        <button type="button" disabled={busy} onClick={() => onAction({ action: "resume_from", stage: "lyrics" })} className="admin-secondary px-3 py-1.5 text-xs">
+          Nowy tekst i muzyka
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AdminWorkflowClient({ initialOrders, facebookPublications }: { initialOrders: OrderRecord[]; facebookPublications: FacebookPublication[] }) {
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   // Pick up orders created in the form above after router.refresh().
@@ -221,6 +282,28 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
       setFeedback(data.errors?.length ? `${done} Błędy: ${data.errors.join(" | ")}` : data.error ? `Błąd: ${data.error}` : `${order.recipientName}: ${done}`);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Błąd sieci");
+    } finally {
+      setBusyToken(null);
+    }
+  }
+
+  async function songAction(token: string, payload: { action: string; stage?: string; data?: string }) {
+    setBusyToken(token);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(token)}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (redirectIfSessionExpired(res)) return;
+      const data = (await res.json()) as { error?: string; order?: OrderRecord };
+      if (data.order) setOrders((prev) => prev.map((o) => (o.tokenHash === token ? data.order! : o)));
+      setFeedback(res.ok
+        ? payload.action === "approve_song" ? "Zatwierdzone — powstaje karta i teledysk." : "Powstaje nowa wersja — wróci tu do zatwierdzenia."
+        : `Błąd: ${data.error || "Nieznany błąd"}`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Błąd sieci");
     } finally {
       setBusyToken(null);
     }
@@ -332,7 +415,14 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                     <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">
                       {stateLabel(order, state)}
                     </span>
-                    <SongLinks order={order} />
+                    {order.freeSong && order.productionState !== "lyrics_ready" && (
+                      <div className="admin-muted mt-1 text-xs">Piosenka bez życzeń: „{order.freeSong.title}”</div>
+                    )}
+                    {order.freeSong && !order.freeSong.approvedAt && (order.productionState === "lyrics_ready" || order.productionState === "paid" || order.productionState === "lyrics_generating") ? (
+                      order.productionState === "lyrics_ready"
+                        ? <SongApproval order={order} busy={isBusy} onAction={(payload) => songAction(order.tokenHash, payload)} />
+                        : <div className="mt-1 text-xs font-semibold text-amber-900">Piszę tekst „{order.freeSong.title}”…</div>
+                    ) : <SongLinks order={order} />}
                     {order.publishHold && (
                       <div className="mt-1 font-semibold text-amber-900 max-w-xs wrap-anywhere">Nie opublikowano (moderacja): {order.publishHold}</div>
                     )}
@@ -421,13 +511,13 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         Poprawione i wysłane ponownie{order.redo.count > 1 ? ` (${order.redo.count}×)` : ""}: {new Date(order.redo.at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
                       </div>
                     )}
-                    <RedoOrderForm
+                    {!order.freeSong && <RedoOrderForm
                       order={order}
                       onDone={(updated, message) => {
                         if (updated) setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
                         setFeedback(message);
                       }}
-                    />
+                    />}
                   </td>
                 </tr>
               );

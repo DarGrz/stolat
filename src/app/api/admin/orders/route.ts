@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
-import { createAdminFilm } from "@/lib/admin-film";
-import { adminOrderSchema } from "@/lib/validation/admin-order";
+import { createAdminFilm, createAdminSong } from "@/lib/admin-film";
+import { adminOrderSchema, adminSongSchema } from "@/lib/validation/admin-order";
 import { startProduction } from "@/workflows/production/pipeline";
 
 export const runtime = "nodejs";
@@ -15,7 +15,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Brak autoryzacji." }, { status: 401 });
   }
 
-  const parsed = adminOrderSchema.safeParse(await req.json().catch(() => null));
+  const body = (await req.json().catch(() => null)) as { kind?: string } | null;
+  if (body?.kind === "song") {
+    const song = adminSongSchema.safeParse(body);
+    if (!song.success) {
+      return NextResponse.json({ error: song.error.issues[0]?.message || "Nieprawidłowe dane." }, { status: 400 });
+    }
+    try {
+      const { order, rawToken } = await createAdminSong(song.data, admin.email);
+      startProduction(order.id);
+      console.info("[admin] free song created:", order.id, "by", admin.id);
+      return NextResponse.json({ order, orderUrl: `/zamowienie/${rawToken}` }, { status: 201 });
+    } catch (error) {
+      console.error("[admin] creating free song failed:", error);
+      return NextResponse.json({ error: "Nie udało się utworzyć piosenki." }, { status: 500 });
+    }
+  }
+  const parsed = adminOrderSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Nieprawidłowe dane." }, { status: 400 });
   }

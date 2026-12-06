@@ -49,7 +49,8 @@ export function pickRunnable(
     .filter((entry) => {
       if (inFlight.has(entry.orderId)) return false;
       if (isInProgressState(entry.state)) return now - new Date(entry.updatedAt).getTime() > STALE_MS;
-      if (entry.state === "audio_review") return now - (lastMusicCheck.get(entry.orderId) ?? 0) >= options.musicPollMs;
+      // lyrics_ready: a free song waiting for the admin's approval is asked again only this often.
+      if (entry.state === "audio_review" || entry.state === "lyrics_ready") return now - (lastMusicCheck.get(entry.orderId) ?? 0) >= options.musicPollMs;
       return true;
     })
     .slice(0, free);
@@ -90,7 +91,7 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
 
   const run = (entry: QueueEntry) => {
     inFlight.add(entry.orderId);
-    if (entry.state === "audio_review") lastMusicCheck.set(entry.orderId, Date.now());
+    if (entry.state === "audio_review" || entry.state === "lyrics_ready") lastMusicCheck.set(entry.orderId, Date.now());
     track((async () => {
       try {
         // No deadline: a long-running process can finish every step that is due.

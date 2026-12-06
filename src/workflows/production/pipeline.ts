@@ -26,6 +26,7 @@ import {
   type ProviderUsage,
 } from "@/services/visuals/visual-service";
 import {
+  generateFreeSongLyricsWithOpenAI,
   generateLyricsWithOpenAI,
   generateYouTubeMetaWithOpenAI,
   inflectCardLinesWithOpenAI,
@@ -44,7 +45,7 @@ import {
   type CardDedication,
 } from "@/workflows/production/profiles";
 import { PRICES, addCost } from "@/lib/costs";
-import { uploadYouTubeVideo } from "@/services/youtube/youtube-service";
+import { commentOnYouTubeVideo, uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
 import { facebookFilmUrl } from "@/workflows/production/facebook-film-url";
@@ -56,7 +57,7 @@ import { surpriseScene } from "@/lib/surprise-gifts";
 import { findProfanity } from "@/lib/moderation/profanity";
 import { filmUrl } from "@/lib/share-link";
 import { moderateFields } from "@/lib/moderation/moderate";
-import type { OrderRecord } from "@/types/order";
+import { SONG_BAND, type OrderRecord } from "@/types/order";
 
 /** "Obejrzyj swój film" in the delivery e-mail: the film page with the buttons for sending the wishes. */
 function sendWishesLink(order: OrderRecord): { pageUrl: string } | undefined {
@@ -308,7 +309,27 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   // 1. Lyrics — OpenAI (Gemini only as a fallback when no OpenAI key is configured).
   // Reused on retry: a failed music submission never regenerates the text.
   if (!order.lyricsResult?.lyrics) {
-    if (getOpenAI()) {
+    if (order.freeSong) {
+      const res = await generateFreeSongLyricsWithOpenAI(cfg, {
+        title: order.freeSong.title,
+        theme: order.freeSong.theme,
+        musicStyle: order.customPrompts?.music ?? "",
+        mood: order.mood,
+        extraInstructions: order.customPrompts?.lyrics,
+      });
+      res.usage.forEach((u) => logUsage(order, "lyrics", u));
+      order.lyricsResult = {
+        provider: "openai",
+        title: res.title,
+        lyrics: res.lyrics,
+        musicPrompt: "",
+        animationPrompt: "",
+        mood: order.mood,
+        promptVersion: "free-song-2026-12",
+        seed: order.id.replace(/-/g, "").slice(0, 16),
+        validation: { ok: res.errors.length === 0, errors: res.errors, similarityScore: 0, attempts: res.attempts },
+      };
+    } else if (getOpenAI()) {
       const res = await generateLyricsWithOpenAI(cfg, {
         recipientName: order.recipientName,
         vocative: order.nameForms?.vocative,
@@ -358,13 +379,17 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     await persist(order);
   }
 
-  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music, isChristmasSong(order));
+  // A free song: the chosen voice sings even when no performers are on the card.
+  const voice = order.freeSong && !performance
+    ? { kind: order.freeSong.voice === "duet" ? "duet" as const : "solo" as const, lead: order.freeSong.voice === "male" ? "male" as const : "female" as const }
+    : performance;
+  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order));
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
     title: lyrics.title,
     // A duet: who sings what, so the chorus (shown with moving lips) is sung by both.
-    lyrics: performance?.kind === "duet" ? duetVocalTags(lyrics.lyrics, performance.lead) : lyrics.lyrics,
+    lyrics: voice?.kind === "duet" ? duetVocalTags(lyrics.lyrics, voice.lead) : lyrics.lyrics,
     musicPrompt: music.style,
     excludeStyles: music.exclude,
     model: cfg.models.music,
@@ -426,7 +451,10 @@ async function produceGraphic(
   baseCfg: AiConfig,
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
   const cfg = cardStyleFor(baseCfg, order.mood);
-  const dedication: CardDedication = {
+  const dedication: CardDedication = order.freeSong ? {
+    recipient: order.freeSong.title,
+    cover: { title: order.freeSong.title, band: SONG_BAND },
+  } : {
     recipient: order.recipientName.trim(),
     // "z okazji imienin" — standard occasions in lowercase; a custom occasion stays as typed.
     occasion: order.occasionType === "custom"
@@ -437,7 +465,8 @@ async function produceGraphic(
     lines: order.cardLines,
   };
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
-  const customScene = order.customPrompts?.graphic ?? motifScene(order);
+  const customScene = order.customPrompts?.graphic
+    ?? (order.freeSong ? `A scene that illustrates this song: ${JSON.stringify(order.freeSong.theme)}, in the mood of its music: ${JSON.stringify(order.customPrompts?.music ?? "")}.` : motifScene(order));
   const lineups = order.performance ? [order.performance, undefined] : [undefined];
   let image: Buffer | undefined;
   for (const performance of lineups) {
@@ -744,7 +773,7 @@ async function ensureStoryScenes(order: OrderRecord, orientation: Orientation, c
 
 /** Inflects the dedication once for both formats (best effort: without it the models inflect). */
 async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
-  if (order.cardLines || !getOpenAI()) return;
+  if (order.cardLines || order.freeSong || !getOpenAI()) return;
   try {
     const { lines, usage } = await inflectCardLinesWithOpenAI(cfg, {
       recipient: order.recipientName.trim(),
@@ -1069,7 +1098,27 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
 }
 
 /** SEO title, description, tags and hashtags (OpenAI), with a template fallback. */
+/** YouTube title, description and tags of a free song (film or Short), credited to the band. */
+export function freeSongMeta(order: OrderRecord, short = false): { title: string; description: string; tags: string[] } {
+  const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  const title = order.freeSong?.title || order.lyricsResult?.title || "Piosenka";
+  const lyrics = (order.lyricsResult?.lyrics ?? "").split("\n").filter((l) => !/^\s*\[.*\]\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const full = short && order.youtubeResult?.url ? `\n\nCała piosenka: ${order.youtubeResult.url}` : "";
+  return {
+    title: `${title} – ${SONG_BAND} 🎶${short ? " #Shorts" : ""}`.slice(0, 100),
+    description: [
+      `„${title}” – śpiewa zespół ${SONG_BAND}.${full}`,
+      !short && lyrics ? `Tekst:\n${lyrics}` : "",
+      `🎁 Chcesz piosenkę z imieniem bliskiej osoby? Zamów ją na ${siteUrl}`,
+      "Muzyka, wokal i obraz zostały wygenerowane z pomocą AI.",
+      `${short ? "#Shorts " : ""}#StoLatCi #PolskaPiosenka #NowaPiosenka`,
+    ].filter(Boolean).join("\n\n").slice(0, 5000),
+    tags: [...(short ? ["shorts"] : []), title, SONG_BAND, "StoLatCi", "polska piosenka"],
+  };
+}
+
 export async function buildYouTubeMeta(order: OrderRecord, cfg: AiConfig): Promise<{ title: string; description: string; tags: string[] }> {
+  if (order.freeSong) return freeSongMeta(order);
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
   const general = order.occasionType === "custom" && !order.customOccasion;
   const songTitle = order.lyricsResult?.title || (general ? `Piosenka dla: ${order.recipientName}` : `Sto lat, ${order.recipientName}!`);
@@ -1151,6 +1200,9 @@ async function uploadOrderToYouTube(order: OrderRecord, cfg: AiConfig): Promise<
   }
 }
 
+/** Our comment under the Shorts of admin films (to pin by hand in YouTube Studio). No price. */
+export const SHORT_COMMENT = "🎁 Chcesz taką piosenkę z imieniem bliskiej osoby? Zamów ją na StoLatCi.pl 🎶\n🔔 Subskrybuj kanał – codziennie nowe imiona i życzenia!";
+
 /** Publishes the vertical Short (after the main film, linking to it). Never throws. */
 async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<OrderRecord["youtubeShortResult"]>> {
   const attemptedAt = new Date().toISOString();
@@ -1161,7 +1213,7 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
     const occ = occasionLabel(order).toLowerCase();
     const general = order.occasionType === "custom" && !order.customOccasion;
     const full = order.youtubeResult?.url ? `\n\nCała piosenka: ${order.youtubeResult.url}` : "";
-    const result = await uploadYouTubeVideo({
+    const result = await uploadYouTubeVideo(order.freeSong ? { ...freeSongMeta(order, true), privacyStatus: "public", videoBuffer: video } : {
       title: `${order.recipientName} ❤️ ${order.lyricsResult?.title || (general ? "Piosenka na prezent" : "Sto lat!")} #Shorts`.slice(0, 100),
       description: `Fragment spersonalizowanej piosenki — ${occ} dla: ${order.recipientName}.${full}\n\nZamów własną piosenkę dla bliskiej osoby: ${siteUrl}\n\nMuzyka, wokal i obraz zostały wygenerowane z pomocą AI.\n\n${general ? "#Shorts #PiosenkaNaPrezent" : "#Shorts #StoLat #PiosenkaUrodzinowa"}`,
       tags: general ? ["shorts", "piosenka na prezent", order.recipientName, "StoLatCi"] : ["shorts", "piosenka urodzinowa", "sto lat", order.recipientName, "StoLatCi"],
@@ -1169,7 +1221,19 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
       videoBuffer: video,
     });
     if (result.status === "uploaded" && result.videoId) {
-      return { status: "uploaded", videoId: result.videoId, url: `https://www.youtube.com/shorts/${result.videoId}`, attemptedAt };
+      const uploaded: NonNullable<OrderRecord["youtubeShortResult"]> = { status: "uploaded", videoId: result.videoId, url: `https://www.youtube.com/shorts/${result.videoId}`, attemptedAt };
+      if (order.createdByAdmin) {
+        // Links in Shorts comments are not clickable, so the comment names the site in plain text.
+        const comment = await commentOnYouTubeVideo(result.videoId, order.freeSong
+          ? `🎶 Podoba się „${order.freeSong.title}”? Subskrybuj kanał – zespół ${SONG_BAND} śpiewa nowe piosenki!\n🎁 Piosenkę z imieniem bliskiej osoby zamówisz na StoLatCi.pl`
+          : SHORT_COMMENT);
+        if (comment.ok) uploaded.commentId = comment.commentId;
+        else {
+          uploaded.commentError = comment.error?.slice(0, 300);
+          console.warn(`[pipeline] ${order.id} Short comment failed:`, comment.error);
+        }
+      }
+      return uploaded;
     }
     throw new Error(result.error || "YouTube Short upload failed");
   } catch (err) {
@@ -1314,7 +1378,8 @@ async function sendReadyEmailViaSite(orderId: string): Promise<void> {
 }
 
 async function stepEmail(order: OrderRecord) {
-  if (order.emailSentAt) {
+  // A free song has no customer: the admin finds it in the panel and on YouTube.
+  if (order.emailSentAt || order.freeSong) {
     await save(order, "completed");
     return;
   }
@@ -1355,6 +1420,11 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
       return true;
     }
     return false;
+  }
+
+  if (state === "lyrics_ready" && order.freeSong && !order.freeSong.approvedAt) {
+    await fetchSongForApproval(order);
+    return false; // the admin approves the lyrics and the song in the panel (action approve_song)
   }
 
   const step = STEPS.find((s) => s.from === state);
@@ -1406,6 +1476,22 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
     return fail(order, step.retry, err);
   } finally {
     clearInterval(heartbeat);
+  }
+}
+
+/**
+ * A free song waits for the admin's approval before any picture or video is made: meanwhile
+ * the finished music is fetched, so the admin can listen to it in the panel.
+ */
+async function fetchSongForApproval(order: OrderRecord): Promise<void> {
+  const job = order.musicJob;
+  if (!job || job.status === "failed" || (job.status === "completed" && job.audioUrl)) return;
+  try {
+    await musicReady(order);
+  } catch (err) {
+    order.musicJob = { ...job, status: "failed" };
+    order.lastError = `Muzyka: ${err instanceof Error ? err.message : String(err)}`.slice(0, 300);
+    await orderStore.saveAsync(order);
   }
 }
 
