@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import { ENSEMBLES } from "@/lib/ensembles";
-import { ENSEMBLE_MOTIFS, SONG_BAND } from "@/types/order";
+import { ENSEMBLE_MOTIFS } from "@/types/order";
 
 const fieldClass = "admin-field w-full px-3 py-2 text-sm";
 const labelClass = "block text-sm font-semibold mb-1";
@@ -144,7 +144,7 @@ export function AdminCreateSongForm() {
         {error && <p role="alert" className="text-sm font-semibold text-red-800">{error}</p>}
         {created && (
           <p role="status" className="text-sm font-semibold text-emerald-800">
-            „{created}” powstaje. Za kilka minut tekst i piosenka czekają na zatwierdzenie na liście poniżej ({SONG_BAND}).
+            „{created}” powstaje. Za kilka minut tekst i piosenka czekają na zatwierdzenie na liście poniżej (odśwież stronę).
           </p>
         )}
       </div>

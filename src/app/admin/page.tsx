@@ -9,7 +9,6 @@ import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
-import { AdminCreateSongForm } from "@/components/admin/AdminCreateSongForm";
 import { AdminBalances } from "@/components/admin/AdminBalances";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
@@ -79,6 +78,9 @@ export default async function AdminDashboardPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/admin/nowy-film" className="admin-primary px-4 py-2 text-sm">
               Nowy film jak klient
+            </Link>
+            <Link href="/admin/piosenki" className="admin-primary px-4 py-2 text-sm">
+              Piosenki Sto Lat Ci
             </Link>
             <Link href="/admin/odwiedziny" className="admin-primary px-4 py-2 text-sm">
               Odwiedziny
@@ -163,14 +165,6 @@ export default async function AdminDashboardPage() {
             Produkcja rusza od razu i kosztuje tyle samo co zamówienie klienta (ok. $1).
           </p>
           <AdminCreateOrderForm adminEmail={adminUser.email ?? ""} />
-        </section>
-
-        <section className="admin-card rounded-2xl p-4 sm:p-6">
-          <h2 className="text-xl font-bold mb-1">Nowa piosenka (bez życzeń)</h2>
-          <p className="admin-muted text-sm mb-4">
-            Piosenka zespołu Sto Lat Ci na dowolny temat. Najpierw powstaje tekst i muzyka; karta i teledysk dopiero po Twoim zatwierdzeniu.
-          </p>
-          <AdminCreateSongForm />
         </section>
 
         <section className="admin-card rounded-2xl p-4 sm:p-6">
