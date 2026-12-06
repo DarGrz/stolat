@@ -162,3 +162,23 @@ export async function publishFacebookPhoto(config: FacebookConfig, input: { imag
   if (typeof id !== "string") throw new FacebookPublishError("Facebook nie zwrócił identyfikatora posta.", true);
   return id;
 }
+
+/**
+ * Deletes a Facebook video or Reel, or an Instagram post, with the given token. An object
+ * that no longer exists counts as deleted.
+ */
+export async function deleteGraphObject(accessToken: string, id: string, platform = "Facebook"): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const response = await fetch(`${GRAPH}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    const body = (await response.json().catch(() => null)) as { success?: boolean; error?: { code?: number; error_subcode?: number } } | null;
+    if (response.ok && body?.success !== false && !body?.error) return { ok: true };
+    if (body?.error?.code === 100 && body.error.error_subcode === 33) return { ok: true };
+    return { ok: false, error: `${platform} odrzucił usunięcie (HTTP ${response.status})${graphErrorDetails(body)}.` };
+  } catch {
+    return { ok: false, error: `Nie udało się połączyć z platformą ${platform}.` };
+  }
+}

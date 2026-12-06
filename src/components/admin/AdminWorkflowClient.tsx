@@ -194,6 +194,38 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
     }
   }
 
+  async function unpublish(order: OrderRecord) {
+    // Two confirmations: a yes/no, then typing the word, so a stray click never deletes anything.
+    if (!window.confirm(`Usunąć film „${order.recipientName}” z YouTube, Facebooka i Instagrama? Tego nie da się cofnąć. Klient zachowa swój plik i stronę zamówienia.`)) return;
+    const typed = window.prompt(`Drugie potwierdzenie: wpisz USUŃ, aby na zawsze usunąć publikację filmu „${order.recipientName}”.`);
+    if (typed?.trim().toUpperCase() !== "USUŃ") {
+      if (typed !== null) setFeedback("Nie usunięto: trzeba wpisać USUŃ.");
+      return;
+    }
+    setBusyToken(order.tokenHash);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.tokenHash)}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unpublish" }),
+      });
+      if (redirectIfSessionExpired(res)) return;
+      const data = (await res.json()) as { error?: string; order?: OrderRecord; removed?: string[]; errors?: string[]; keptKinds?: string[] };
+      if (data.order) setOrders((prev) => prev.map((o) => (o.id === data.order!.id ? data.order! : o)));
+      if (data.keptKinds) {
+        const kept = data.keptKinds;
+        setFacebook((items) => items.filter((item) => item.order_id !== order.id || kept.includes(item.kind)));
+      }
+      const done = data.removed?.length ? `Usunięto: ${data.removed.join(", ")}.` : "Nie było nic opublikowanego; publikacja wyłączona.";
+      setFeedback(data.errors?.length ? `${done} Błędy: ${data.errors.join(" | ")}` : data.error ? `Błąd: ${data.error}` : `${order.recipientName}: ${done}`);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Błąd sieci");
+    } finally {
+      setBusyToken(null);
+    }
+  }
+
   async function resumeFrom(token: string, stage: string) {
     setBusyToken(token);
     setFeedback(null);
@@ -369,6 +401,21 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         YouTube ↗
                       </a>
                     )}
+                    {(order.allowPublicDistribution || order.youtubeResult?.videoId || order.youtubeShortResult?.videoId
+                      || facebook.some((item) => item.order_id === order.id && item.video_id)) ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => unpublish(order)}
+                        className="admin-secondary mt-1.5 px-3 py-1.5 text-xs font-semibold text-red-800"
+                      >
+                        Usuń publikację (YouTube, Facebook)
+                      </button>
+                    ) : order.unpublishedAt ? (
+                      <div className="admin-muted mt-1.5 text-xs">
+                        Publikacja usunięta {new Date(order.unpublishedAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+                      </div>
+                    ) : null}
                     {order.redo && (
                       <div className="mt-1.5 text-xs font-semibold text-amber-900">
                         Poprawione i wysłane ponownie{order.redo.count > 1 ? ` (${order.redo.count}×)` : ""}: {new Date(order.redo.at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}

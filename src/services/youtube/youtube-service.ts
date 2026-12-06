@@ -199,6 +199,22 @@ export async function hideYouTubeVideo(videoId: string): Promise<{ ok: boolean; 
   }
 }
 
+/** Deletes a video from our channel for good; a video that is already gone counts as deleted. */
+export async function deleteYouTubeVideo(videoId: string): Promise<{ ok: boolean; error?: string }> {
+  const client = getOAuth2Client();
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN;
+  if (!client || !refreshToken) return { ok: false, error: "Brak konfiguracji OAuth YouTube." };
+  try {
+    client.setCredentials({ refresh_token: refreshToken });
+    const youtube = google.youtube({ version: "v3", auth: client });
+    await youtube.videos.delete({ id: videoId });
+    return { ok: true };
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return { ok: true };
+    return { ok: false, error: error instanceof Error ? error.message : "Nie udało się usunąć filmu z YouTube." };
+  }
+}
+
 let channelId: string | null = null;
 
 /** Our channel's id (for the live stream embed in Admin → Koncert); null without YouTube access. */

@@ -147,6 +147,8 @@ export interface OrderRecord {
   lyricImages?: string[];
   /** Moderation before publishing: "" = clean, text = why the film is not published. */
   publishHold?: string;
+  /** When the admin took the film off YouTube, Facebook and Instagram (publishing is off from then on). */
+  unpublishedAt?: string;
   /** When the media files were deleted (10 days after delivery). */
   assetsPurgedAt?: string;
   /** Why generated cards were rejected by the text check (latest 20), for tuning the prompts. */

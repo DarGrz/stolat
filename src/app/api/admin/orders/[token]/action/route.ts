@@ -7,6 +7,7 @@ import { SOCIAL_KINDS, type SocialKind } from "@/lib/facebook-publication";
 import { redoOrderSchema } from "@/lib/validation/admin-order";
 import { genderOf, lookupName } from "@/lib/names";
 import { hideYouTubeVideo } from "@/services/youtube/youtube-service";
+import { unpublishOrder } from "@/workflows/production/unpublish";
 import { RECIPIENT_PROFILES } from "@/workflows/production/profiles";
 import type { OrderRecord } from "@/types/order";
 
@@ -100,6 +101,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     const warnings = await redo(order, parsed.data);
     await kickProduction(order.id);
     return NextResponse.json({ ok: true, order, warnings });
+  }
+  if (body.action === "unpublish") {
+    if (order.productionState === "youtube_uploading" && busy) {
+      return NextResponse.json({ error: "Film właśnie trafia na YouTube — spróbuj za kilka minut." }, { status: 409 });
+    }
+    const { removed, errors, keptKinds } = await unpublishOrder(order);
+    return NextResponse.json({ ok: errors.length === 0, order, removed, errors, keptKinds }, { status: errors.length ? 502 : 200 });
   }
   if (body.action === "short_related") {
     // Only a note for the admin: the link itself is set by hand in YouTube Studio.
