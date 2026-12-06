@@ -1,3 +1,4 @@
+import { CHRISTMAS_LYRICS, SANTA_LYRICS, isChristmasSong } from "@/lib/christmas-song";
 import { after } from "next/server";
 import { ENSEMBLES } from "@/lib/ensembles";
 import Stripe from "stripe";
@@ -318,7 +319,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
         dedication: order.senderName,
         mood: order.mood,
         perspective,
-        extraInstructions: order.customPrompts?.lyrics,
+        extraInstructions: lyricsHints(order),
       });
       res.usage.forEach((u) => logUsage(order, "lyrics", u));
       order.lyricsResult = {
@@ -339,7 +340,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
         recipientName: order.recipientName,
         senderName: order.senderName,
         age: order.age,
-        hobbies: [order.hobbies, order.customPrompts?.lyrics].filter(Boolean).join(". ") || undefined,
+        hobbies: [order.hobbies, lyricsHints(order)].filter(Boolean).join(". ") || undefined,
         musicStyle: "biesiadna",
         mood: order.mood,
         vocalPreference: performance?.kind === "duet" ? "duet" : performance?.lead ?? profile.vocal,
@@ -357,7 +358,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     await persist(order);
   }
 
-  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music);
+  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, performance, order.customPrompts?.music, isChristmasSong(order));
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -388,6 +389,15 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     costs: order.costs,
     lastError: undefined,
   };
+}
+
+/** The admin's lyrics hints, plus the Christmas and Santa hints. */
+function lyricsHints(order: OrderRecord): string | undefined {
+  return [
+    order.customPrompts?.lyrics,
+    isChristmasSong(order) ? CHRISTMAS_LYRICS : undefined,
+    order.performance?.ensemble === "mikolaj" ? SANTA_LYRICS : undefined,
+  ].filter(Boolean).join("\n") || undefined;
 }
 
 type Orientation = "horizontal" | "vertical";

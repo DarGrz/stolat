@@ -1,5 +1,6 @@
 import { ENSEMBLE_FINISH, ENSEMBLE_LAYOUT, ENSEMBLE_MOVE, ENSEMBLE_VERTICAL, ensembleSpec } from "@/lib/ensembles";
 import { createHash } from "crypto";
+import { CHRISTMAS_GENRE } from "@/lib/christmas-song";
 import type { Performance, RecipientType } from "@/types/order";
 import type { SceneRole } from "@/workflows/production/timeline";
 import { fill, type AiConfig } from "@/lib/ai-config/schema";
@@ -65,18 +66,22 @@ export function buildMusicStyle(
   performance: Performance = { kind: "solo", lead: profile.vocal },
   /** Admin's own style; replaces the default genre description. */
   customStyle?: string,
+  /** A Christmas song (isChristmasSong): festive genre and the Christmas characters' arrangement. */
+  christmas = false,
 ): { style: string; exclude: string } {
   const m = cfg.music;
-  const voice =
+  const ensemble = ensembleSpec(performance);
+  const voice = ensemble?.voice ?? (
     performance.kind === "duet"
       ? m.voiceDuet
       : performance.lead === "male"
         ? m.voiceMale
-        : m.voiceFemale;
-  const accompaniment = ensembleSpec(performance)?.music ?? (performance.kind === "orchestra" ? m.orchestra : "");
+        : m.voiceFemale);
+  const accompaniment = (ensemble?.christmas && !christmas ? ensemble.offSeasonMusic : ensemble?.music)
+    ?? (performance.kind === "orchestra" ? m.orchestra : "");
   const genre = customStyle?.trim()
     ? customStyle.trim()
-    : `${general ? m.baseGeneral : m.base} ${m.groove}`;
+    : christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${m.groove}`;
   return {
     style: `${m.vocalsStart} ${genre} ${voice} ${accompaniment}`.trim(),
     exclude: [

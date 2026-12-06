@@ -18,6 +18,12 @@ export interface EnsembleSpec {
   attire: string;
   /** The accompaniment added to the music style. */
   music: string;
+  /** A Christmas character: its festive accompaniment only for a Christmas song (see christmas-song.ts). */
+  christmas?: boolean;
+  /** The accompaniment outside Christmas (birthday, name day). */
+  offSeasonMusic?: string;
+  /** Who sings, replacing the usual lead voice (the character itself, not a singer). */
+  voice?: string;
   /** What the card check looks for, loosely (costumes, head count and playing technique don't matter). */
   check: string;
   /** A card without people, when no card with the musicians passed the check: their instruments, not a cake. */
@@ -90,6 +96,9 @@ export const ENSEMBLES: Record<Ensemble, EnsembleSpec> = {
     performers: "A jolly, warmly smiling Santa Claus (Święty Mikołaj) with a full curly white beard, rosy cheeks and twinkling eyes, joyfully ringing a pair of golden sleigh bells, a big sack of colourfully wrapped gifts beside him, an original illustration-style character.",
     attire: "He wears the classic red suit with white fur trim, a wide black belt with a gold buckle, black boots and a red hat with a white pompom.",
     music: "Festive Christmas arrangement: jingling sleigh bells, glockenspiel, warm brass and a cheerful swing rhythm.",
+    christmas: true,
+    offSeasonMusic: "Light jingling sleigh bells as Santa's signature sound.",
+    voice: "The lead vocal is sung by Santa Claus himself: a warm, deep, jolly older male bass-baritone voice, hearty, smiling and grandfatherly, singing clearly and melodically (not speaking). Male lead vocal only.",
     check: "Santa Claus in a red suit with a white beard, ringing bells or holding gifts, with no microphone.",
     fallback: "The main motif is a festive Christmas still life: Santa's red hat with a white pompom on a big sack of wrapped gifts, golden sleigh bells and fir twigs, the clear centre of attention, with no people.",
   },
@@ -100,6 +109,8 @@ export const ENSEMBLES: Record<Ensemble, EnsembleSpec> = {
     performers: "Exactly three Wise Men (the Three Kings, Trzej Królowie), always all three together side by side in one group, never only one or two: warmly smiling, with jewelled golden crowns, one with a long white beard, one dark-haired with a short beard, one young; they make festive music together, one plays a small lute, one a hand drum and one rings golden bells, with their gift caskets of gold, frankincense and myrrh at their feet and a bright star shining above them.",
     attire: "They wear rich royal robes and capes in deep red, royal blue and emerald green with gold embroidery and fur trim.",
     music: "Festive Polish Christmas carol (kolęda) feel: bells, warm strings, a gentle hand drum and a joyful choir of male voices.",
+    christmas: true,
+    offSeasonMusic: "Warm strings, a gentle hand drum and a joyful choir of male voices.",
     check: "exactly three kings with crowns in royal robes together in one picture (never only one or two), with no microphone.",
     count: 3,
     fallback: "The main motif is a festive still life of the Three Kings' gifts: three ornate caskets of gold, frankincense and myrrh with three jewelled golden crowns beside them under a bright shining star, the clear centre of attention, with no people.",
