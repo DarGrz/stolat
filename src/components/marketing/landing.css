@@ -157,7 +157,8 @@
   .gift-header nav[data-open=true] { display: grid; }
   /* Hero on phones: photo of three people, an ivory card with gold frame, button and perks,
      all as wide as the order form. */
-  .gift-hero { background: radial-gradient(circle at 15% 70%, #fff4e2, transparent 45%), radial-gradient(circle at 90% 85%, #f6dcc4, transparent 40%), linear-gradient(#f3e3d1, var(--paper) 75%); }
+  /* Christmas: fir twigs with baubles along both edges and golden bokeh behind the card and the perks. */
+  .gift-hero { background: url("/images/hero-xmas-sides.webp") center 200px / 100% auto no-repeat, radial-gradient(circle at 15% 70%, #fff4e2, transparent 45%), radial-gradient(circle at 90% 85%, #f6dcc4, transparent 40%), linear-gradient(#f3e3d1, var(--paper) 75%); }
   .hero-pitch { position: relative; width: 100%; padding: 0 0 56px; display: flex; flex-direction: column; align-items: center; }
   .hero-art, .hero-copy .eyebrow, .intro, .hero-title-wide { display: none; }
   .hero-copy { display: contents; }
