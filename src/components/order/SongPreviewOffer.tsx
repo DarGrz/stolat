@@ -20,7 +20,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, demoVideo, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -33,6 +33,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   /** What was ordered, shown above the payment button. */
   summary: { recipient: string; occasion: string; mood: string | null };
   previewUrl: string | null;
+  /** Our demo film behind the sample (from 7.12.2026); null: the gift picture. */
+  demoVideo?: { src: string; poster: string } | null;
   /** The song is being made (or about to be). */
   preparing: boolean;
   /** When the order was placed (ms), for the progress bar. */
@@ -133,7 +135,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
             <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">Posłuchaj początku swojej piosenki</h2>
           </div>
-          <PreviewPlayer src={previewUrl} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
+          <PreviewPlayer src={previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
             To pierwsze 30 sekund. Podoba się? <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, zanim znikną.</strong>
           </p>

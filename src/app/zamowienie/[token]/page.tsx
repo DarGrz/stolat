@@ -29,6 +29,17 @@ export const metadata: Metadata = {
 const MOOD_LABELS: Record<string, string> = { wesola: "Wesoła", zabawna: "Zabawna", wzruszajaca: "Wzruszająca", uroczysta: "Uroczysta" };
 
 /** The order was placed less than `ms` ago (a fresh order whose song may start any moment). */
+/** From 7.12.2026 (Warsaw time) the sample plays over our demo film: the song card for the first
+ *  30 s (the customer's own song is heard), then the ad for the full song and film. An order with
+ *  Santa as the gift sees the Santa film, every other order the Christmas tree one. */
+const DEMO_VIDEO_FROM = Date.parse("2026-12-07T00:00:00+01:00");
+
+function demoVideoFor(motif: string | undefined): { src: string; poster: string } | null {
+  if (Date.now() < DEMO_VIDEO_FROM) return null;
+  const film = motif === "mikolaj" ? "mikolaj" : "choinka";
+  return { src: `/video/demo-zamowienie-${film}.mp4`, poster: `/video/demo-zamowienie-${film}.jpg` };
+}
+
 function placedWithin(createdAt: string, ms: number): boolean {
   return Date.now() - new Date(createdAt).getTime() < ms;
 }
@@ -86,6 +97,7 @@ export default async function OrderStatusPage({
           && (Boolean(order.musicJob || order.songPreview?.startedAt) || placedWithin(order.createdAt, 10 * 60 * 1000)),
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
+        demoVideo: demoVideoFor(order.motif?.kind),
         perks: PERK_VARIANTS[perksVariantFor(order.id)].perks,
         expired: order.fulfillmentStatus === "cancelled" || !placedWithin(order.createdAt, 48 * 60 * 60 * 1000),
         forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
