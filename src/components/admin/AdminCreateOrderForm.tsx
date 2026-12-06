@@ -14,6 +14,10 @@ const RECIPIENT_LABELS: Record<(typeof RECIPIENT_TYPES)[number], string> = {
   dziadek: "Dziadek",
   przyjaciolka: "Przyjaciółka",
   przyjaciel: "Przyjaciel",
+  corka: "Córka",
+  syn: "Syn",
+  siostra: "Siostra",
+  brat: "Brat",
 };
 
 const PROMPT_FIELDS = [

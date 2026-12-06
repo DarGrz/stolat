@@ -1,4 +1,4 @@
-import { genderOf, lookupName } from "@/lib/names";
+import { genderOf, genderOfName, lookupName } from "@/lib/names";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createOrderSchema } from "@/lib/validation/order";
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Koncert Życzeń chwilowo nie przyjmuje zgłoszeń (transmisja jest wyłączona) — odśwież stronę i zamów piosenkę bez tej opcji." }, { status: 409 });
     }
     // The customer clicks who the song is for; the names table gives the right forms of the name.
-    const known = input.recipientType ? lookupName(input.recipientName, genderOf(input.recipientType)) : null;
+    const known = lookupName(input.recipientName, input.recipientType ? genderOf(input.recipientType) : genderOfName(input.recipientName));
     const orderId = randomUUID();
     const rawToken = generateOrderToken();
     const tokenHash = hashToken(rawToken);

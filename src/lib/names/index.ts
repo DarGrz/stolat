@@ -19,7 +19,12 @@ for (const name of POLISH_NAMES) {
   });
 }
 
-const FEMALE_TYPES: readonly RecipientType[] = ["partnerka", "mama", "babcia", "przyjaciolka"];
+const FEMALE_TYPES: readonly RecipientType[] = ["partnerka", "mama", "babcia", "przyjaciolka", "corka", "siostra"];
+
+/** "Inna bliska osoba" (no type): the gender from the name, like Polish names ending in -a. */
+export function genderOfName(name: string): NameGender {
+  return /a$/i.test(name.trim()) ? "female" : "male";
+}
 
 export function genderOf(type: RecipientType): NameGender {
   return FEMALE_TYPES.includes(type) ? "female" : "male";

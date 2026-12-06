@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, isChristmasSeason, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
-import { genderOf, lookupName } from "@/lib/names";
+import { genderOf, genderOfName, lookupName } from "@/lib/names";
 import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import type { ComponentType, SVGProps } from "react";
@@ -35,15 +35,22 @@ const otherOccasions = [
   "Dzień Kobiet", "Emerytura", "Awans", "Nowa praca", "Powrót do zdrowia", "Podziękowanie",
 ];
 
-const recipients: Array<{ type: RecipientType; label: string; hint?: string }> = [
-  { type: "mama", label: "Mama" },
-  { type: "tata", label: "Tata" },
-  { type: "partnerka", label: "Żona / partnerka" },
-  { type: "partner", label: "Mąż / partner" },
-  { type: "babcia", label: "Babcia" },
-  { type: "dziadek", label: "Dziadek" },
-  { type: "przyjaciolka", label: "Przyjaciółka", hint: "lub inna bliska kobieta" },
-  { type: "przyjaciel", label: "Przyjaciel", hint: "lub inny bliski mężczyzna" },
+/** "inna": someone else close, with no type; the gender comes from the name. */
+type RecipientChoice = RecipientType | "inna";
+const recipients: Array<{ type: RecipientChoice; label: string; question: string; wide?: boolean }> = [
+  { type: "mama", label: "Mama", question: "Jak ma na imię Twoja mama?" },
+  { type: "tata", label: "Tata", question: "Jak ma na imię Twój tata?" },
+  { type: "partnerka", label: "Żona / partnerka", question: "Jak ma na imię Twoja ukochana?" },
+  { type: "partner", label: "Mąż / partner", question: "Jak ma na imię Twój ukochany?" },
+  { type: "corka", label: "Córka", question: "Jak ma na imię Twoja córka?" },
+  { type: "syn", label: "Syn", question: "Jak ma na imię Twój syn?" },
+  { type: "babcia", label: "Babcia", question: "Jak ma na imię Twoja babcia?" },
+  { type: "dziadek", label: "Dziadek", question: "Jak ma na imię Twój dziadek?" },
+  { type: "siostra", label: "Siostra", question: "Jak ma na imię Twoja siostra?" },
+  { type: "brat", label: "Brat", question: "Jak ma na imię Twój brat?" },
+  { type: "przyjaciolka", label: "Przyjaciółka", question: "Jak ma na imię Twoja przyjaciółka?" },
+  { type: "przyjaciel", label: "Przyjaciel", question: "Jak ma na imię Twój przyjaciel?" },
+  { type: "inna", label: "Inna bliska osoba", question: "Jak ma na imię ta osoba?", wide: true },
 ];
 
 const moods = [
@@ -112,7 +119,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const shownMotifs = december ? [...motifs, christmasTree, santa] : motifs;
   const characters = december ? allCharacters : allCharacters.filter((m) => !isChristmasMotif(m.value));
   const [customOccasion, setCustomOccasion] = useState("");
-  const [recipientType, setRecipientType] = useState<RecipientType | "">("");
+  const [recipientType, setRecipientType] = useState<RecipientChoice | "">("");
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [sender, setSender] = useState("");
@@ -146,8 +153,9 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [error, setError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
-  const female = recipientType ? genderOf(recipientType) === "female" : false;
-  const known = recipientType && name.trim().length >= 2 ? lookupName(name, genderOf(recipientType)) : null;
+  const gender = recipientType === "inna" ? genderOfName(name) : recipientType ? genderOf(recipientType) : "male";
+  const female = gender === "female";
+  const known = recipientType && name.trim().length >= 2 ? lookupName(name, gender) : null;
   const shownName = known?.nominative ?? name.trim();
 
   // Keep the top of the form in view when a step changes (not on the first render).
@@ -206,7 +214,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
     try {
       const details = {
         occasionType, customOccasion: occasionType === "custom" ? custom || undefined : undefined,
-        recipientType: recipientType || undefined,
+        recipientType: recipientType && recipientType !== "inna" ? recipientType : undefined,
         recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
         age: age ? Number(age) : null,
         motif: motif || "tort",
@@ -281,20 +289,22 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
       </fieldset>}
 
       {step === 1 && <fieldset>
-        <legend>Dla kogo jest piosenka?</legend>
+        <legend>Dla kogo jest prezent?</legend>
         <div className="occasions recipients">
           {recipients.map((r) => <button type="button" key={r.type} aria-pressed={recipientType === r.type}
-            onClick={() => pick(() => setRecipientType(r.type))}>
-            <span>{r.label}{r.hint && <small>{r.hint}</small>}</span>
+            className={r.wide ? "wide" : undefined} onClick={() => pick(() => setRecipientType(r.type))}>
+            <span>{r.label}</span>
           </button>)}
         </div>
         {recipientType && <NextButton />}
       </fieldset>}
 
       {step === 2 && <>
-        <label>{female ? "Jak ona ma na imię?" : "Jak on ma na imię?"}
+        <label>{recipients.find((r) => r.type === recipientType)?.question ?? "Jak ma na imię?"}
           <input autoFocus required minLength={2} maxLength={60} value={name} onChange={(e) => setName(capitalizeName(e.target.value))}
-            autoCapitalize="words" placeholder={female ? "Np. Kasia" : "Np. Krzysiek"} />
+            autoCapitalize="words" placeholder={recipientType === "inna" ? "Np. Kasia lub Krzysiek" : female ? "Np. Kasia" : "Np. Krzysiek"}
+            aria-describedby="name-hint" />
+          <small id="name-hint" className="font-normal">To imię pojawi się w piosence i teledysku.</small>
         </label>
         {known && <p className="name-preview">
           Na kartce: <b>„Piosenka dla {known.genitive}”</b><br />W piosence: <b>„{known.vocative}!”</b>

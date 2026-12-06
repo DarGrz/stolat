@@ -7,6 +7,7 @@ import { RECIPIENT_TYPES, type OrderRecord, type RecipientType } from "@/types/o
 const RECIPIENT_LABELS: Record<RecipientType, string> = {
   mama: "Mama", tata: "Tata", partnerka: "Żona / partnerka", partner: "Mąż / partner",
   babcia: "Babcia", dziadek: "Dziadek", przyjaciolka: "Przyjaciółka / inna kobieta", przyjaciel: "Przyjaciel / inny mężczyzna",
+  corka: "Córka", syn: "Syn", siostra: "Siostra", brat: "Brat",
 };
 
 /**

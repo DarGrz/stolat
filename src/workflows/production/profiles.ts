@@ -44,11 +44,37 @@ export const RECIPIENT_PROFILES: Record<RecipientType, RecipientBase> = {
   dziadek: P("male", "family"),
   przyjaciolka: P("female", "festive"),
   przyjaciel: P("male", "festive"),
+  corka: P("female", "family"),
+  syn: P("male", "family"),
+  siostra: P("female", "family"),
+  brat: P("male", "family"),
+};
+
+/** Relation and perspective of the recipients added after the AI configuration (it may override them). */
+const DEFAULT_RECIPIENT_TEXTS: Partial<Record<RecipientType, { relation: string; perspective: string }>> = {
+  corka: {
+    relation: "córka",
+    perspective: "Piosenka w imieniu rodzica (rodziców) dla córki: duma, czułość, wspomnienia z dzieciństwa, wiara w nią, życzenia szczęścia i spełnienia marzeń. Zwracaj się do córki bezpośrednio. Bez wątków romantycznych.",
+  },
+  syn: {
+    relation: "syn",
+    perspective: "Piosenka w imieniu rodzica (rodziców) dla syna: duma, wsparcie, wspomnienia z dzieciństwa, humor z przymrużeniem oka, życzenia szczęścia i sukcesów. Zwracaj się do syna bezpośrednio. Bez wątków romantycznych.",
+  },
+  siostra: {
+    relation: "siostra",
+    perspective: "Piosenka w imieniu rodzeństwa dla siostry: wspólne dzieciństwo, bliskość, wsparcie, humor, życzenia szczęścia. Zwracaj się do siostry bezpośrednio. Bez wątków romantycznych.",
+  },
+  brat: {
+    relation: "brat",
+    perspective: "Piosenka w imieniu rodzeństwa dla brata: wspólne dzieciństwo, przygody, humor z przymrużeniem oka, wsparcie, życzenia szczęścia i sukcesów. Zwracaj się do brata bezpośrednio. Bez wątków romantycznych.",
+  },
 };
 
 /** Recipient profile with the relation and lyrics perspective from the AI configuration. */
 export function recipientProfile(cfg: AiConfig, type: RecipientType): RecipientProfile {
-  return { ...RECIPIENT_PROFILES[type], ...cfg.lyrics.recipients[type] };
+  const texts = cfg.lyrics.recipients[type] ?? DEFAULT_RECIPIENT_TEXTS[type];
+  if (!texts) throw new Error(`Brak tekstów dla odbiorcy „${type}” w konfiguracji AI.`);
+  return { ...RECIPIENT_PROFILES[type], ...texts };
 }
 
 /** Fallback for orders placed before the "Dla kogo?" field existed. */

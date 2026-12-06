@@ -10,6 +10,10 @@ export const RECIPIENT_TYPES = [
   "dziadek",
   "przyjaciolka",
   "przyjaciel",
+  "corka",
+  "syn",
+  "siostra",
+  "brat",
 ] as const;
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
