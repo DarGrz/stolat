@@ -160,21 +160,28 @@ export async function verifySceneAnatomy(cfg: AiConfig, image: Buffer, check: st
 }
 
 /**
- * Whether an animation kept the card's lettering: the original on top, frames of the clip
- * below (video models sometimes write the sung words onto the card).
+ * Whether an animation kept the card: the original on top, frames of the clip below. Checks
+ * the words (video models sometimes write the sung words onto the card) and the look: a model
+ * that redraws the card keeps the words but changes the lettering style and the characters.
  */
 export async function verifyLetteringKept(cfg: AiConfig, original: Buffer, frames: Buffer[]): Promise<{ ok: boolean; read: string; usage: ProviderUsage }> {
-  const width = 768;
-  const pictures = await Promise.all([original, ...frames].map((p) => sharp(p).resize(width, 432, { fit: "cover" }).png().toBuffer()));
-  const sheet = await sharp({ create: { width, height: 432 * pictures.length + 12 * (pictures.length - 1), channels: 3, background: "#ffffff" } })
-    .composite(pictures.map((input, i) => ({ input, top: i * (432 + 12), left: 0 })))
+  // Side by side for a portrait card (9:16), stacked for a landscape one.
+  const meta = await sharp(original).metadata();
+  const portrait = (meta.height ?? 0) > (meta.width ?? 0);
+  const [w, h] = portrait ? [324, 576] : [768, 432];
+  const pictures = await Promise.all([original, ...frames].map((p) => sharp(p).resize(w, h, { fit: "cover" }).png().toBuffer()));
+  const n = pictures.length, gap = 12;
+  const sheet = await sharp({ create: { width: portrait ? w * n + gap * (n - 1) : w, height: portrait ? h : h * n + gap * (n - 1), channels: 3, background: "#ffffff" } })
+    .composite(pictures.map((input, i) => ({ input, top: portrait ? 0 : i * (h + gap), left: portrait ? i * (w + gap) : 0 })))
     .png().toBuffer();
   const { text: read, usage } = await inspectCard(cfg, sheet, [
-    "The top picture is the original greeting card. Below it are frames from an animation of that card.",
-    "Compare all written text (every word of lettering on the card, banners and ribbons) in each frame with the original.",
-    "Ignore movement of people, instruments, flowers and light. Only the words matter.",
-    "Reply PASS if every frame shows exactly the same words as the original (nothing added, removed, replaced or garbled).",
-    "Otherwise reply FAIL: and which words changed.",
+    `The ${portrait ? "leftmost" : "top"} picture is the original greeting card. The others are frames from an animation of that card.`,
+    "Compare each frame with the original in two ways.",
+    "1. Words: all written text (every word of lettering on the card, plates, banners and ribbons) must be exactly the same: nothing added, removed, replaced or garbled.",
+    "2. Look: it must be the same picture animated, not a redrawn one. The lettering keeps its typeface, size, colours, 3D/metallic effect and the shape of its plates or banners (e.g. a straight brush-stroke strip must not become a curled paper scroll), in the same place. Every person or character keeps the same face, hair, beard, glasses, clothes and gloves or bare hands. The objects and the background stay the same and in the same place.",
+    "Allowed: mouths, eyes, heads, hands and bodies moving (singing, gestures), items held moving with the hands, twinkling lights, floating notes, slight motion of flowers, ribbons and fabric, and small softness from video compression.",
+    "Reply PASS if every frame passes both checks.",
+    "Otherwise reply FAIL: and what changed (words or look) and in which frame.",
   ].join(" "));
   const ok = /^PASS\b/i.test(read.trim()) && !/^FAIL/i.test(read.trim());
   return { ok, read, usage };
@@ -199,6 +206,9 @@ export async function animateGraphic(
       { type: "text", text: prompt },
       { type: "image", data: image.toString("base64"), mime_type: "image/png" },
     ],
+    // Without a task the model picks one itself and may take the card as a mere reference,
+    // redrawing the lettering and the characters; image_to_video keeps it as the first frame.
+    generation_config: { video_config: { task: "image_to_video" } },
   });
   const data = interaction.output_video?.data;
   if (!data) throw new Error("Model wideo nie zwrócił klipu.");

@@ -461,6 +461,30 @@ async function produceGraphic(
   return { image: image!, withPerformers: false };
 }
 
+const CARD_ANIMATION_ATTEMPTS = 3;
+
+/**
+ * The card animation, checked against the card: a video model sometimes redraws the card
+ * instead of animating it (other lettering style, other characters). Up to 3 tries; if every
+ * try changed the card, the last clip is used, so delivery never stops. The check needs FFmpeg,
+ * so it runs only in the production runner.
+ */
+async function animateCardChecked(order: OrderRecord, cfg: AiConfig, graphic: Buffer, orientation: Orientation, seconds: number, step: string) {
+  let clip: Awaited<ReturnType<typeof animateGraphic>> | undefined;
+  for (let attempt = 1; attempt <= CARD_ANIMATION_ATTEMPTS; attempt++) {
+    clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, orientation, cfg), seconds);
+    addCost(order, { step, provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+    if (!localRenderer) return clip;
+    const frames = await clipFrames(clip.video, [1, seconds / 2, -1]);
+    const check = await verifyLetteringKept(cfg, graphic, frames);
+    logUsage(order, `${step}-check`, check.usage);
+    if (check.ok) return clip;
+    console.warn(`[pipeline] ${order.id} ${orientation}: the animation changed the card (${attempt}/${CARD_ANIMATION_ATTEMPTS}): ${check.read.replace(/\s+/g, " ").slice(0, 200)}`);
+  }
+  console.warn(`[pipeline] ${order.id} ${orientation}: every animation changed the card — using the last one.`);
+  return clip!;
+}
+
 function animationPromptFor(order: OrderRecord, seconds: number, orientation: Orientation, cfg: AiConfig): string {
   return buildAnimationPrompt(cfg, occasionLabel(order), seconds, performanceFor(order, orientation), {
     motion: order.customPrompts?.animation,
@@ -518,8 +542,7 @@ async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
   if (!order.assets?.scenes?.length) {
     graphic ??= await downloadFromStorage(order.assets!.baseImage!);
     const seconds = cfg.production.clipSeconds16x9;
-    const clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, "horizontal", cfg), seconds);
-    addCost(order, { step: "video", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+    const clip = await animateCardChecked(order, cfg, graphic, "horizontal", seconds, "video");
     const clipPath = await uploadToStorage(`${dir}/clip.mp4`, clip.video, "video/mp4");
     order.assets = { ...order.assets, scenes: [clipPath] };
     order.jobIds = { ...order.jobIds, video: clip.jobId };
@@ -543,8 +566,7 @@ async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
     if (!order.assets?.verticalClip) {
       graphic ??= await downloadFromStorage(order.assets!.verticalImage!);
       const seconds = cfg.production.clipSeconds9x16;
-      const clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, "vertical", cfg), seconds);
-      addCost(order, { step: "video-9x16", provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
+      const clip = await animateCardChecked(order, cfg, graphic, "vertical", seconds, "video-9x16");
       const verticalClip = await uploadToStorage(`${dir}/clip-9x16.mp4`, clip.video, "video/mp4");
       order.assets = { ...order.assets, verticalClip };
       order.jobIds = { ...order.jobIds, video9x16: clip.jobId };
