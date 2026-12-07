@@ -151,6 +151,11 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">Posłuchaj początku swojej piosenki</h2>
           </div>
           <PreviewPlayer src={previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
+          {demoVideo && (
+            <p className="-mt-2 text-center text-xs text-[#6b5a5c]">
+              Film demo. Każdy teledysk powstaje indywidualnie, więc Twój może różnić się od wersji demo.
+            </p>
+          )}
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
             To pierwsze 30 sekund – wyszło świetnie! <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, jeśli też Ci się podoba.</strong>
           </p>
