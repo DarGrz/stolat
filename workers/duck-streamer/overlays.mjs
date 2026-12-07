@@ -1,6 +1,6 @@
 // The vertical (1080×1920) picture of "LIVE · Życie kaczki", drawn as SVG → PNG with sharp:
 // the round StoLatCi.pl logo on top, the 16:9 film in the middle (FFmpeg puts it at VIDEO_Y),
-// the threshold card under it, the subscriber count and "Napisz na czacie: …" at the bottom.
+// the threshold card under it, the subscriber count and the call to subscribe at the bottom.
 // Colours of the logo: wine, gold, cream (same as scripts/live-kaczka/pion.ts).
 import path from "node:path";
 import sharp from "sharp";
@@ -40,13 +40,15 @@ export async function renderBoard(view, file) {
   const { stages, shown, subscribers } = view;
   const i = Math.max(0, stages.findIndex((s) => s.subs === shown));
   const rows = stages.slice(Math.max(0, i - 1), Math.max(0, i - 1) + 5);
-  const next = stages[i + 1];
+  // The next goal counts from the threshold reached (a transition may still be on its way).
+  const top = Math.max(shown, view.reached ?? 0);
+  const next = stages.find((s) => s.subs > top);
   const cardY = VIDEO_Y + VIDEO_H + 40, cardH = 660, rowH = 80, listY = cardY + 310;
 
   // Progress to the next threshold.
   let progress = "";
   if (next && typeof subscribers === "number") {
-    const from = stages[i].subs;
+    const from = stages.filter((s) => s.subs <= top).at(-1)?.subs ?? 0;
     const share = Math.max(0, Math.min(1, (subscribers - from) / (next.subs - from)));
     const bx = 110, bw = W - 220, by = cardY + 196;
     progress = `<rect x="${bx}" y="${by}" width="${bw}" height="26" rx="13" fill="#eadfd6"/>
@@ -98,7 +100,6 @@ export async function renderBoard(view, file) {
     ${progress}
     ${list}
     ${chat}
-    <text x="${W / 2}" y="${H - 18}" text-anchor="middle" font-family="${FONT}" font-size="24" fill="#9aa6b8">Wirtualna historia generowana przez AI</text>
   </svg>`;
   // The banner sits over the film, so it is a separate picture FFmpeg lays on top of the video.
   const bannerSvg = banner
@@ -107,4 +108,33 @@ export async function renderBoard(view, file) {
   await sharp(Buffer.from(svg)).composite([{ input: await logo(), left: 44, top: 34 }]).png().toFile(file.board);
   if (bannerSvg) await sharp(bannerSvg).png().toFile(file.banner);
   return { board: file.board, banner: bannerSvg ? file.banner : null };
+}
+
+/**
+ * The horizontal picture's overlay (transparent, the size of the 16:9 frame): "● LIVE · Życie kaczki"
+ * top left, the subscriber count and the next goal along the bottom, the event's name when one runs.
+ */
+export async function renderWide(view, file, w = 1280, h = 720) {
+  const { stages, shown, subscribers } = view;
+  const next = stages.find((s) => s.subs > Math.max(shown, view.reached ?? 0));
+  const k = w / 1280;
+  const px = (n) => (n * k).toFixed(1);
+  const count = typeof subscribers === "number" ? `${num(subscribers)} ${subsWord(subscribers)}` : "";
+  const goal = next ? `Następny cel: ${num(next.subs)} – ${cut(next.nazwa.toLowerCase(), 34)}` : "";
+  const bottom = [count, goal].filter(Boolean).join("  ·  ");
+  const event = view.event
+    ? `<rect x="${px(w / k / 2 - 260)}" y="${px(24)}" width="${px(520)}" height="${px(48)}" rx="${px(24)}" fill="${WINE}" fill-opacity="0.85"/>
+       <text x="${w / 2}" y="${px(56)}" text-anchor="middle" font-family="${FONT}" font-size="${px(24)}" font-weight="700" fill="#fff">${esc(cut(view.event, 40))}</text>`
+    : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#3a0712" stop-opacity="0.85"/></linearGradient></defs>
+    <rect x="${px(20)}" y="${px(20)}" width="${px(300)}" height="${px(52)}" rx="${px(26)}" fill="${WINE}" fill-opacity="0.88"/>
+    <text x="${px(42)}" y="${px(55)}" font-family="${FONT}" font-size="${px(26)}" font-weight="800" fill="#fff"><tspan fill="#ff4d5a">●</tspan> LIVE · Życie kaczki</text>
+    ${event}
+    <rect x="0" y="${h - Number(px(96))}" width="${w}" height="${px(96)}" fill="url(#fade)"/>
+    <text x="${px(28)}" y="${h - Number(px(46))}" font-family="${FONT}" font-size="${px(26)}" font-weight="700" fill="${GOLD_LIGHT}">${esc(bottom)}</text>
+    <text x="${px(28)}" y="${h - Number(px(16))}" font-family="${FONT}" font-size="${px(20)}" fill="${CREAM}">Subskrybuj – każdy próg zmienia historię</text>
+  </svg>`;
+  await sharp(Buffer.from(svg)).png().toFile(file);
+  return file;
 }

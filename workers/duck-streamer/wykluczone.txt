@@ -7,3 +7,13 @@ r-kapiel-s000
 r-tancz-s000
 r-skacz-s000
 r-slomka-s000
+
+# 2026-12-07: wyraźne „dwojenie się” w 0,5 s przenikania na końcu klipu (kaczka kończy daleko od pozy startowej).
+s000-petla-c
+s000-petla-d
+r-lec-s000
+r-pij-s000
+r-piorka-s000
+r-przeciagnij-s000
+r-spij-s000
+r-kwiatek-s000

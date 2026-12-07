@@ -15,12 +15,18 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { W, H, VIDEO_Y, VIDEO_H, renderBoard, subsWord } from "./overlays.mjs";
+import { W, H, VIDEO_Y, VIDEO_H, renderBoard, renderWide, subsWord } from "./overlays.mjs";
 import { hasYouTubeAccess, subscriberCount } from "./youtube.mjs";
 
 const env = process.env;
 const HERE = path.dirname(new URL(import.meta.url).pathname);
-const OUTPUT = env.DUCK_OUTPUT || (env.YOUTUBE_DUCK_STREAM_KEY ? `rtmp://a.rtmp.youtube.com/live2/${env.YOUTUBE_DUCK_STREAM_KEY}` : "");
+const rtmp = (key) => (key ? `rtmp://a.rtmp.youtube.com/live2/${key}` : "");
+/** Two broadcasts at once, as in the concert: horizontal (16:9, the film with a small overlay) and
+ *  vertical (9:16, logo, film and the threshold card). Either may be left out. */
+const OUTPUTS = [
+  { name: "poziom", url: env.DUCK_OUTPUT || rtmp(env.YOUTUBE_DUCK_STREAM_KEY), encode: "wide" },
+  { name: "pion", url: env.DUCK_VERTICAL_OUTPUT || rtmp(env.YOUTUBE_DUCK_VERTICAL_STREAM_KEY), encode: "tall" },
+].filter((o) => o.url);
 const CLIPS_DIR = path.resolve(HERE, env.DUCK_CLIPS_DIR || "../../scripts/live-kaczka/out-realne");
 const STORY = path.resolve(HERE, env.DUCK_STORY || "story.json");
 /** Clips never to play (bad ones waiting to be generated again): one id per line, # = comment. */
@@ -40,16 +46,26 @@ const WARN_SHARE = Number(env.DUCK_WARN_SHARE || 0.7);
 const MAX_SECONDS = Number(env.DUCK_MAX_SECONDS || 0);
 /** Test: simulated subscriber count "0@0,520@40,1010@120" (count@seconds since start). */
 const FAKE_SUBS = parseTimed(env.DUCK_FAKE_SUBS);
+/**
+ * Seconds cut off the end of loops, reactions and event loops: they close with a 0.5 s cross-fade
+ * into their first frame, and where the duck ends far from its start pose that fade shows two
+ * ducks. Cut, the clip ends just before the fade and the next one starts with a small jump instead.
+ * 0 = play the whole clip.
+ */
+const TRIM_END = Number(env.DUCK_TRIM_END ?? 0.5);
 const STATUS_MS = 15_000;
 const FPS = 30;
-const PART_GAP = 0.03;
+const PART_GAP = 0.05;
 
-const ENCODE = [
+const encode = (bitrate) => [
   "-c:v", "libx264", "-preset", env.DUCK_PRESET || "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p", "-r", String(FPS),
   "-g", String(FPS * 2), "-keyint_min", String(FPS * 2), "-sc_threshold", "0", "-bf", "0",
-  "-b:v", env.DUCK_BITRATE || "4500k", "-maxrate", env.DUCK_BITRATE || "4500k", "-bufsize", "9000k",
+  "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", `${parseInt(bitrate, 10) * 2}k`,
   "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
 ];
+/** Horizontal: 1280×720 like the clips themselves; vertical: 1080×1920. */
+const WIDE_W = 1280, WIDE_H = 720;
+const ENCODE = { wide: encode(env.DUCK_BITRATE || "2500k"), tall: encode(env.DUCK_VERTICAL_BITRATE || "4500k") };
 
 const log = (...args) => console.log(new Date().toISOString(), "[kaczka]", ...args);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,7 +82,7 @@ function parseTimed(value) {
   }).sort((a, b) => a.at - b.at);
 }
 
-if (!OUTPUT) { console.error("Brak YOUTUBE_DUCK_STREAM_KEY (albo DUCK_OUTPUT)."); process.exit(1); }
+if (!OUTPUTS.length) { console.error("Brak klucza transmisji: YOUTUBE_DUCK_STREAM_KEY (poziom) i/lub YOUTUBE_DUCK_VERTICAL_STREAM_KEY (pion), albo DUCK_OUTPUT / DUCK_VERTICAL_OUTPUT."); process.exit(1); }
 
 const story = JSON.parse(await fs.readFile(STORY, "utf8"));
 const STAGES = story.stages;
@@ -229,42 +245,52 @@ async function subscribersLoop() {
   }
 }
 
-// ── Output (as in the concert streamer) ──
-let output = null;
-let offset = 0;
+// ── Outputs (as in the concert streamer): for each broadcast one FFmpeg keeps the connection
+// and only copies what the feeder writes. One feeder per clip encodes both pictures at once. ──
 let feeder = null;
-let outputStartedAt = 0;
-let failures = 0;
+for (const o of OUTPUTS) Object.assign(o, { proc: null, offset: 0, startedAt: 0, failures: 0 });
 
-function startOutput() {
-  const toFile = !/^rtmps?:\/\//.test(OUTPUT);
+function startOutput(o) {
+  const toFile = !/^rtmps?:\/\//.test(o.url);
   const args = ["-hide_banner", "-loglevel", "warning", ...(toFile ? ["-y"] : []),
-    "-re", "-f", "mpegts", "-i", "pipe:0", "-c", "copy", "-bsf:a", "aac_adtstoasc", "-f", "flv", OUTPUT];
+    "-re", "-f", "mpegts", "-i", "pipe:0", "-c", "copy", "-bsf:a", "aac_adtstoasc", "-f", "flv", o.url];
   const proc = spawn("ffmpeg", args, { stdio: ["pipe", "inherit", "inherit"] });
   proc.stdin.on("error", () => {});
   proc.on("exit", (code, signal) => {
-    if (output === proc) output = null;
-    if (!stopping) { log(`połączenie zakończone (${code ?? signal}), wznawiam`); feeder?.kill("SIGTERM"); }
+    if (o.proc === proc) o.proc = null;
+    if (!stopping) log(`${o.name}: połączenie zakończone (${code ?? signal}), wznowię z następnym klipem`);
   });
-  output = proc;
-  offset = 0;
-  outputStartedAt = Date.now();
-  log(toFile ? `zapis do pliku ${OUTPUT}` : "nadawanie na YouTube rozpoczęte");
+  o.proc = proc;
+  o.offset = 0;
+  o.startedAt = Date.now();
+  log(`${o.name}: ${toFile ? `zapis do pliku ${o.url}` : "nadawanie na YouTube rozpoczęte"}`);
 }
 
-async function feed(inputs, filter, maps, extra = []) {
-  if (!output) {
-    failures = Date.now() - outputStartedAt < 60000 ? failures + 1 : 0;
-    if (failures) await sleep(Math.min(60000, 5000 * failures));
-    if (stopping) return { seconds: 0, killed: true };
-    startOutput();
-  }
-  const target = output;
+/** Reconnects a dropped broadcast; one that keeps dropping right away waits longer each time (to 60 s). */
+function ensureOutput(o) {
+  if (o.proc) return;
+  o.failures = Date.now() - o.startedAt < 60000 ? o.failures + 1 : 0;
+  if (o.failures && Date.now() < (o.retryAt ?? 0)) return;
+  o.retryAt = Date.now() + Math.min(60000, 5000 * (o.failures + 1));
+  startOutput(o);
+}
+
+/**
+ * Encodes one clip into every live output. `parts(o)` gives that output's maps (video label, audio).
+ * Resolves when written; every output's timestamps continue from its own offset.
+ */
+async function feed(inputs, filter, parts) {
+  OUTPUTS.forEach(ensureOutput);
+  const live = OUTPUTS.filter((o) => o.proc);
+  if (!live.length) { await sleep(5000); return { seconds: 0, killed: true }; }
   return new Promise((resolve) => {
-    const args = ["-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:2",
-      ...inputs, "-filter_complex", filter, ...maps, ...extra, ...ENCODE,
-      "-output_ts_offset", offset.toFixed(3), "-mpegts_flags", "+initial_discontinuity", "-f", "mpegts", "pipe:1"];
-    const proc = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const args = ["-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:2", ...inputs, "-filter_complex", filter];
+    live.forEach((o, i) => {
+      args.push(...parts(o), "-shortest", ...ENCODE[o.encode],
+        "-output_ts_offset", o.offset.toFixed(3), "-mpegts_flags", "+initial_discontinuity", "-f", "mpegts", `pipe:${i === 0 ? 1 : 3 + i - 1}`);
+    });
+    const stdio = ["ignore", "pipe", "pipe", ...live.slice(1).map(() => "pipe")];
+    const proc = spawn("ffmpeg", args, { stdio });
     feeder = proc;
     let outUs = 0;
     let errors = "";
@@ -273,17 +299,32 @@ async function feed(inputs, filter, maps, extra = []) {
       for (const m of text.matchAll(/out_time_us=(\d+)/g)) outUs = Math.max(outUs, Number(m[1]));
       errors = (errors + text.replace(/^\w+=.*$/gm, "").trim()).slice(-1500);
     });
-    proc.stdout.on("error", () => {});
-    proc.stdout.pipe(target.stdin, { end: false });
+    const streams = live.map((o, i) => [o, proc.stdio[i === 0 ? 1 : 3 + i - 1], o.proc]);
+    for (const [, out, target] of streams) { out.on("error", () => {}); out.pipe(target.stdin, { end: false }); }
     proc.on("exit", (code, signal) => {
       if (feeder === proc) feeder = null;
-      proc.stdout.unpipe(target.stdin);
-      if (output === target) offset += outUs / 1e6 + PART_GAP;
+      for (const [o, out, target] of streams) {
+        out.unpipe(target.stdin);
+        if (o.proc === target) o.offset += outUs / 1e6 + PART_GAP;
+      }
       if (code && !signal) log("błąd kodowania:", errors || `kod ${code}`);
       resolve({ seconds: outUs / 1e6, killed: Boolean(signal) });
     });
   });
 }
+
+const durationCache = new Map();
+async function clipDuration(file) {
+  if (!durationCache.has(file)) {
+    try {
+      const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+      durationCache.set(file, Number(stdout.trim()) || 0);
+    } catch { durationCache.set(file, 0); }
+  }
+  return durationCache.get(file);
+}
+/** Clips that close with the cross-fade into their first frame (transitions do not). */
+const closesWithFade = (clip) => clip.type === "IDLE_LOOP" || clip.type === "REACTION" || /-petla-/.test(clip.id);
 
 const audioCache = new Map();
 async function hasAudio(file) {
@@ -296,16 +337,21 @@ async function hasAudio(file) {
   return audioCache.get(file);
 }
 
-// The board is drawn again only when what it shows changes.
+// The pictures are drawn again only when what they show changes.
 let boardKey = "";
 let boardFiles = null;
 let boardCount = 0;
 async function board() {
-  const view = { stages: STAGES, shown: state.shown, subscribers: state.subscribers, event: state.event?.title ?? null };
+  const view = { stages: STAGES, shown: state.shown, reached: state.reached, subscribers: state.subscribers, event: state.event?.title ?? null };
   const key = JSON.stringify(view);
   if (key !== boardKey) {
     const n = boardCount++ % 4;
-    boardFiles = await renderBoard(view, { board: path.join(WORK, `board-${n}.png`), banner: path.join(WORK, `banner-${n}.png`) });
+    const at = (name) => path.join(WORK, `${name}-${n}.png`);
+    const [tall, wide] = await Promise.all([
+      renderBoard(view, { board: at("board"), banner: at("banner") }),
+      renderWide(view, at("wide"), WIDE_W, WIDE_H),
+    ]);
+    boardFiles = { ...tall, wide };
     boardKey = key;
   }
   return boardFiles;
@@ -313,18 +359,32 @@ async function board() {
 
 const silence = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"];
 
-/** Plays one clip with the board around it. */
+/** Plays one clip: horizontal = the clip with a small overlay, vertical = the clip on the board. */
 async function play(clip) {
   const file = clipFile(clip.id);
-  const { board: bg, banner } = await board();
+  const { board: bg, banner, wide } = await board();
   state.playing = { id: clip.id, type: clip.type, title: clip.tytul, since: new Date().toISOString() };
   const loopImage = (f) => ["-loop", "1", "-framerate", String(FPS), "-i", f];
-  const inputs = ["-i", file, ...loopImage(bg), ...(banner ? loopImage(banner) : []), ...silence];
-  const silenceIndex = banner ? 3 : 2;
-  let filter = `[1:v]scale=${W}:${H},setsar=1[bg];[0:v]scale=${W}:${VIDEO_H},setsar=1,fps=${FPS}[vid];[bg][vid]overlay=0:${VIDEO_Y}:shortest=1[a1]`;
-  filter += banner ? `;[a1][2:v]overlay=0:0:shortest=1,format=yuv420p[v]` : `;[a1]format=yuv420p[v]`;
-  const audio = (await hasAudio(file)) ? ["-map", "0:a:0"] : ["-map", `${silenceIndex}:a`];
-  return feed(inputs, filter, ["-map", "[v]", ...audio], ["-shortest", "-af", "aresample=44100,aformat=channel_layouts=stereo"]);
+  // Inputs: 0 clip, 1 board, 2 wide overlay, [3 banner], then silence.
+  const length = TRIM_END > 0 && closesWithFade(clip) ? await clipDuration(file) : 0;
+  const cut = length > TRIM_END + 1 ? ["-t", (length - TRIM_END).toFixed(3)] : [];
+  const inputs = [...cut, "-i", file, ...loopImage(bg), ...loopImage(wide), ...(banner ? loopImage(banner) : []), ...silence];
+  const silenceIndex = banner ? 4 : 3;
+  const audioIn = (await hasAudio(file)) ? "0:a:0" : `${silenceIndex}:a`;
+  const wants = new Set(OUTPUTS.map((o) => o.encode));
+  const both = wants.has("wide") && wants.has("tall");
+  let filter = `[0:v]fps=${FPS},setsar=1${both ? ",split=2[c1][c2]" : "[c1]"}`;
+  let next = "c1";
+  const take = () => { const t = next; next = "c2"; return t; };
+  if (wants.has("wide")) {
+    filter += `;[${take()}]scale=${WIDE_W}:${WIDE_H}[cw];[cw][2:v]overlay=0:0:shortest=1,format=yuv420p[vw]`;
+  }
+  if (wants.has("tall")) {
+    filter += `;[1:v]scale=${W}:${H},setsar=1[bg];[${take()}]scale=${W}:${VIDEO_H}[ct];[bg][ct]overlay=0:${VIDEO_Y}:shortest=1[t1]`;
+    filter += banner ? `;[t1][3:v]overlay=0:0:shortest=1,format=yuv420p[vt]` : `;[t1]format=yuv420p[vt]`;
+  }
+  filter += `;[${audioIn}]aresample=44100,aformat=channel_layouts=stereo${both ? ",asplit=2[a1][a2]" : "[a1]"}`;
+  return feed(inputs, filter, (o) => ["-map", o.encode === "wide" ? "[vw]" : "[vt]", "-map", both && o.encode === "tall" ? "[a2]" : "[a1]"]);
 }
 
 // ── What plays next ──
@@ -412,7 +472,7 @@ async function main() {
     state.shown = fallback?.subs ?? 0;
   }
   log(`etap ${state.shown}: ${loopsOf(state.shown).length} pętli, ${reactionsOf(state.shown).length} reakcji, wydarzenia: ${eventsOf(state.shown).map((e) => e.title).join(", ") || "brak"}`);
-  startOutput();
+  OUTPUTS.forEach(startOutput);
   void statusLoop();
   void subscribersLoop();
   if (MAX_SECONDS) setTimeout(() => { log(`koniec testu po ${MAX_SECONDS} s`); void shutdown(); }, MAX_SECONDS * 1000);
@@ -435,12 +495,12 @@ async function shutdown() {
   feeder?.kill("SIGTERM");
   state.playing = null;
   await saveState();
-  if (output) {
-    const proc = output;
+  await Promise.all(OUTPUTS.filter((o) => o.proc).map(async (o) => {
+    const proc = o.proc;
     proc.stdin.end();
     await Promise.race([new Promise((r) => proc.once("exit", r)), sleep(15000)]);
     proc.kill("SIGTERM");
-  }
+  }));
   await fs.rm(WORK, { recursive: true, force: true });
   log("koniec");
   process.exit(0);
