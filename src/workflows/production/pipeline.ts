@@ -837,7 +837,7 @@ async function ensureDailyVisuals(order: OrderRecord) {
   for (const orientation of ["horizontal", "vertical"] as const) {
     const done = orientation === "horizontal" ? order.assets?.scenes?.length : order.assets?.verticalClip;
     if (done) continue;
-    const background = await generateBackground(backgroundPrompt(daily.title, daily.theme, orientation, mood), orientation === "vertical" ? "1024x1536" : "1536x1024");
+    const background = await generateBackground(backgroundPrompt({ title: daily.title, description: daily.theme, lyrics: order.lyricsResult?.lyrics, seed: order.id, orientation, season: mood }), orientation === "vertical" ? "1024x1536" : "1536x1024");
     addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
     const card = await renderDailyCard(background, daily.title, orientation);
     const clip = await stillToClip(card, orientation);
