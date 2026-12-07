@@ -35,11 +35,20 @@ export interface PaymentSession {
 }
 
 /**
- * Opens a payment page for an order: PayU when PAYMENT_PROVIDER=payu, otherwise Stripe.
+ * PayU as a second way to pay next to Stripe (PAYU_ALONGSIDE=true with PayU keys): the order
+ * page offers "Zapłać przez PayU" under Stripe's payment. Off when PayU already is the only one.
+ */
+export function payuAlongside(): boolean {
+  return process.env.PAYU_ALONGSIDE === "true" && process.env.PAYMENT_PROVIDER !== "payu" && payuConfig() !== null;
+}
+
+/**
+ * Opens a payment page for an order: PayU when PAYMENT_PROVIDER=payu or when the customer chose
+ * PayU (`provider`, see payuAlongside), otherwise Stripe.
  * Used by the order form and by the "finish your order" link of the payment reminder;
  * `retry` makes PayU's order id unique for a second payment of the same order.
  */
-export async function createPaymentSession(order: OrderRecord, rawToken: string, customerIp: string, retry = false): Promise<PaymentSession> {
+export async function createPaymentSession(order: OrderRecord, rawToken: string, customerIp: string, retry = false, provider?: "payu"): Promise<PaymentSession> {
   const site = APP_CONFIG.siteUrl.replace(/\/$/, "");
   const pendingValue = () => encodeCheckoutConfirmation({
     orderId: order.id,
@@ -49,7 +58,7 @@ export async function createPaymentSession(order: OrderRecord, rawToken: string,
     expiresAt: Date.now() + CHECKOUT_PENDING_MAX_AGE * 1000,
   });
 
-  const payu = process.env.PAYMENT_PROVIDER === "payu" ? payuConfig() : null;
+  const payu = process.env.PAYMENT_PROVIDER === "payu" || (provider === "payu" && payuAlongside()) ? payuConfig() : null;
   if (payu) {
     const payment = await createPayUOrder(payu, {
       // PayU needs a new id for every payment attempt; the part before "." is our order id.

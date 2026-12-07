@@ -3,16 +3,17 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
 
 /**
- * Paid orders as a Google Ads "offline click conversions" CSV (Google Ads → Goals →
- * Conversions → Uploads). It catches purchases the browser never reported (a blocked tag, a
- * closed page): Google drops the ones it already counted with the same click and time.
- * Only orders whose customer accepted marketing cookies are included.
+ * Paid orders as an offline click conversions CSV for Google Ads' Data Manager (Cele →
+ * Konwersje → Przesłane pliki → Menedżer danych → Wysyłanie pliku → konwersje offline). Only
+ * purchases the browser never reported (no purchase claimed on the confirmation page: a blocked
+ * tag, a closed page), so the upload never counts a purchase twice, and only orders whose
+ * customer accepted marketing cookies.
  */
 
 export interface ConversionRow {
   orderId: string;
   gclid: string;
-  /** Order time in Polish time, "yyyy-MM-dd HH:mm:ss". */
+  /** Order time in Polish time with its offset, "yyyy-MM-dd HH:mm:ss+01:00". */
   time: string;
   value: number;
   /** Where the click id came from: saved with the order, or the customer's earlier visit (same IP). */
@@ -27,7 +28,14 @@ const warsaw = new Intl.DateTimeFormat("sv-SE", {
 });
 
 export function warsawTime(iso: string): string {
-  return warsaw.format(new Date(iso)).replace("T", " ");
+  const date = new Date(iso);
+  const local = warsaw.format(date).replace("T", " ");
+  // Warsaw's offset at that moment (+01:00 in winter, +02:00 in summer).
+  const asUtc = Date.parse(`${local.replace(" ", "T")}Z`);
+  const minutes = Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60_000);
+  const sign = minutes >= 0 ? "+" : "-";
+  const abs = Math.abs(minutes);
+  return `${local}${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
 }
 
 /** Clicks are attributed for up to 30 days in our setup: older visits are not searched. */
@@ -48,10 +56,20 @@ async function clickIdFromVisits(ip: string, before: string): Promise<string | u
   return data?.[0] ? googleClickIds(String(data[0].search)).gclid : undefined;
 }
 
+/** Orders whose confirmation page already reported the purchase (to Google and Meta). */
+async function reportedOrderIds(ids: string[]): Promise<Set<string>> {
+  const db = getSupabaseAdmin();
+  if (!db || !ids.length) return new Set();
+  const { data, error } = await db.from("meta_purchase_events").select("order_id").in("order_id", ids);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((r) => String(r.order_id)));
+}
+
 export async function conversionRows(orders: OrderRecord[]): Promise<ConversionRow[]> {
   const rows: ConversionRow[] = [];
+  const reported = await reportedOrderIds(orders.map((o) => o.id));
   for (const o of orders) {
-    if (o.paymentStatus !== "paid" || o.createdByAdmin || !o.visitor?.marketing) continue;
+    if (o.paymentStatus !== "paid" || o.createdByAdmin || !o.visitor?.marketing || reported.has(o.id)) continue;
     let gclid = o.visitor.gclid;
     let from: ConversionRow["from"] = "order";
     if (!gclid && o.visitor.ip) {
@@ -66,11 +84,14 @@ export async function conversionRows(orders: OrderRecord[]): Promise<ConversionR
 
 const csvField = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-/** Google's upload template; `conversionName` must match the conversion action's name in Google Ads. */
-export function conversionsCsv(rows: ConversionRow[], conversionName: string): string {
+/**
+ * The Data Manager file: a header row and one row per purchase. Map the columns to "Google Click
+ * ID" (GCLID), "Data i godzina konwersji", "Wartość konwersji", "Waluta", "Identyfikator wiersza"
+ * (Order ID) and "Źródło zdarzeń" (Event Source).
+ */
+export function conversionsCsv(rows: ConversionRow[]): string {
   return [
-    "Parameters:TimeZone=Europe/Warsaw",
-    "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency",
-    ...rows.map((r) => [r.gclid, conversionName, r.time, r.value.toFixed(2), "PLN"].map(csvField).join(",")),
+    "Google Click ID,Conversion Time,Conversion Value,Conversion Currency,Order ID,Event Source",
+    ...rows.map((r) => [r.gclid, r.time, r.value.toFixed(2), "PLN", r.orderId, "WEB"].map(csvField).join(",")),
   ].join("\n") + "\n";
 }

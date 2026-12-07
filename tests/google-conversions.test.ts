@@ -10,14 +10,13 @@ describe("Google Ads click ids and conversion upload", () => {
     expect(googleClickIds("?gclid=bad%20id%3Cscript%3E").gclid).toBeUndefined();
   });
 
-  it("writes Google's template in Polish time", () => {
-    expect(warsawTime("2026-12-07T00:39:42.121Z")).toBe("2026-12-07 01:39:42");
-    expect(warsawTime("2026-07-01T10:00:00Z")).toBe("2026-07-01 12:00:00");
-    const csv = conversionsCsv([{ orderId: "o", gclid: "Cj0KCQ_abc123", time: "2026-12-07 01:39:42", value: 99, from: "order" }], "Zakup, PMax");
+  it("writes the Data Manager file in Polish time with the offset", () => {
+    expect(warsawTime("2026-12-07T00:39:42.121Z")).toBe("2026-12-07 01:39:42+01:00");
+    expect(warsawTime("2026-07-01T10:00:00Z")).toBe("2026-07-01 12:00:00+02:00");
+    const csv = conversionsCsv([{ orderId: "9d34b246-x", gclid: "Cj0KCQ_abc123", time: "2026-12-07 01:39:42+01:00", value: 99, from: "order" }]);
     expect(csv.split("\n")).toEqual([
-      "Parameters:TimeZone=Europe/Warsaw",
-      "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency",
-      'Cj0KCQ_abc123,"Zakup, PMax",2026-12-07 01:39:42,99.00,PLN',
+      "Google Click ID,Conversion Time,Conversion Value,Conversion Currency,Order ID,Event Source",
+      "Cj0KCQ_abc123,2026-12-07 01:39:42+01:00,99.00,PLN,9d34b246-x,WEB",
       "",
     ]);
   });

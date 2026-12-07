@@ -12,7 +12,7 @@ import { orderStore } from "@/lib/orders-store";
 import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
-import { embeddedStripeKey } from "@/lib/payment-session";
+import { embeddedStripeKey, payuAlongside } from "@/lib/payment-session";
 import { paymentMethodsLabel } from "@/lib/payment-methods";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
 import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
@@ -201,7 +201,7 @@ export default async function OrderStatusPage({
               </div>
 
               {pendingPreview && (
-                <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} stripeKey={embeddedStripeKey()} openPayment={zaplac === "1"} methods={await paymentMethodsLabel()} />
+                <SongPreviewOffer {...pendingPreview} token={token} payUrl={`/api/checkout/resume?t=${encodeURIComponent(token)}`} price={formatPricePln(safeOrder.amountGrosze)} stripeKey={embeddedStripeKey()} payuUrl={payuAlongside() ? `/api/checkout/resume?t=${encodeURIComponent(token)}&payu=1` : null} openPayment={zaplac === "1"} methods={await paymentMethodsLabel()} />
               )}
               {/* Unpaid: just the song and the way to get it; the status and the stages come after payment. */}
               {!pendingPreview && <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />}

@@ -20,7 +20,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, demoVideo, preparing, startedAt, payUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, demoVideo, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -40,6 +40,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   /** When the order was placed (ms), for the progress bar. */
   startedAt: number;
   payUrl: string;
+  /** PayU next to Stripe: a second way to pay (bank transfers, PayU's BLIK) on PayU's page. */
+  payuUrl?: string | null;
   price: string;
   /** Stripe's publishable key: the payment form opens inside this page instead of a payment site. */
   stripeKey?: string | null;
@@ -64,6 +66,19 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
     setPaying(true);
     requestAnimationFrame(() => document.getElementById("platnosc")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  // PayU next to Stripe: an equal payment option in a frame like Stripe's, leading to PayU's page.
+  // In Stripe's open form it stands among the methods, above "Zapłać" (only after the tap).
+  const payuOption = payuUrl ? (
+    <a href={payuUrl} onClick={() => tell("pay")}
+      className="group flex items-center gap-4 rounded-xl border border-[#e8d4c6] bg-[#fcf6f0] px-4 py-3.5 text-[#38282a] no-underline transition-colors hover:border-[#b66a19] hover:bg-[#fffaf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b66a1966]">
+      <span aria-hidden="true" className="flex h-9 w-14 shrink-0 items-center justify-center rounded-lg bg-[#a6c307] text-sm font-extrabold tracking-tight text-white">PayU</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-base font-semibold">Zapłać z PayU</span>
+        <span className="text-xs text-[#6a5459]">Szybki przelew z Twojego banku (mBank, PKO, ING…)</span>
+      </span>
+      <span aria-hidden="true" className="text-lg text-[#66102a] transition-transform group-hover:translate-x-0.5">→</span>
+    </a>
+  ) : null;
   const waiting = !expired && !previewUrl && preparing;
   const [now, setNow] = useState(startedAt);
 
@@ -137,7 +152,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
           </div>
           <PreviewPlayer src={previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
-            To pierwsze 30 sekund. Podoba się? <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, zanim znikną.</strong>
+            To pierwsze 30 sekund – wyszło świetnie! <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, jeśli też Ci się podoba.</strong>
           </p>
           {perks}
         </>
@@ -171,7 +186,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       {showOffer && (paying || !stripeKey) && orderSummary}
       {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
-        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} />
+        <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} extraOption={payuOption} />
       ) : (
         <>
           {payError && <p role="alert" className="rounded-xl border border-[#e8b4b4] bg-[#fff1f1] p-3 text-sm text-[#8a1c1c]">{payError}</p>}
@@ -180,6 +195,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             ? <button type="button" onClick={startPayment} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</button>
             : <a href={payUrl} onClick={() => tell("pay")} className={`${payClass} flex sm:inline-flex`}>{payLabel} →</a>}
           <p className="text-xs text-[#6a5459]">{methods}</p>
+          {/* With Stripe's form PayU waits inside it (after the tap); here only without that form or when it failed. */}
+          {(!stripeKey || payError) && payuOption}
         </>
       )}
       {/* A way out if our payment form fails: only once it is open. */}

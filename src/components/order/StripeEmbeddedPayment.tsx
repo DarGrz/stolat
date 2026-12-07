@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { loadStripe, type Appearance } from "@stripe/stripe-js";
 import { CheckoutElementsProvider, PaymentElement, useCheckoutElements } from "@stripe/react-stripe-js/checkout";
 
@@ -31,11 +31,13 @@ const APPEARANCE: Appearance = {
  * Stripe's payment fields inside our order page (BLIK, card, Google Pay… as switched on in
  * Stripe) with our own pay button. After the payment the customer lands back on the order page.
  */
-export function StripeEmbeddedPayment({ publishableKey, token, payLabel, onError }: {
+export function StripeEmbeddedPayment({ publishableKey, token, payLabel, onError, extraOption }: {
   publishableKey: string;
   token: string;
   payLabel: string;
   onError: (message: string) => void;
+  /** Another way to pay (PayU), shown as one more option between Stripe's methods and the pay button. */
+  extraOption?: ReactNode;
 }) {
   const stripePromise = useMemo(() => loadStripe(publishableKey, { locale: "pl" }), [publishableKey]);
   const clientSecret = useMemo(() => fetch("/api/checkout/embedded", {
@@ -61,13 +63,13 @@ export function StripeEmbeddedPayment({ publishableKey, token, payLabel, onError
           fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" }],
         },
       }}>
-        <PaymentForm payLabel={payLabel} />
+        <PaymentForm payLabel={payLabel} extraOption={extraOption} />
       </CheckoutElementsProvider>
     </div>
   );
 }
 
-function PaymentForm({ payLabel }: { payLabel: string }) {
+function PaymentForm({ payLabel, extraOption }: { payLabel: string; extraOption?: ReactNode }) {
   const state = useCheckoutElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,12 +96,21 @@ function PaymentForm({ payLabel }: { payLabel: string }) {
   return (
     <div className="space-y-4">
       <PaymentElement options={{ layout: { type: "accordion", defaultCollapsed: true, radios: "always", spacedAccordionItems: false }, paymentMethodOrder: ["blik", "apple_pay", "google_pay", "card", "revolut_pay"] }} />
+      {extraOption && (
+        <>
+          {/* PayU is a separate way: "Zapłać" below belongs to Stripe's methods above. */}
+          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#6a5459]" aria-hidden="true">
+            <span className="h-px flex-1 bg-[#e8d4c6]" />lub<span className="h-px flex-1 bg-[#e8d4c6]" />
+          </div>
+          {extraOption}
+        </>
+      )}
       {error && <p role="alert" className="text-sm text-[#b3261e]">{error}</p>}
       <button type="button" onClick={pay} disabled={busy || !checkout.canConfirm}
         className="flex w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] shadow-md hover:bg-[#7d1734] disabled:cursor-not-allowed disabled:opacity-60 sm:text-lg">
         {busy ? "Przetwarzamy płatność…" : payLabel}
       </button>
-      <p className="text-center text-xs text-[#6a5459]">Płatność obsługuje Stripe. Dane karty nie trafiają do nas.</p>
+      <p className="text-center text-xs text-[#6a5459]">{extraOption ? "Płatność obsługuje Stripe lub PayU." : "Płatność obsługuje Stripe."} Dane karty nie trafiają do nas.</p>
     </div>
   );
 }

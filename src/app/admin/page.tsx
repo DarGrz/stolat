@@ -96,7 +96,7 @@ export default async function AdminDashboardPage() {
             </Link>
             <a
               href="/api/admin/google-conversions?days=7"
-              title="Opłacone zamówienia z reklam Google z ostatnich 7 dni, do wgrania w Google Ads: Cele → Konwersje → Przesłane"
+              title="Zakupy z reklam Google z ostatnich 7 dni, których przeglądarka nie zgłosiła — do wgrania w Google Ads: Menedżer danych → Wysyłanie pliku → konwersje offline"
               className="admin-secondary px-4 py-2 text-sm"
             >
               Konwersje Google (CSV)

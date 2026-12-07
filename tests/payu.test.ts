@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { verifyPayUSignature } from "@/services/payments/payu";
 import { payuPaysFor } from "@/lib/payments";
 import type { OrderRecord } from "@/types/order";
@@ -39,5 +39,27 @@ describe("payuPaysFor", () => {
     expect(payuPaysFor(order, { ...payment, extOrderId: "o-2" }, "300746")).toBe(false);
     expect(payuPaysFor(order, { ...payment, totalAmount: "100" }, "300746")).toBe(false);
     expect(payuPaysFor(order, payment, "999")).toBe(false);
+  });
+});
+
+describe("payuAlongside", () => {
+  const keys = ["PAYU_ALONGSIDE", "PAYMENT_PROVIDER", "PAYU_ENV", "PAYU_SANDBOX_POS_ID"] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const set = (env: Partial<Record<(typeof keys)[number], string>>) => {
+    for (const k of keys) {
+      if (env[k] === undefined) delete process.env[k];
+      else process.env[k] = env[k];
+    }
+  };
+  afterEach(() => set(saved as Record<string, string>));
+
+  it("offers PayU next to Stripe only when switched on and PayU is configured", async () => {
+    const { payuAlongside } = await import("@/lib/payment-session");
+    set({ PAYU_ALONGSIDE: "true", PAYU_ENV: "sandbox" });
+    expect(payuAlongside()).toBe(true);
+    set({ PAYU_ENV: "sandbox" });
+    expect(payuAlongside()).toBe(false);
+    set({ PAYU_ALONGSIDE: "true", PAYU_ENV: "sandbox", PAYMENT_PROVIDER: "payu" });
+    expect(payuAlongside()).toBe(false);
   });
 });
