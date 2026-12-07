@@ -49,8 +49,10 @@ type RecipientChoice = RecipientType | "inna";
 const recipients: Array<{ type: RecipientChoice; label: string; question: string; wide?: boolean }> = [
   { type: "mama", label: "Mama", question: "Jak ma na imię Twoja mama?" },
   { type: "tata", label: "Tata", question: "Jak ma na imię Twój tata?" },
-  { type: "partnerka", label: "Żona / partnerka", question: "Jak ma na imię Twoja ukochana?" },
-  { type: "partner", label: "Mąż / partner", question: "Jak ma na imię Twój ukochany?" },
+  { type: "zona", label: "Żona", question: "Jak ma na imię Twoja żona?" },
+  { type: "maz", label: "Mąż", question: "Jak ma na imię Twój mąż?" },
+  { type: "partnerka", label: "Partnerka", question: "Jak ma na imię Twoja ukochana?" },
+  { type: "partner", label: "Partner", question: "Jak ma na imię Twój ukochany?" },
   { type: "corka", label: "Córka", question: "Jak ma na imię Twoja córka?" },
   { type: "syn", label: "Syn", question: "Jak ma na imię Twój syn?" },
   { type: "babcia", label: "Babcia", question: "Jak ma na imię Twoja babcia?" },

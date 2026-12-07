@@ -67,6 +67,7 @@ export const aiConfigSchema = z.object({
       babcia: recipient, dziadek: recipient, przyjaciolka: recipient, przyjaciel: recipient,
       // Added later: code defaults (profiles.ts) until a configuration version sets them.
       corka: recipient.optional(), syn: recipient.optional(), siostra: recipient.optional(), brat: recipient.optional(),
+      zona: recipient.optional(), maz: recipient.optional(),
     }),
     gemini: z.object({
       intro: text, noOccasion: text, dataOnly: text, structure: text, chorusGeneral: text, chorusBirthday: text,

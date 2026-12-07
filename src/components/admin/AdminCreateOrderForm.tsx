@@ -6,8 +6,10 @@ import { RECIPIENT_TYPES } from "@/types/order";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 
 const RECIPIENT_LABELS: Record<(typeof RECIPIENT_TYPES)[number], string> = {
-  partnerka: "Partnerka / żona",
-  partner: "Partner / mąż",
+  zona: "Żona",
+  maz: "Mąż",
+  partnerka: "Partnerka",
+  partner: "Partner",
   mama: "Mama",
   tata: "Tata",
   babcia: "Babcia",

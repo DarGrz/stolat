@@ -44,6 +44,12 @@ describe("prompts from the database configuration match the previous code exactl
     ["urodziny", "Imieniny", "barbórka", "Ślub", "rocznica", "Dzień Matki", undefined].forEach((o, i) => expect(shortCardWish(cfg, o)).toBe(baseline.wishes[i]));
     RECIPIENTS.forEach((r, i) => {
       const p = recipientProfile(cfg, r);
+      // Since "Żona" and "Mąż" have their own tiles, "Partnerka" and "Partner" no longer mean a spouse.
+      if (r === "partnerka" || r === "partner") {
+        expect(p.perspective).toBe(baseline.profiles[i].perspective);
+        expect(p.relation).toMatch(r === "partnerka" ? /^partnerka .*nie żona/ : /^partner .*nie mąż/);
+        return;
+      }
       expect({ relation: p.relation, perspective: p.perspective }).toEqual(baseline.profiles[i]);
     });
   });

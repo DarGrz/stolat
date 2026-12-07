@@ -48,10 +48,20 @@ export const RECIPIENT_PROFILES: Record<RecipientType, RecipientBase> = {
   syn: P("male", "family"),
   siostra: P("female", "family"),
   brat: P("male", "family"),
+  zona: P("female", "romantic"),
+  maz: P("male", "romantic"),
 };
 
 /** Relation and perspective of the recipients added after the AI configuration (it may override them). */
 const DEFAULT_RECIPIENT_TEXTS: Partial<Record<RecipientType, { relation: string; perspective: string }>> = {
+  zona: {
+    relation: "żona zamawiającego",
+    perspective: "Śpiewa mąż do swojej żony: czule, romantycznie, z podziwem i wdzięcznością za wspólne życie, w pierwszej osobie (ja → ty). Zwracaj się do niej jak do żony (możesz użyć słowa „żona”, nigdy „partnerka”). Bez kiczu i bez erotyki.",
+  },
+  maz: {
+    relation: "mąż zamawiającej",
+    perspective: "Śpiewa żona do swojego męża: czule, romantycznie, z odrobiną zalotności i wdzięcznością za wspólne życie, w pierwszej osobie (ja → ty). Zwracaj się do niego jak do męża (możesz użyć słowa „mąż”, nigdy „partner”). Bez kiczu i bez erotyki.",
+  },
   corka: {
     relation: "córka",
     perspective: "Piosenka w imieniu rodzica (rodziców) dla córki: duma, czułość, wspomnienia z dzieciństwa, wiara w nią, życzenia szczęścia i spełnienia marzeń. Zwracaj się do córki bezpośrednio. Bez wątków romantycznych.",
@@ -74,8 +84,18 @@ const DEFAULT_RECIPIENT_TEXTS: Partial<Record<RecipientType, { relation: string;
 export function recipientProfile(cfg: AiConfig, type: RecipientType): RecipientProfile {
   const texts = cfg.lyrics.recipients[type] ?? DEFAULT_RECIPIENT_TEXTS[type];
   if (!texts) throw new Error(`Brak tekstów dla odbiorcy „${type}” w konfiguracji AI.`);
-  return { ...RECIPIENT_PROFILES[type], ...texts };
+  return { ...RECIPIENT_PROFILES[type], ...texts, ...SPLIT_RELATIONS[type] };
 }
+
+/**
+ * Since "Żona" and "Mąż" have their own tiles, "Partnerka" and "Partner" mean a girlfriend and
+ * a boyfriend: the configuration's "żona / partnerka" relation would let the song call a wife
+ * "partnerka" (or a girlfriend "żona").
+ */
+const SPLIT_RELATIONS: Partial<Record<RecipientType, { relation: string }>> = {
+  partnerka: { relation: "partnerka (dziewczyna, ukochana) zamawiającego, nie żona — nie nazywaj jej żoną" },
+  partner: { relation: "partner (chłopak, ukochany) zamawiającej, nie mąż — nie nazywaj go mężem" },
+};
 
 /** Fallback for orders placed before the "Dla kogo?" field existed. */
 export function resolveRecipientType(type: RecipientType | undefined, name: string): RecipientType {

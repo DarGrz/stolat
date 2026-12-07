@@ -14,6 +14,8 @@ export const RECIPIENT_TYPES = [
   "syn",
   "siostra",
   "brat",
+  "zona",
+  "maz",
 ] as const;
 export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 
