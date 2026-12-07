@@ -81,3 +81,16 @@ describe("texts", () => {
     expect(validateOpenAILyrics(lyrics, "", [], undefined, true, false)).not.toEqual([]);
   });
 });
+
+describe("colours", () => {
+  it("follow the hour, the same for every picture of a song", async () => {
+    const { backgroundPrompt, daypart } = await import("@/lib/daily-songs/card");
+    expect([7, 12, 20, 1].map(daypart)).toEqual(["morning", "noon", "evening", "evening"]);
+    const base = { title: "T", description: "d", orientation: "vertical" as const };
+    const a = backgroundPrompt({ ...base, seed: "song:0", hour: 7, part: { index: 0, of: 3 } });
+    const b = backgroundPrompt({ ...base, seed: "song:2", hour: 7, part: { index: 2, of: 3 } });
+    const palette = (p: string) => p.match(/Colour palette: ([^.]+)\./)?.[1];
+    expect(palette(a)).toBe(palette(b));
+    expect(palette(a)).toBeTruthy();
+  });
+});

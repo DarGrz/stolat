@@ -832,6 +832,9 @@ async function ensureDailyVisuals(order: OrderRecord) {
   if (!dailyCards) throw new Error("Obraz piosenki dnia robi tylko runner produkcji (Railway).");
   const { backgroundPrompt, renderDailyCard, stillsToClip } = dailyCards;
   const count = Math.min(4, Math.max(1, daily.daily!.images ?? 1));
+  // The hour it goes out sets the colours (a held test song: the hour it is made).
+  const publishAt = new Date(daily.daily!.publishAt);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(publishAt.getFullYear() >= 2100 ? new Date() : publishAt));
   const { generateBackground, seasonMood } = await import("@/lib/nameday-posts/background");
   const dir = `video/${order.id}`;
   const mood = seasonMood(daily.daily!.date.slice(5));
@@ -842,7 +845,7 @@ async function ensureDailyVisuals(order: OrderRecord) {
     const cards = await Promise.all(Array.from({ length: count }, async (_, index) => {
       const background = await generateBackground(backgroundPrompt({
         title: daily.title, description: daily.theme, lyrics: order.lyricsResult?.lyrics, orientation, season: mood,
-        seed: count > 1 ? `${order.id}:${index}` : order.id, part: { index, of: count },
+        seed: count > 1 ? `${order.id}:${index}` : order.id, part: { index, of: count }, hour,
       }), orientation === "vertical" ? "1024x1536" : "1536x1024");
       addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
       return renderDailyCard(background, daily.title, orientation);
