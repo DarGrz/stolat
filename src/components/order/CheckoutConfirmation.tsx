@@ -17,33 +17,39 @@ export function CheckoutConfirmation({ eventId, amountGrosze }: { eventId: strin
         window.location.assign(continueUrl);
       }
     }, 7000);
+    /** Meta Pixel Purchase, only with marketing consent; a blocked or slow Pixel never stops the rest. */
+    async function sendMetaPurchase() {
+      if (!readConsent()?.marketing) return;
+      try {
+        const pixel = await Promise.race([
+          loadMetaPixel(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Pixel Meta nie załadował się w 3 s.")), 3000)),
+        ]);
+        if (active && readConsent()?.marketing) {
+          pixel("trackSingle", META_PIXEL_ID, "Purchase", { value: amountGrosze / 100, currency: "PLN" }, { eventID: eventId });
+        }
+      } catch (error) {
+        console.error("[meta] Pixel nie wysłał zakupu:", error);
+      }
+    }
     async function finish() {
       try {
-        if (readConsent()?.marketing) {
-          const pixel = await loadMetaPixel();
-          if (active && readConsent()?.marketing) {
-            const response = await fetch(`/api/checkout/purchase-event?e=${eventId}`, { method: "POST", signal: AbortSignal.timeout(3000) });
-            if (!response.ok) throw new Error(`Pomiar zakupu HTTP ${response.status}`);
-            const result: { claimed: boolean } = await response.json();
-            if (result.claimed && active) {
-              // Meta Pixel only with marketing consent.
-              if (readConsent()?.marketing) {
-                pixel("trackSingle", META_PIXEL_ID, "Purchase", {
-                  value: amountGrosze / 100,
-                  currency: "PLN",
-                }, { eventID: eventId });
-              }
-              // Google Tag Manager: the same single purchase, for Google Ads (PMax) and GA4. Without
-              // consent Consent Mode keeps it a cookieless ping, which Google uses to model conversions.
-              window.dataLayer?.push({ ecommerce: null });
-              window.dataLayer?.push({
-                event: "purchase",
-                ecommerce: { transaction_id: eventId, value: amountGrosze / 100, currency: "PLN" },
-              });
-              // The Pixel still loads its configuration before it sends: leaving the page sooner lost every Purchase.
-              await new Promise((resolve) => setTimeout(resolve, 2500));
-            }
-          }
+        // Claimed once per order, whatever the consent: a reload never counts the purchase twice.
+        const response = await fetch(`/api/checkout/purchase-event?e=${eventId}`, { method: "POST", signal: AbortSignal.timeout(3000) });
+        if (!response.ok) throw new Error(`Pomiar zakupu HTTP ${response.status}`);
+        const result: { claimed: boolean } = await response.json();
+        if (result.claimed && active) {
+          // Google Tag Manager first and on its own (Google Ads conversion and GA4): it never waits
+          // for the Meta Pixel. Without consent Consent Mode keeps it a cookieless ping, which
+          // Google uses to model conversions.
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ ecommerce: null });
+          window.dataLayer.push({
+            event: "purchase",
+            ecommerce: { transaction_id: eventId, value: amountGrosze / 100, currency: "PLN" },
+          });
+          // Both tags need a moment to send before the page is left (leaving sooner lost purchases).
+          await Promise.all([sendMetaPurchase(), new Promise((resolve) => setTimeout(resolve, 2500))]);
         }
       } catch (error) {
         console.error("[meta] Nie udało się zmierzyć zakupu:", error);
