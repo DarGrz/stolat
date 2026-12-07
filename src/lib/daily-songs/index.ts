@@ -88,6 +88,7 @@ export function defaultSettings(): DailySongsSettings {
     slots: DEFAULT_SLOTS,
     nextVoice: "female",
     musicStyle: DEFAULT_MUSIC_STYLE,
+    images: 3,
   };
 }
 
