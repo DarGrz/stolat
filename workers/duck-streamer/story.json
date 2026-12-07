@@ -1,5 +1,5 @@
 {
- "source": "scripts/live-kaczka/story.ts",
+ "source": "../../../scripts/live-kaczka/story.ts",
  "stages": [
   {
    "subs": 0,
@@ -102,6 +102,18 @@
    "type": "IDLE_LOOP",
    "subs": 0,
    "tytul": "Odpoczynek na trawie"
+  },
+  {
+   "id": "s000-spacer-1",
+   "type": "WALK",
+   "subs": 0,
+   "tytul": "Spacer – do miseczki i z powrotem"
+  },
+  {
+   "id": "s000-spacer-2",
+   "type": "WALK",
+   "subs": 0,
+   "tytul": "Spacer – w stronę słomy i z powrotem"
   },
   {
    "id": "s500-przejscie",

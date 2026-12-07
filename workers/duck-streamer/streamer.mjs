@@ -50,9 +50,11 @@ const FAKE_SUBS = parseTimed(env.DUCK_FAKE_SUBS);
  * Seconds cut off the end of loops, reactions and event loops: they close with a 0.5 s cross-fade
  * into their first frame, and where the duck ends far from its start pose that fade shows two
  * ducks. Cut, the clip ends just before the fade and the next one starts with a small jump instead.
- * 0 = play the whole clip.
+ * 0 (default) = play the whole clip.
  */
-const TRIM_END = Number(env.DUCK_TRIM_END ?? 0.5);
+const TRIM_END = Number(env.DUCK_TRIM_END ?? 0);
+/** A folder for preview pictures (podglad-poziom.jpg, podglad-pion.jpg), refreshed every second — the Mac app shows them. */
+const PREVIEW_DIR = env.DUCK_PREVIEW_DIR ? path.resolve(env.DUCK_PREVIEW_DIR) : "";
 const STATUS_MS = 15_000;
 const FPS = 30;
 const PART_GAP = 0.05;
@@ -147,6 +149,12 @@ const loopsOf = (subs) => CLIPS.filter((c) => c.type === "IDLE_LOOP" && c.subs =
 const transitionOf = (subs) => CLIPS.find((c) => c.type === "TRANSITION" && c.subs === subs);
 /** A stage can be shown when its loops exist and (above 0) its transition. */
 const stageReady = (subs) => loopsOf(subs).length > 0 && (subs === 0 || has(transitionOf(subs)?.id));
+/** The stage's walk round the garden: its parts in order (-1, -2, …), only when all of them are there. */
+function walkOf(subs) {
+  const parts = CLIPS.filter((c) => c.type === "WALK" && c.subs === subs)
+    .sort((a, b) => Number(a.id.split("-").at(-1)) - Number(b.id.split("-").at(-1)));
+  return parts.length && parts.every((c) => has(c.id)) ? parts : null;
+}
 const reactionsOf = (subs) => CLIPS.filter((c) => c.type === "REACTION" && c.subs === subs && has(c.id));
 
 /**
@@ -279,7 +287,7 @@ function ensureOutput(o) {
  * Encodes one clip into every live output. `parts(o)` gives that output's maps (video label, audio).
  * Resolves when written; every output's timestamps continue from its own offset.
  */
-async function feed(inputs, filter, parts) {
+async function feed(inputs, filter, parts, previews = []) {
   OUTPUTS.forEach(ensureOutput);
   const live = OUTPUTS.filter((o) => o.proc);
   if (!live.length) { await sleep(5000); return { seconds: 0, killed: true }; }
@@ -289,6 +297,8 @@ async function feed(inputs, filter, parts) {
       args.push(...parts(o), "-shortest", ...ENCODE[o.encode],
         "-output_ts_offset", o.offset.toFixed(3), "-mpegts_flags", "+initial_discontinuity", "-f", "mpegts", `pipe:${i === 0 ? 1 : 3 + i - 1}`);
     });
+    // Previews: one small JPEG a second, overwritten in place.
+    for (const p of previews) args.push("-map", p.label, "-shortest", "-q:v", "5", "-update", "1", "-f", "image2", "-y", p.file);
     const stdio = ["ignore", "pipe", "pipe", ...live.slice(1).map(() => "pipe")];
     const proc = spawn("ffmpeg", args, { stdio });
     feeder = proc;
@@ -301,7 +311,8 @@ async function feed(inputs, filter, parts) {
     });
     const streams = live.map((o, i) => [o, proc.stdio[i === 0 ? 1 : 3 + i - 1], o.proc]);
     for (const [, out, target] of streams) { out.on("error", () => {}); out.pipe(target.stdin, { end: false }); }
-    proc.on("exit", (code, signal) => {
+    // "close", not "exit": only then has the tail of both pipes been read and passed on.
+    proc.on("close", (code, signal) => {
       if (feeder === proc) feeder = null;
       for (const [o, out, target] of streams) {
         out.unpipe(target.stdin);
@@ -357,7 +368,44 @@ async function board() {
   return boardFiles;
 }
 
-const silence = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"];
+// ── Sound: a continuous bed under the clips, so a cut between two clips is not heard. ──
+// The bed is the loops' own garden-and-duck sound, shuffled and joined with long cross-fades into
+// one file, played on from where the previous clip left it; under it a quiet live garden noise.
+// Each clip's own sound fades in and out over a moment, so the cut falls on the bed alone.
+const BED_VOLUME = Number(env.DUCK_BED_VOLUME ?? 0.6);
+const NOISE_VOLUME = Number(env.DUCK_NOISE_VOLUME ?? 0.012);
+const CLIP_FADE = 0.3;
+const bed = { file: "", length: 0, pos: 0, key: "" };
+async function buildBed() {
+  const loops = loopsOf(state.shown);
+  const key = loops.map((c) => c.id).join();
+  if (!loops.length || key === bed.key || BED_VOLUME <= 0) return;
+  const withSound = [];
+  for (const c of loops) if (await hasAudio(clipFile(c.id))) withSound.push(c);
+  if (!withSound.length) return;
+  // Several rounds in random order (never the same twice in a row), about two minutes in all.
+  const order = [];
+  let total = 0;
+  while (total < 120 || order.length < 4) {
+    const c = pickOther(withSound, order.at(-1)?.id);
+    order.push(c);
+    total += Math.max(2, await clipDuration(clipFile(c.id)) - 1.5);
+  }
+  const file = path.join(WORK, `podklad-${Date.now()}.m4a`);
+  const inputs = order.flatMap((c) => ["-i", clipFile(c.id)]);
+  let filter = order.map((_, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=stereo[s${i}]`).join(";");
+  let last = "s0";
+  for (let i = 1; i < order.length; i++) { filter += `;[${last}][s${i}]acrossfade=d=1.5:c1=tri:c2=tri[x${i}]`; last = `x${i}`; }
+  try {
+    await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...inputs, "-filter_complex", filter, "-map", `[${last}]`, "-c:a", "aac", "-b:a", "160k", file]);
+    const length = await clipDuration(file);
+    if (length < 5) return;
+    Object.assign(bed, { file, length, pos: 0, key });
+    log(`podkład dźwiękowy: ${order.length} fragmentów pętli, ${length.toFixed(0)} s`);
+  } catch (error) {
+    log(`nie mogę zrobić podkładu dźwiękowego: ${error.message.split("\n")[0]}`);
+  }
+}
 
 /** Plays one clip: horizontal = the clip with a small overlay, vertical = the clip on the board. */
 async function play(clip) {
@@ -365,26 +413,45 @@ async function play(clip) {
   const { board: bg, banner, wide } = await board();
   state.playing = { id: clip.id, type: clip.type, title: clip.tytul, since: new Date().toISOString() };
   const loopImage = (f) => ["-loop", "1", "-framerate", String(FPS), "-i", f];
-  // Inputs: 0 clip, 1 board, 2 wide overlay, [3 banner], then silence.
+  // Inputs: 0 clip, 1 board, 2 wide overlay, [3 banner], then the sound bed.
   const length = TRIM_END > 0 && closesWithFade(clip) ? await clipDuration(file) : 0;
   const cut = length > TRIM_END + 1 ? ["-t", (length - TRIM_END).toFixed(3)] : [];
-  const inputs = [...cut, "-i", file, ...loopImage(bg), ...loopImage(wide), ...(banner ? loopImage(banner) : []), ...silence];
-  const silenceIndex = banner ? 4 : 3;
-  const audioIn = (await hasAudio(file)) ? "0:a:0" : `${silenceIndex}:a`;
+  const inputs = [...cut, "-i", file, ...loopImage(bg), ...loopImage(wide), ...(banner ? loopImage(banner) : [])];
+  const bedIndex = banner ? 4 : 3;
+  const useBed = Boolean(bed.file);
+  if (useBed) inputs.push("-stream_loop", "-1", "-ss", bed.pos.toFixed(3), "-i", bed.file);
+  const seconds = cut.length ? Number(cut[1]) : await clipDuration(file);
+  const clipSound = await hasAudio(file);
   const wants = new Set(OUTPUTS.map((o) => o.encode));
   const both = wants.has("wide") && wants.has("tall");
   let filter = `[0:v]fps=${FPS},setsar=1${both ? ",split=2[c1][c2]" : "[c1]"}`;
   let next = "c1";
   const take = () => { const t = next; next = "c2"; return t; };
+  const previews = [];
+  /** With a preview: the picture also goes, small and once a second, to a JPEG. */
+  const tee = (label, name, width) => {
+    if (!PREVIEW_DIR) return `[${label}]`;
+    previews.push({ label: `[p${label}]`, file: path.join(PREVIEW_DIR, `podglad-${name}.jpg`) });
+    return `,split=2[${label}][${label}x];[${label}x]fps=1,scale=${width}:-2[p${label}]`;
+  };
   if (wants.has("wide")) {
-    filter += `;[${take()}]scale=${WIDE_W}:${WIDE_H}[cw];[cw][2:v]overlay=0:0:shortest=1,format=yuv420p[vw]`;
+    filter += `;[${take()}]scale=${WIDE_W}:${WIDE_H}[cw];[cw][2:v]overlay=0:0:shortest=1,format=yuv420p${tee("vw", "poziom", 640)}`;
   }
   if (wants.has("tall")) {
     filter += `;[1:v]scale=${W}:${H},setsar=1[bg];[${take()}]scale=${W}:${VIDEO_H}[ct];[bg][ct]overlay=0:${VIDEO_Y}:shortest=1[t1]`;
-    filter += banner ? `;[t1][3:v]overlay=0:0:shortest=1,format=yuv420p[vt]` : `;[t1]format=yuv420p[vt]`;
+    filter += banner ? `;[t1][3:v]overlay=0:0:shortest=1,format=yuv420p${tee("vt", "pion", 360)}` : `;[t1]format=yuv420p${tee("vt", "pion", 360)}`;
   }
-  filter += `;[${audioIn}]aresample=44100,aformat=channel_layouts=stereo${both ? ",asplit=2[a1][a2]" : "[a1]"}`;
-  return feed(inputs, filter, (o) => ["-map", o.encode === "wide" ? "[vw]" : "[vt]", "-map", both && o.encode === "tall" ? "[a2]" : "[a1]"]);
+  // Sound: the clip's own (faded in and out) + the bed going on + quiet garden noise.
+  const stereo = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo";
+  const fadeOut = seconds > CLIP_FADE * 3 ? `,afade=t=out:st=${(seconds - CLIP_FADE).toFixed(3)}:d=${CLIP_FADE}` : "";
+  filter += clipSound ? `;[0:a:0]${stereo},afade=t=in:d=${CLIP_FADE}${fadeOut}[ka]` : `;anullsrc=r=44100:cl=stereo,${stereo}[ka]`;
+  const mix = ["[ka]"];
+  if (useBed) { filter += `;[${bedIndex}:a]${stereo},volume=${BED_VOLUME}[kb]`; mix.push("[kb]"); }
+  if (NOISE_VOLUME > 0) { filter += `;anoisesrc=r=44100:color=pink:amplitude=${NOISE_VOLUME},lowpass=f=1200,${stereo}[kn]`; mix.push("[kn]"); }
+  filter += `;${mix.join("")}amix=inputs=${mix.length}:duration=first:normalize=0${both ? ",asplit=2[a1][a2]" : "[a1]"}`;
+  const result = await feed(inputs, filter, (o) => ["-map", o.encode === "wide" ? "[vw]" : "[vt]", "-map", both && o.encode === "tall" ? "[a2]" : "[a1]"], previews);
+  if (useBed && bed.length) bed.pos = (bed.pos + result.seconds + PART_GAP) % bed.length;
+  return result;
 }
 
 // ── What plays next ──
@@ -392,9 +459,15 @@ let lastLoop = null;
 async function playLoop() {
   const loops = loopsOf(state.shown);
   if (!loops.length) { log(`brak pętli etapu ${state.shown} — czekam na klipy`); await sleep(10_000); return; }
-  const choice = pickOther(loops, lastLoop);
+  // The walk round the garden (all its parts in order) is one more choice, like a loop.
+  const walk = walkOf(state.shown);
+  const choice = pickOther(walk ? [...loops, { id: "spacer", walk }] : loops, lastLoop);
   lastLoop = choice.id;
-  await play(choice);
+  if (!choice.walk) { await play(choice); return; }
+  log(`spacer po ogrodzie: ${choice.walk.map((c) => c.id).join(" → ")}`);
+  for (const part of choice.walk) {
+    if (stopping || (await play(part)).killed) return;
+  }
 }
 
 /** The next stage to show: reached, not shown yet. Without its clips: stay and report it. */
@@ -465,13 +538,14 @@ async function main() {
   log(`start: klipy z ${CLIPS_DIR}`);
   await scanClips(true);
   await loadState();
+  if (PREVIEW_DIR) await fs.mkdir(PREVIEW_DIR, { recursive: true });
   if (!stageReady(state.shown)) {
     // E.g. the shown stage's clips were removed: the highest earlier stage that can play.
     const fallback = STAGES.filter((s) => s.subs <= state.shown && stageReady(s.subs)).at(-1);
     log(`etap ${state.shown} nie ma klipów — gram etap ${fallback?.subs ?? 0}`);
     state.shown = fallback?.subs ?? 0;
   }
-  log(`etap ${state.shown}: ${loopsOf(state.shown).length} pętli, ${reactionsOf(state.shown).length} reakcji, wydarzenia: ${eventsOf(state.shown).map((e) => e.title).join(", ") || "brak"}`);
+  log(`etap ${state.shown}: ${loopsOf(state.shown).length} pętli${walkOf(state.shown) ? " + spacer" : ""}, ${reactionsOf(state.shown).length} reakcji, wydarzenia: ${eventsOf(state.shown).map((e) => e.title).join(", ") || "brak"}`);
   OUTPUTS.forEach(startOutput);
   void statusLoop();
   void subscribersLoop();
@@ -480,6 +554,7 @@ async function main() {
   while (!stopping) {
     await scanClips();
     checkWarning();
+    await buildBed();
     if (await advanceStage()) continue;
     if (await playEvent()) continue;
     if (await playReaction()) continue;
