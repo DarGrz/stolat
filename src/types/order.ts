@@ -321,6 +321,8 @@ export interface DailySongInfo {
   topicId: string;
   /** The simple advice from the song, for the descriptions. */
   tip?: string;
+  /** Pictures in the film (1 by default): each shows its own stretch of the lyrics. */
+  images?: number;
 }
 
 export interface TimedWord {

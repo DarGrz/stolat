@@ -15,7 +15,7 @@ const songEmail = () => process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim()
 let busy = false;
 
 /** Starts the slot's song now (also used by the panel's "Zrób teraz"). */
-export async function startDailySong(date: string, slot: string, publishAt: Date, day: DailySongsDay): Promise<DailySong> {
+export async function startDailySong(date: string, slot: string, publishAt: Date, day: DailySongsDay, images?: number): Promise<DailySong> {
   let settings = await getDailySongsSettings();
   const taken = takeTopic(settings);
   if (!taken) {
@@ -34,7 +34,7 @@ export async function startDailySong(date: string, slot: string, publishAt: Date
       theme: taken.topic.description || taken.topic.title,
       voice,
       musicStyle: settings.musicStyle,
-      daily: { date, slot, publishAt: publishAt.toISOString(), topicId: taken.topic.id },
+      daily: { date, slot, publishAt: publishAt.toISOString(), topicId: taken.topic.id, images: images ?? settings.images ?? 1 },
     }, songEmail());
     song.orderId = order.id;
   } catch (error) {

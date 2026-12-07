@@ -38,6 +38,8 @@ export interface DailySongsSettings {
   /** Who sings next: alternates between a woman and a man. */
   nextVoice: "female" | "male";
   musicStyle: string;
+  /** Pictures per film (1–4): each from its own stretch of the lyrics. */
+  images?: number;
 }
 
 export interface DailySong {

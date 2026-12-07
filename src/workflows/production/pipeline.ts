@@ -830,17 +830,25 @@ export function setDailyCards(cards: DailyCards | null) {
 async function ensureDailyVisuals(order: OrderRecord) {
   const daily = order.freeSong!;
   if (!dailyCards) throw new Error("Obraz piosenki dnia robi tylko runner produkcji (Railway).");
-  const { backgroundPrompt, renderDailyCard, stillToClip } = dailyCards;
+  const { backgroundPrompt, renderDailyCard, stillsToClip } = dailyCards;
+  const count = Math.min(4, Math.max(1, daily.daily!.images ?? 1));
   const { generateBackground, seasonMood } = await import("@/lib/nameday-posts/background");
   const dir = `video/${order.id}`;
   const mood = seasonMood(daily.daily!.date.slice(5));
   for (const orientation of ["horizontal", "vertical"] as const) {
     const done = orientation === "horizontal" ? order.assets?.scenes?.length : order.assets?.verticalClip;
     if (done) continue;
-    const background = await generateBackground(backgroundPrompt({ title: daily.title, description: daily.theme, lyrics: order.lyricsResult?.lyrics, seed: order.id, orientation, season: mood }), orientation === "vertical" ? "1024x1536" : "1536x1024");
-    addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
-    const card = await renderDailyCard(background, daily.title, orientation);
-    const clip = await stillToClip(card, orientation);
+    // Several pictures: each from its own stretch of the lyrics, in its own setting.
+    const cards = await Promise.all(Array.from({ length: count }, async (_, index) => {
+      const background = await generateBackground(backgroundPrompt({
+        title: daily.title, description: daily.theme, lyrics: order.lyricsResult?.lyrics, orientation, season: mood,
+        seed: count > 1 ? `${order.id}:${index}` : order.id, part: { index, of: count },
+      }), orientation === "vertical" ? "1024x1536" : "1536x1024");
+      addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
+      return renderDailyCard(background, daily.title, orientation);
+    }));
+    const card = cards[0];
+    const clip = await stillsToClip(cards, orientation);
     if (orientation === "horizontal") {
       const [baseImage, card16x9, clipPath] = await Promise.all([
         uploadToStorage(`${dir}/graphic.png`, card, "image/png"),
