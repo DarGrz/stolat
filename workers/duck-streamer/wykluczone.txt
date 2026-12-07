@@ -1,0 +1,9 @@
+# Klipy, których streamer nie gra, nawet gdy plik istnieje (jedno id w linii, # = komentarz).
+# Plik jest czytany co minutę – po poprawieniu klipu wystarczy usunąć tu jego id.
+
+# Złe domknięcie: kaczka „dwoi się” przy powrocie do pętli – do wygenerowania ponownie.
+r-jedz-s000
+r-kapiel-s000
+r-tancz-s000
+r-skacz-s000
+r-slomka-s000

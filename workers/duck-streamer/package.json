@@ -1,0 +1,15 @@
+{
+  "name": "stolatci-duck-streamer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LIVE · Życie kaczki: pionowa transmisja 24/7 na YouTube",
+  "scripts": {
+    "start": "node streamer.mjs",
+    "story": "node export-story.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}

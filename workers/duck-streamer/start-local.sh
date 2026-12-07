@@ -1,0 +1,40 @@
+#!/bin/bash
+# Runs the duck streamer on this computer: clips from scripts/live-kaczka/out-realne, progress in
+# stan-kaczki.json, the concert's stream key and the YouTube OAuth from the project's .env.local
+# (nothing is printed). Ctrl+C ends the broadcast.
+#
+#   ./start-local.sh        – YouTube, real subscriber count
+#   ./start-local.sh test   – no YouTube: writes /tmp/kaczka.flv for 3 min, simulated count
+#                             0 → 380 → 520 → 800 → 1010 (two transitions), reactions every ~15 s
+set -euo pipefail
+cd "$(dirname "$0")"
+ENV_FILE=../../.env.local
+read_var() { [ -f "$ENV_FILE" ] && grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+[ -d node_modules ] || npm install --no-audit --no-fund
+
+if [ "${1:-}" = "test" ]; then
+  export DUCK_OUTPUT="${DUCK_OUTPUT:-/tmp/kaczka.flv}"
+  export DUCK_STATE_FILE="${DUCK_STATE_FILE:-/tmp/stan-kaczki-test.json}"
+  rm -f "$DUCK_STATE_FILE"
+  export DUCK_FAKE_SUBS="${DUCK_FAKE_SUBS:-0@0,380@20,520@40,800@70,1010@100}"
+  export DUCK_REACTION_EVERY_MINUTES="${DUCK_REACTION_EVERY_MINUTES:-0.25}"
+  export DUCK_FIRST_EVENT_MINUTES="${DUCK_FIRST_EVENT_MINUTES:-0.5}"
+  export DUCK_EVENT_MINUTES="${DUCK_EVENT_MINUTES:-0.4}"
+  export DUCK_MAX_SECONDS="${DUCK_MAX_SECONDS:-180}"
+else
+  # The same keys as the concert streamer (they broadcast in turns, never at once): the duck is
+  # vertical, so it takes the concert's vertical stream key, else its main one. YOUTUBE_DUCK_STREAM_KEY
+  # (if ever set) wins. The project's YouTube OAuth reads the subscriber count: 1 unit a minute.
+  for v in YOUTUBE_DUCK_STREAM_KEY YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN DUCK_YT_API_KEY DUCK_CHANNEL_ID; do
+    value="$(read_var "$v")"
+    [ -n "$value" ] && [ -z "${!v:-}" ] && export "$v=$value"
+  done
+  if [ -z "${YOUTUBE_DUCK_STREAM_KEY:-}" ]; then
+    KEY="$(read_var YOUTUBE_VERTICAL_STREAM_KEY)"
+    [ -n "$KEY" ] || KEY="$(read_var YOUTUBE_STREAM_KEY_PION)"
+    [ -n "$KEY" ] && echo "klucz transmisji: pionowy klucz koncertu"
+    [ -n "$KEY" ] || { KEY="$(read_var YOUTUBE_STREAM_KEY)"; [ -n "$KEY" ] && echo "klucz transmisji: główny klucz koncertu"; }
+    [ -n "$KEY" ] && export YOUTUBE_DUCK_STREAM_KEY="$KEY"
+  fi
+fi
+exec node streamer.mjs

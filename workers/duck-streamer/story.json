@@ -1,0 +1,767 @@
+{
+ "source": "scripts/live-kaczka/story.ts",
+ "stages": [
+  {
+   "subs": 0,
+   "nazwa": "Kaczka spaceruje po ogrodzie"
+  },
+  {
+   "subs": 500,
+   "nazwa": "Kaczka znosi jajko"
+  },
+  {
+   "subs": 1000,
+   "nazwa": "Kaczka buduje gniazdo"
+  },
+  {
+   "subs": 1500,
+   "nazwa": "Jajko zaczyna pękać"
+  },
+  {
+   "subs": 2000,
+   "nazwa": "Wykluwa się kaczątko"
+  },
+  {
+   "subs": 2500,
+   "nazwa": "Kaczątko dostaje kocyk"
+  },
+  {
+   "subs": 3000,
+   "nazwa": "Pierwsza zabawka"
+  },
+  {
+   "subs": 3500,
+   "nazwa": "Pierwszy przyjaciel"
+  },
+  {
+   "subs": 4000,
+   "nazwa": "Pierwsza kąpiel"
+  },
+  {
+   "subs": 4500,
+   "nazwa": "Własny domek"
+  },
+  {
+   "subs": 5000,
+   "nazwa": "Pojawia się kaczor"
+  },
+  {
+   "subs": 7500,
+   "nazwa": "Kolejne jajko"
+  },
+  {
+   "subs": 10000,
+   "nazwa": "Powiększenie rodziny"
+  },
+  {
+   "subs": 15000,
+   "nazwa": "Własny staw"
+  },
+  {
+   "subs": 20000,
+   "nazwa": "Nowe gospodarstwo"
+  },
+  {
+   "subs": 30000,
+   "nazwa": "Wielkie przyjęcie"
+  },
+  {
+   "subs": 50000,
+   "nazwa": "Kacze królestwo"
+  },
+  {
+   "subs": 75000,
+   "nazwa": "Wielki koncert życzeń"
+  },
+  {
+   "subs": 100000,
+   "nazwa": "Jubileusz kaczej rodziny"
+  }
+ ],
+ "clips": [
+  {
+   "id": "s000-petla-a",
+   "type": "IDLE_LOOP",
+   "subs": 0,
+   "tytul": "Spacer i rozglądanie się"
+  },
+  {
+   "id": "s000-petla-b",
+   "type": "IDLE_LOOP",
+   "subs": 0,
+   "tytul": "Czyszczenie piór"
+  },
+  {
+   "id": "s000-petla-c",
+   "type": "IDLE_LOOP",
+   "subs": 0,
+   "tytul": "Dziobanie trawy"
+  },
+  {
+   "id": "s000-petla-d",
+   "type": "IDLE_LOOP",
+   "subs": 0,
+   "tytul": "Odpoczynek na trawie"
+  },
+  {
+   "id": "s500-przejscie",
+   "type": "TRANSITION",
+   "subs": 500,
+   "tytul": "Kaczka znosi jajko"
+  },
+  {
+   "id": "s500-petla-a",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Kaczka przy jajku"
+  },
+  {
+   "id": "s500-petla-b",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Czuwanie – krok wokół jajka"
+  },
+  {
+   "id": "s500-petla-c",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Odpoczynek obok jajka"
+  },
+  {
+   "id": "s500-petla-d",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Siedzenie na jajku"
+  },
+  {
+   "id": "s500-petla-e",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Czyszczenie piór przy jajku"
+  },
+  {
+   "id": "s500-petla-f",
+   "type": "IDLE_LOOP",
+   "subs": 500,
+   "tytul": "Wartownik"
+  },
+  {
+   "id": "s1000-przejscie",
+   "type": "TRANSITION",
+   "subs": 1000,
+   "tytul": "Kaczka buduje gniazdo"
+  },
+  {
+   "id": "s1000-petla-a",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Poprawianie gniazda"
+  },
+  {
+   "id": "s1000-petla-b",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Obchodzenie gniazda"
+  },
+  {
+   "id": "s1000-petla-c",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Dokładanie słomy"
+  },
+  {
+   "id": "s1000-petla-d",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Wysiadywanie"
+  },
+  {
+   "id": "s1000-petla-e",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Drzemka przy gnieździe"
+  },
+  {
+   "id": "s1000-petla-f",
+   "type": "IDLE_LOOP",
+   "subs": 1000,
+   "tytul": "Obracanie jajka"
+  },
+  {
+   "id": "r-kwa-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka kwacze",
+   "trigger": "KWA"
+  },
+  {
+   "id": "r-kwa-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka kwacze",
+   "trigger": "KWA"
+  },
+  {
+   "id": "r-kwa-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka kwacze",
+   "trigger": "KWA"
+  },
+  {
+   "id": "r-jedz-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka skubie trawę",
+   "trigger": "JEDZ"
+  },
+  {
+   "id": "r-jedz-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka skubie trawę",
+   "trigger": "JEDZ"
+  },
+  {
+   "id": "r-jedz-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka skubie trawę",
+   "trigger": "JEDZ"
+  },
+  {
+   "id": "r-pij-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka pije z miseczki",
+   "trigger": "PIJ"
+  },
+  {
+   "id": "r-pij-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka pije z miseczki",
+   "trigger": "PIJ"
+  },
+  {
+   "id": "r-pij-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka pije z miseczki",
+   "trigger": "PIJ"
+  },
+  {
+   "id": "r-kapiel-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka chlapie się w miseczce",
+   "trigger": "KĄPIEL"
+  },
+  {
+   "id": "r-kapiel-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka chlapie się w miseczce",
+   "trigger": "KĄPIEL"
+  },
+  {
+   "id": "r-kapiel-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka chlapie się w miseczce",
+   "trigger": "KĄPIEL"
+  },
+  {
+   "id": "r-spij-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka ucina drzemkę",
+   "trigger": "ŚPIJ"
+  },
+  {
+   "id": "r-spij-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka ucina drzemkę",
+   "trigger": "ŚPIJ"
+  },
+  {
+   "id": "r-spij-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka ucina drzemkę",
+   "trigger": "ŚPIJ"
+  },
+  {
+   "id": "r-tancz-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczy taniec",
+   "trigger": "TAŃCZ"
+  },
+  {
+   "id": "r-tancz-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczy taniec",
+   "trigger": "TAŃCZ"
+  },
+  {
+   "id": "r-tancz-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczy taniec",
+   "trigger": "TAŃCZ"
+  },
+  {
+   "id": "r-skacz-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka podskakuje",
+   "trigger": "SKACZ"
+  },
+  {
+   "id": "r-skacz-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka podskakuje",
+   "trigger": "SKACZ"
+  },
+  {
+   "id": "r-skacz-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka podskakuje",
+   "trigger": "SKACZ"
+  },
+  {
+   "id": "r-lec-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka macha skrzydłami",
+   "trigger": "LEĆ"
+  },
+  {
+   "id": "r-lec-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka macha skrzydłami",
+   "trigger": "LEĆ"
+  },
+  {
+   "id": "r-lec-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka macha skrzydłami",
+   "trigger": "LEĆ"
+  },
+  {
+   "id": "r-czesc-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka patrzy w kamerę",
+   "trigger": "CZEŚĆ"
+  },
+  {
+   "id": "r-czesc-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka patrzy w kamerę",
+   "trigger": "CZEŚĆ"
+  },
+  {
+   "id": "r-czesc-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka patrzy w kamerę",
+   "trigger": "CZEŚĆ"
+  },
+  {
+   "id": "r-kwiatek-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka ogląda kwiaty",
+   "trigger": "KWIATEK"
+  },
+  {
+   "id": "r-kwiatek-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka ogląda kwiaty",
+   "trigger": "KWIATEK"
+  },
+  {
+   "id": "r-kwiatek-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka ogląda kwiaty",
+   "trigger": "KWIATEK"
+  },
+  {
+   "id": "r-motyl-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka obserwuje motyla",
+   "trigger": "MOTYL"
+  },
+  {
+   "id": "r-motyl-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka obserwuje motyla",
+   "trigger": "MOTYL"
+  },
+  {
+   "id": "r-motyl-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka obserwuje motyla",
+   "trigger": "MOTYL"
+  },
+  {
+   "id": "r-piorka-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka czyści pióra",
+   "trigger": "PIÓRKA"
+  },
+  {
+   "id": "r-piorka-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka czyści pióra",
+   "trigger": "PIÓRKA"
+  },
+  {
+   "id": "r-piorka-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka czyści pióra",
+   "trigger": "PIÓRKA"
+  },
+  {
+   "id": "r-slomka-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka bawi się słomką",
+   "trigger": "SŁOMKA"
+  },
+  {
+   "id": "r-slomka-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka bawi się słomką",
+   "trigger": "SŁOMKA"
+  },
+  {
+   "id": "r-slomka-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka bawi się słomką",
+   "trigger": "SŁOMKA"
+  },
+  {
+   "id": "r-przeciagnij-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka się przeciąga",
+   "trigger": "PRZECIĄGNIJ"
+  },
+  {
+   "id": "r-przeciagnij-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka się przeciąga",
+   "trigger": "PRZECIĄGNIJ"
+  },
+  {
+   "id": "r-przeciagnij-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka się przeciąga",
+   "trigger": "PRZECIĄGNIJ"
+  },
+  {
+   "id": "r-otrzep-s000",
+   "type": "REACTION",
+   "subs": 0,
+   "tytul": "Kaczka się otrzepuje",
+   "trigger": "OTRZEP"
+  },
+  {
+   "id": "r-otrzep-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka się otrzepuje",
+   "trigger": "OTRZEP"
+  },
+  {
+   "id": "r-otrzep-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka się otrzepuje",
+   "trigger": "OTRZEP"
+  },
+  {
+   "id": "r-jajko-s500",
+   "type": "REACTION",
+   "subs": 500,
+   "tytul": "Kaczka tuli jajko",
+   "trigger": "JAJKO"
+  },
+  {
+   "id": "r-jajko-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka tuli jajko",
+   "trigger": "JAJKO"
+  },
+  {
+   "id": "r-gniazdo-s1000",
+   "type": "REACTION",
+   "subs": 1000,
+   "tytul": "Kaczka poprawia gniazdo",
+   "trigger": "GNIAZDO"
+  },
+  {
+   "id": "e-prezent-s000-start",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – pudełka i zaciekawienie",
+   "trigger": "Tajemniczy prezent"
+  },
+  {
+   "id": "e-prezent-s000-petla-ogladanie",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – krąży wokół pudełek (pętla)"
+  },
+  {
+   "id": "e-prezent-s000-petla-nasluchiwanie",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – przykłada głowę do pudełka (pętla)"
+  },
+  {
+   "id": "e-prezent-s000-petla-czekanie",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – czekanie na głosowanie (pętla)"
+  },
+  {
+   "id": "e-prezent-s000-koniec-rozowe",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – RÓŻOWE: motyle"
+  },
+  {
+   "id": "e-prezent-s000-koniec-niebieskie",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – NIEBIESKIE: balonik"
+  },
+  {
+   "id": "e-prezent-s000-powrot",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Tajemniczy prezent – powrót"
+  },
+  {
+   "id": "e-prezent-s500-start",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – pudełka i zaciekawienie",
+   "trigger": "Tajemniczy prezent"
+  },
+  {
+   "id": "e-prezent-s500-petla-ogladanie",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – krąży wokół pudełek (pętla)"
+  },
+  {
+   "id": "e-prezent-s500-petla-nasluchiwanie",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – przykłada głowę do pudełka (pętla)"
+  },
+  {
+   "id": "e-prezent-s500-petla-czekanie",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – czekanie na głosowanie (pętla)"
+  },
+  {
+   "id": "e-prezent-s500-koniec-rozowe",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – RÓŻOWE: motyle"
+  },
+  {
+   "id": "e-prezent-s500-koniec-niebieskie",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – NIEBIESKIE: balonik"
+  },
+  {
+   "id": "e-prezent-s500-powrot",
+   "type": "EVENT",
+   "subs": 500,
+   "tytul": "Tajemniczy prezent – powrót"
+  },
+  {
+   "id": "e-prezent-s1000-start",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – pudełka i zaciekawienie",
+   "trigger": "Tajemniczy prezent"
+  },
+  {
+   "id": "e-prezent-s1000-petla-ogladanie",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – krąży wokół pudełek (pętla)"
+  },
+  {
+   "id": "e-prezent-s1000-petla-nasluchiwanie",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – przykłada głowę do pudełka (pętla)"
+  },
+  {
+   "id": "e-prezent-s1000-petla-czekanie",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – czekanie na głosowanie (pętla)"
+  },
+  {
+   "id": "e-prezent-s1000-koniec-rozowe",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – RÓŻOWE: motyle"
+  },
+  {
+   "id": "e-prezent-s1000-koniec-niebieskie",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – NIEBIESKIE: balonik"
+  },
+  {
+   "id": "e-prezent-s1000-powrot",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Tajemniczy prezent – powrót"
+  },
+  {
+   "id": "e-burza-s000-start",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – chmury i wiatr",
+   "trigger": "Nadciąga burza"
+  },
+  {
+   "id": "e-burza-s000-petla-wiatr",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – wietrznie (pętla)"
+  },
+  {
+   "id": "e-burza-s000-petla-deszcz",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – lekki deszcz (pętla)"
+  },
+  {
+   "id": "e-burza-s000-koniec-schronienie",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – A: schronienie pod kwiatami"
+  },
+  {
+   "id": "e-burza-s000-koniec-radosc",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – B: radość z deszczu"
+  },
+  {
+   "id": "e-burza-s000-powrot",
+   "type": "EVENT",
+   "subs": 0,
+   "tytul": "Nadciąga burza – słońce wraca"
+  },
+  {
+   "id": "e-burza-s1000-start",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – chmury i wiatr",
+   "trigger": "Nadciąga burza"
+  },
+  {
+   "id": "e-burza-s1000-petla-wiatr",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – wietrznie (pętla)"
+  },
+  {
+   "id": "e-burza-s1000-petla-deszcz",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – lekki deszcz (pętla)"
+  },
+  {
+   "id": "e-burza-s1000-koniec-schronienie",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – A: kaczka osłania gniazdo"
+  },
+  {
+   "id": "e-burza-s1000-koniec-radosc",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – B: radość z deszczu"
+  },
+  {
+   "id": "e-burza-s1000-powrot",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Nadciąga burza – słońce wraca"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-start",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – kaczka siada na jajku",
+   "trigger": "Ciepłe wysiadywanie"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-petla-a",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – spokój (pętla)"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-petla-b",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – drzemka (pętla)"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-petla-c",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – układanie słomy (pętla)"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-koniec-wstaje",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – kaczka wstaje i ogląda jajko"
+  },
+  {
+   "id": "e-wysiadywanie-s1000-koniec-motyl",
+   "type": "EVENT",
+   "subs": 1000,
+   "tytul": "Wysiadywanie – motyl wypłasza kaczkę z gniazda"
+  }
+ ]
+}
