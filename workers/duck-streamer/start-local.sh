@@ -8,7 +8,13 @@
 #                             0 → 380 → 520 → 800 → 1010 (two transitions), reactions every ~15 s
 set -euo pipefail
 cd "$(dirname "$0")"
+# .env.local and the clips are not in git: in a git worktree they are in the main checkout.
+MAIN="$(cd "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo ../../.git)/.." && pwd)"
 ENV_FILE=../../.env.local
+[ -f "$ENV_FILE" ] || ENV_FILE="$MAIN/.env.local"
+if [ -z "${DUCK_CLIPS_DIR:-}" ] && [ ! -d ../../scripts/live-kaczka/out-realne ]; then
+  export DUCK_CLIPS_DIR="$MAIN/scripts/live-kaczka/out-realne"
+fi
 read_var() { [ -f "$ENV_FILE" ] && grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
 [ -d node_modules ] || npm install --no-audit --no-fund
 
