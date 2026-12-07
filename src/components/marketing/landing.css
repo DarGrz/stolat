@@ -35,7 +35,7 @@
 .eyebrow { display: flex; align-items: center; gap: .7em; color: var(--wine); font-size: clamp(10px, .99vw, 14px); text-transform: uppercase; letter-spacing: .09em; }
 .eyebrow::before, .eyebrow::after { content: ""; width: 2.4em; height: 1px; background: var(--gold); }
 .gift-site h1 { margin: .28em 0; font-size: clamp(33px, 3.65vw, 55px); }
-.hero-title-short, .hero-people, .hero-decor, .hero-perks, .hero-ornament, .hero-sub, .hero-card-ribbon, .hero-bow, .hero-sample, .hero-cta .cta-short { display: none; }
+.hero-title-short, .hero-people, .hero-decor, .hero-perks, .hero-ornament, .hero-sub, .hero-card-ribbon, .hero-bow, .hero-sample { display: none; }
 .hero-card { display: contents; }
 .intro { max-width: 47%; font-size: clamp(13px, 1.26vw, 18px); line-height: 1.44; }
 .hero-copy .wine-button { margin-top: 1.25em; font-size: clamp(14px, 1.45vw, 21px); }
@@ -197,9 +197,7 @@
     background: linear-gradient(170deg, #a53d50, #7d1430 55%, #510c21) padding-box,
       linear-gradient(180deg, #fff3c4, #f6d77e 22%, #e2b04a 55%, #c48b2c 82%, #e7bd5c) border-box;
     box-shadow: inset 0 1px 0 #ffffff38, 0 14px 22px -8px #5a0c2066, 0 4px 8px #5a0c2030; }
-  .hero-cta .cta-wide { display: none; }
-  .hero-cta .cta-short { display: inline; }
-  .hero-cta svg.cta-short { display: block; width: 1.4em; height: 1.4em; }
+  .hero-cta svg:first-child { width: 1.4em; height: 1.4em; }
   .hero-perks { display: grid; grid-template-columns: repeat(3, 1fr); width: 91%; max-width: 620px; margin-top: 18px; }
   .hero-perks li { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 0 4px; text-align: center; color: #13213a; font: 700 clamp(14px, 4.1vw, 17px)/1.15 var(--serif); }
   .hero-perks li + li { border-left: 1px solid #d4a65a; }

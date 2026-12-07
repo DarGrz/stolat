@@ -434,7 +434,7 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}
-        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Przechodzę dalej…" : "Przechodzę dalej"}</button>
+        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Tworzę piosenkę…" : "Stwórz piosenkę"}</button>
       </>}
     </div>
 

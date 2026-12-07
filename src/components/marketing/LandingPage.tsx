@@ -58,8 +58,8 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
               <Image className="hero-bow" src="/images/hero-bow.webp" width={480} height={515} alt="" priority sizes="110px" />
             </div>
             <p className="intro">Nie dostajesz samego pliku z piosenką. Z kilku zdań o bliskiej osobie tworzymy cały klip: oryginalną piosenkę, elegancki teledysk i dedykację na ekranie. Gotowy film wyślesz jednym linkiem, SMS-em lub w komunikatorze.</p>
-            {/* Phones say "Stwórz wyjątkowy prezent" with a gift, as the card above. */}
-            <a className="wine-button hero-cta" href="#zamow"><MusicalNoteIcon className="cta-wide" /><GiftIcon className="cta-short" /> <span className="cta-wide">Stwórz piosenkę</span><span className="cta-short">Stwórz wyjątkowy prezent</span> <ArrowRightIcon /></a>
+            {/* The same on phones and computers: every call to action reads "Stwórz piosenkę" with a note. */}
+            <a className="wine-button hero-cta" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>
             <ul className="hero-perks"><li><MicrophoneIcon />Piosenka<br />z wokalem</li><li><FilmIcon />Piękny<br />teledysk</li><li><HeartIcon />Osobista<br />dedykacja</li></ul>
             <p className="hero-sample"><HeadphonesIcon /><span><b>Najpierw posłuchaj próbki.</b> Zapłać tylko wtedy, gdy Ci się spodoba.</span><svg className="hero-rays" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 3 9 8M15 10l6-2M13 17l6 3" /></svg></p>
           </div>
