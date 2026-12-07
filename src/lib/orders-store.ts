@@ -416,6 +416,31 @@ export const orderStore = {
     );
   },
 
+  /** Paid orders placed since the given time, newest first (e.g. for the Google Ads conversion export). */
+  async listPaidSinceAsync(since: string, limit = 1000): Promise<OrderRecord[]> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values())
+        .filter((o) => o.paymentStatus === "paid" && o.createdAt >= since)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+    const { data: rows, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("payment_status", "paid")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    if (!rows?.length) return [];
+    const { data: prods } = await supabase
+      .from("productions")
+      .select("order_id, state, title, lyrics, youtube_video_id, youtube_url, last_error, parameters_json")
+      .in("order_id", (rows as DbOrderRow[]).map((r) => r.id));
+    const prodMap = new Map((prods as DbProductionRow[] | null ?? []).map((p) => [p.order_id, p]));
+    return (rows as DbOrderRow[]).map((r) => mapRowToOrder(r, prodMap.get(r.id) ?? null));
+  },
+
   async findByIdAsync(orderId: string): Promise<OrderRecord | null> {
     const supabase = getSupabaseAdmin();
     if (supabase) {

@@ -29,6 +29,20 @@ export interface Visitor {
   /** Meta click id ("fb.1.<ms>.<fbclid>") and browser id (_fbp), to match the purchase to the ad. */
   fbc?: string;
   fbp?: string;
+  /** Google Ads click ids of the entry page, to upload the purchase as a conversion when the browser lost it. */
+  gclid?: string;
+  gbraid?: string;
+  wbraid?: string;
+}
+
+/** Google Ads click ids from a query string (only well-formed ones). */
+export function googleClickIds(search: string | undefined): Pick<Visitor, "gclid" | "gbraid" | "wbraid"> {
+  const params = new URLSearchParams(search ?? "");
+  const id = (key: string) => {
+    const v = params.get(key)?.trim();
+    return v && /^[\w-]{10,300}$/.test(v) ? v : undefined;
+  };
+  return { gclid: id("gclid"), gbraid: id("gbraid"), wbraid: id("wbraid") };
 }
 
 /** Meta's click id: the _fbc cookie, or one made from the fbclid of the first page. */
@@ -78,6 +92,7 @@ export function parseEntry(entry: EntryInfo | undefined, ownHost?: string): Omit
     campaign: clip(params.get("utm_campaign"), 100),
     referrer: external,
     landing: clip(entry?.landing, 120),
+    ...googleClickIds(entry?.search),
   };
 }
 
