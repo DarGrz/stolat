@@ -814,12 +814,23 @@ async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
 }
 
 /**
+ * The card drawing of "Piosenki dnia" (resvg, sharp, FFmpeg) is handed in by the production runner,
+ * so the site's bundle never includes resvg's native module.
+ */
+type DailyCards = typeof import("@/lib/daily-songs/card");
+let dailyCards: DailyCards | null = null;
+export function setDailyCards(cards: DailyCards | null) {
+  dailyCards = cards;
+}
+
+/**
  * "Piosenki dnia": one warm picture per format with the big heading (no Gemini, no checks), and a
  * few seconds of gentle movement made with FFmpeg here in the runner. Reused on retry.
  */
 async function ensureDailyVisuals(order: OrderRecord) {
   const daily = order.freeSong!;
-  const { backgroundPrompt, renderDailyCard, stillToClip } = await import("@/lib/daily-songs/card");
+  if (!dailyCards) throw new Error("Obraz piosenki dnia robi tylko runner produkcji (Railway).");
+  const { backgroundPrompt, renderDailyCard, stillToClip } = dailyCards;
   const { generateBackground, seasonMood } = await import("@/lib/nameday-posts/background");
   const dir = `video/${order.id}`;
   const mood = seasonMood(daily.daily!.date.slice(5));

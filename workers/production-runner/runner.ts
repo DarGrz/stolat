@@ -13,6 +13,9 @@ const { startRunner } = await import("@/workflows/production/runner");
 const { setLocalRenderer } = await import("@/workflows/production/pipeline");
 const { handleRender } = await import("../video-renderer/render.mjs");
 setLocalRenderer(handleRender);
+// "Piosenki dnia": the warm card with the heading and its gentle movement, drawn here (resvg, FFmpeg).
+const { setDailyCards } = await import("@/workflows/production/pipeline");
+setDailyCards(await import("@/lib/daily-songs/card"));
 
 const runner = startRunner({
   concurrency: Number(process.env.RUNNER_CONCURRENCY || 4),
