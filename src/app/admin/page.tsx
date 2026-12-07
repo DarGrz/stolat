@@ -13,6 +13,7 @@ import { AdminBalances } from "@/components/admin/AdminBalances";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
 import { instagramConfig, instagramEnabled, visibleSocialPublications } from "@/services/facebook/instagram-service";
+import { resolveTikTokConfig, tiktokEnabled } from "@/services/postforme/postforme-service";
 import { sourceLabel } from "@/lib/attribution";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,14 @@ export default async function AdminDashboardPage() {
   } catch (error) {
     instagramNotice = error instanceof Error ? error.message : "Błędna konfiguracja Instagrama.";
   }
-  if (!facebookNotice || (instagramEnabled() && !instagramNotice)) await markStaleFacebookPublications();
+  let tiktokNotice: string | null = null;
+  try {
+    // Like Instagram: off = not shown; on but not set up (no key, no TikTok account) = reported.
+    await resolveTikTokConfig();
+  } catch (error) {
+    tiktokNotice = error instanceof Error ? error.message : "Błędna konfiguracja TikToka.";
+  }
+  if (!facebookNotice || (instagramEnabled() && !instagramNotice) || (tiktokEnabled() && !tiktokNotice)) await markStaleFacebookPublications();
   const facebookPublications = visibleSocialPublications(await facebookPublicationsForOrders(orders.map((order) => order.id)));
 
   return (
@@ -90,6 +98,9 @@ export default async function AdminDashboardPage() {
             </Link>
             <Link href="/admin/seria" className="admin-primary px-4 py-2 text-sm">
               Seria filmów
+            </Link>
+            <Link href="/admin/piosenki-dnia" className="admin-primary px-4 py-2 text-sm">
+              Piosenki dnia
             </Link>
             <Link href="/admin/imieniny" className="admin-primary px-4 py-2 text-sm">
               Dziś imieniny
@@ -178,8 +189,8 @@ export default async function AdminDashboardPage() {
           <h2 className="text-xl font-bold mb-4">
             Ostatnie zamówienia — produkcja automatyczna
           </h2>
-          {(facebookNotice || instagramNotice) && (
-            <p className="mb-4 text-sm text-amber-900">{[facebookNotice, instagramNotice].filter(Boolean).join(" ")}</p>
+          {(facebookNotice || instagramNotice || tiktokNotice) && (
+            <p className="mb-4 text-sm text-amber-900">{[facebookNotice, instagramNotice, tiktokNotice].filter(Boolean).join(" ")}</p>
           )}
           <AdminWorkflowClient initialOrders={orders} facebookPublications={facebookPublications} />
         </section>

@@ -79,6 +79,8 @@ export default function PrivacyPage() {
             <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu,</li>
             <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini) oraz publikacja na YouTube,</li>
             <li><strong>Meta Platforms</strong> — publikacja teledysku i jego fragmentów na Facebooku oraz fragmentów na Instagramie,</li>
+            <li><strong>TikTok</strong> — publikacja fragmentów teledysku na profilu StoLatCi.pl w serwisie TikTok,</li>
+            <li><strong>Post for Me</strong> — przekazanie fragmentów teledysku do publikacji w serwisie TikTok,</li>
             <li><strong>Kie.ai</strong> — generowanie muzyki,</li>
             <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
             <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>
@@ -99,7 +101,7 @@ export default function PrivacyPage() {
             <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki. Teledysk opublikowany za Twoją zgodą na naszym kanale YouTube przechowujemy dłużej, aby odtwarzać go w Koncercie Życzeń (transmisji na żywo na tym kanale) — do wycofania publikacji.</li>
             <li>Dane Zamówienia — przez czas realizacji umowy, a następnie do upływu terminu przedawnienia roszczeń.</li>
             <li>Dokumenty sprzedaży — 5 lat od końca roku podatkowego, w którym je wystawiono.</li>
-            <li>Teledysk opublikowany na YouTube lub Facebooku — do czasu zgłoszenia prośby o jego usunięcie.</li>
+            <li>Teledysk opublikowany na YouTube lub Facebooku oraz jego fragmenty w mediach społecznościowych — do czasu zgłoszenia prośby o ich usunięcie.</li>
             <li>Dane przetwarzane na podstawie zgody — do jej wycofania.</li>
           </LegalBullets>
         </LegalSection>

@@ -27,6 +27,8 @@ export interface NamedayCard {
   state: "ready" | "publishing" | "published" | "failed" | "skipped";
   facebookPostId?: string;
   instagramId?: string;
+  /** Post for Me post id of the TikTok photo post. */
+  tiktokPostId?: string;
   publishedAt?: string;
   error?: string;
   /** Paid ad made from this card (ads.ts), paused after its day. */

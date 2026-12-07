@@ -16,6 +16,7 @@ const SOCIAL_LABELS: Record<FacebookPublication["kind"], { name: string; target:
   video: { name: "Facebook film", target: "Facebooka" },
   reel: { name: "Facebook rolka", target: "Facebooka" },
   instagram: { name: "Instagram rolka", target: "Instagrama" },
+  tiktok: { name: "TikTok", target: "TikToka" },
 };
 
 const STAGE_LABELS: Record<string, string> = {

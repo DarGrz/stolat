@@ -65,6 +65,8 @@ const REMINDERS_EVERY_MS = 5 * 60 * 1000;
 const SERIES_EVERY_MS = 60 * 1000;
 /** "Dziś imieniny" posts: cards made from 4:00, each published at its time. */
 const NAMEDAY_EVERY_MS = 60 * 1000;
+/** "Piosenki dnia": three short songs a day, each started about two hours before its time. */
+const DAILY_SONGS_EVERY_MS = 60 * 1000;
 /** Songs of unpaid orders (the 30 s preview before payment): often, as the customer waits on the page. */
 const PREVIEW_EVERY_MS = 10 * 1000;
 
@@ -83,6 +85,7 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
   let seriesMissing = false;
   let lastNameday = 0;
   let lastPreview = 0;
+  let lastDailySongs = 0;
 
   const track = (work: Promise<void>) => {
     running.add(work);
@@ -147,6 +150,12 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
         track(import("@/lib/nameday-posts/runner")
           .then((m) => m.runNamedayPosts())
           .catch((err) => console.error("[runner] nameday posts failed:", err)));
+      }
+      if (Date.now() - lastDailySongs > DAILY_SONGS_EVERY_MS) {
+        lastDailySongs = Date.now();
+        track(import("@/lib/daily-songs/runner")
+          .then((m) => m.runDailySongs())
+          .catch((err) => console.error("[runner] daily songs failed:", err)));
       }
       if (Date.now() - lastPreview > PREVIEW_EVERY_MS) {
         lastPreview = Date.now();

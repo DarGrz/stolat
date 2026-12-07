@@ -2,15 +2,17 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { orderStore } from "@/lib/orders-store";
 import { deleteGraphObject } from "@/services/facebook/facebook-service";
 import { deleteYouTubeVideo } from "@/services/youtube/youtube-service";
+import { deletePostForMePost, postForMeKey } from "@/services/postforme/postforme-service";
 import type { OrderRecord } from "@/types/order";
 
-const LABELS = { video: "Facebook (film)", reel: "Facebook (Reel)", instagram: "Instagram" } as const;
+const LABELS = { video: "Facebook (film)", reel: "Facebook (Reel)", instagram: "Instagram", tiktok: "TikTok" } as const;
 
 /**
  * Admin "Usuń publikację": deletes the film and the Short from YouTube and the posts from
  * Facebook and Instagram, and switches publishing off for the order so nothing puts them
  * back. The customer keeps their own file and order page. Returns what was removed and
- * what failed; a failed removal can be tried again.
+ * what failed; a failed removal can be tried again. TikTok's API cannot delete a video: the post
+ * goes from Post for Me, and an error asks to remove the video in the TikTok app.
  */
 export async function unpublishOrder(order: OrderRecord): Promise<{ removed: string[]; errors: string[]; keptKinds: string[] }> {
   const removed: string[] = [];
@@ -41,7 +43,17 @@ export async function unpublishOrder(order: OrderRecord): Promise<{ removed: str
     for (const row of rows ?? []) {
       const kind = row.kind as keyof typeof LABELS;
       const label = LABELS[kind] ?? row.kind;
-      if (row.video_id) {
+      if (row.video_id && kind === "tiktok") {
+        const key = postForMeKey();
+        const result = key ? await deletePostForMePost(key, row.video_id) : { ok: false, error: "brak POSTFORME_API_KEY." };
+        if (!result.ok) {
+          errors.push(`${label}: ${result.error}`);
+          keptKinds.push(row.kind);
+          continue;
+        }
+        if (row.state === "submitted") errors.push("TikTok: API TikToka nie usuwa filmów — usuń go ręcznie w aplikacji TikTok (profil StoLatCi).");
+        else removed.push(label);
+      } else if (row.video_id) {
         const token = (kind === "instagram" ? process.env.INSTAGRAM_ACCESS_TOKEN || process.env.FACEBOOK_PAGE_ACCESS_TOKEN : process.env.FACEBOOK_PAGE_ACCESS_TOKEN)?.trim();
         const result = token ? await deleteGraphObject(token, row.video_id, kind === "instagram" ? "Instagram" : "Facebook") : { ok: false, error: "brak tokenu." };
         if (!result.ok) {

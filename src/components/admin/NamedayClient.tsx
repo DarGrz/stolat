@@ -140,6 +140,7 @@ export function NamedayClient({ enabled, prepareRequested, today, upcoming, ads 
                     {STATE[c.state]}
                     {c.facebookPostId && <> · <a className="underline" href={`https://www.facebook.com/${encodeURIComponent(c.facebookPostId)}`} target="_blank" rel="noreferrer">Facebook</a></>}
                     {c.instagramId && " · Instagram ✓"}
+                    {c.tiktokPostId && " · TikTok ✓"}
                     {c.adId && (c.adPaused ? " · reklama zakończona" : " · reklama ✓")}
                   </span>
                   {c.error && <span className="block text-xs text-red-700">{c.error}</span>}

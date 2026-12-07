@@ -26,6 +26,7 @@ import {
   type ProviderUsage,
 } from "@/services/visuals/visual-service";
 import {
+  generateDailySongLyricsWithOpenAI,
   generateFreeSongLyricsWithOpenAI,
   generateLyricsWithOpenAI,
   generateYouTubeMetaWithOpenAI,
@@ -198,7 +199,7 @@ export async function kickFacebookPublication(orderId: string, kind: SocialKind)
 }
 
 function socialEnabled(kind: SocialKind): boolean {
-  const flag = kind === "instagram" ? "INSTAGRAM_PUBLISH_ENABLED" : "FACEBOOK_PUBLISH_ENABLED";
+  const flag = kind === "tiktok" ? "TIKTOK_PUBLISH_ENABLED" : kind === "instagram" ? "INSTAGRAM_PUBLISH_ENABLED" : "FACEBOOK_PUBLISH_ENABLED";
   return process.env[flag] === "true";
 }
 
@@ -309,7 +310,27 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   // 1. Lyrics — OpenAI (Gemini only as a fallback when no OpenAI key is configured).
   // Reused on retry: a failed music submission never regenerates the text.
   if (!order.lyricsResult?.lyrics) {
-    if (order.freeSong) {
+    if (order.freeSong?.daily) {
+      // "Piosenki dnia": a short song (chorus, verse, chorus) with one simple piece of advice.
+      const res = await generateDailySongLyricsWithOpenAI(cfg, {
+        title: order.freeSong.title,
+        theme: order.freeSong.theme,
+        musicStyle: order.customPrompts?.music ?? "",
+      });
+      res.usage.forEach((u) => logUsage(order, "lyrics", u));
+      order.freeSong = { ...order.freeSong, daily: { ...order.freeSong.daily, tip: res.tip || undefined } };
+      order.lyricsResult = {
+        provider: "openai",
+        title: res.title,
+        lyrics: res.lyrics,
+        musicPrompt: "",
+        animationPrompt: "",
+        mood: order.mood,
+        promptVersion: "daily-song-2026-12",
+        seed: order.id.replace(/-/g, "").slice(0, 16),
+        validation: { ok: res.errors.length === 0, errors: res.errors, similarityScore: 0, attempts: res.attempts },
+      };
+    } else if (order.freeSong) {
       const res = await generateFreeSongLyricsWithOpenAI(cfg, {
         title: order.freeSong.title,
         theme: order.freeSong.theme,
@@ -792,7 +813,47 @@ async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
   }
 }
 
+/**
+ * "Piosenki dnia": one warm picture per format with the big heading (no Gemini, no checks), and a
+ * few seconds of gentle movement made with FFmpeg here in the runner. Reused on retry.
+ */
+async function ensureDailyVisuals(order: OrderRecord) {
+  const daily = order.freeSong!;
+  const { backgroundPrompt, renderDailyCard, stillToClip } = await import("@/lib/daily-songs/card");
+  const { generateBackground, seasonMood } = await import("@/lib/nameday-posts/background");
+  const dir = `video/${order.id}`;
+  const mood = seasonMood(daily.daily!.date.slice(5));
+  for (const orientation of ["horizontal", "vertical"] as const) {
+    const done = orientation === "horizontal" ? order.assets?.scenes?.length : order.assets?.verticalClip;
+    if (done) continue;
+    const background = await generateBackground(backgroundPrompt(daily.title, daily.theme, orientation, mood), orientation === "vertical" ? "1024x1536" : "1536x1024");
+    addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
+    const card = await renderDailyCard(background, daily.title, orientation);
+    const clip = await stillToClip(card, orientation);
+    if (orientation === "horizontal") {
+      const [baseImage, card16x9, clipPath] = await Promise.all([
+        uploadToStorage(`${dir}/graphic.png`, card, "image/png"),
+        uploadToStorage(`${dir}/thumbnail.jpg`, await toThumbnailJpeg(card), "image/jpeg"),
+        uploadToStorage(`${dir}/clip.mp4`, clip, "video/mp4"),
+      ]);
+      order.assets = { ...order.assets, baseImage, card16x9, scenes: [clipPath] };
+    } else {
+      const [verticalImage, verticalClip] = await Promise.all([
+        uploadToStorage(`${dir}/graphic-9x16.png`, card, "image/png"),
+        uploadToStorage(`${dir}/clip-9x16.mp4`, clip, "video/mp4"),
+      ]);
+      order.assets = { ...order.assets, verticalImage, verticalClip };
+    }
+    await orderStore.saveAsync(order);
+  }
+}
+
 async function stepVisuals(order: OrderRecord, cfg: AiConfig) {
+  if (order.freeSong?.daily) {
+    await ensureDailyVisuals(order);
+    await save(order, "audio_review", { lastError: undefined });
+    return;
+  }
   await ensureCardLines(order, cfg);
   await ensureLyricImages(order, cfg);
   // Scenes are generated only when the worker can montage them (otherwise they would be wasted).
@@ -1030,7 +1091,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
   // Only when the typography failed verification does the worker draw the name.
   const nameInGraphic = order.assets?.textInGraphic !== false;
   // Admin films only: our ad graphic over the end of the Short, each film the next one in turn.
-  const endCard = order.createdByAdmin && !order.redo && verticalSigned
+  const endCard = order.createdByAdmin && !order.redo && verticalSigned && !order.freeSong?.daily
     ? await orderStore.countAdminFilmsBefore(order.createdAt).catch((e) => {
         console.warn(`[pipeline] ${order.id} end card skipped:`, e);
         return undefined;
@@ -1101,6 +1162,7 @@ async function renderFilm(order: OrderRecord, cfg: AiConfig) {
 /** YouTube title, description and tags of a free song (film or Short), credited to the band. */
 export function freeSongMeta(order: OrderRecord, short = false): { title: string; description: string; tags: string[] } {
   const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  if (order.freeSong?.daily) return dailySongMeta(order, short);
   const title = order.freeSong?.title || order.lyricsResult?.title || "Piosenka";
   const lyrics = (order.lyricsResult?.lyrics ?? "").split("\n").filter((l) => !/^\s*\[.*\]\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const full = short && order.youtubeResult?.url ? `\n\nCała piosenka: ${order.youtubeResult.url}` : "";
@@ -1114,6 +1176,29 @@ export function freeSongMeta(order: OrderRecord, short = false): { title: string
       `${short ? "#Shorts " : ""}#StoLatCi #PolskaPiosenka #NowaPiosenka`,
     ].filter(Boolean).join("\n\n").slice(0, 5000),
     tags: [...(short ? ["shorts"] : []), title, SONG_BAND, "StoLatCi", "polska piosenka"],
+  };
+}
+
+/** "Piosenki dnia" on YouTube: the title, the simple advice, the lyrics (film) or the link to the full song (Short). */
+export function dailySongMeta(order: OrderRecord, short = false): { title: string; description: string; tags: string[] } {
+  const siteUrl = APP_CONFIG.siteUrl.replace(/\/$/, "");
+  const title = order.freeSong?.title || order.lyricsResult?.title || "Piosenka na dobry dzień";
+  const tip = order.freeSong?.daily?.tip;
+  const lyrics = (order.lyricsResult?.lyrics ?? "").split("\n").filter((l) => !/^\s*\[.*\]\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const full = short && order.youtubeResult?.url ? `🎶 Cała piosenka: ${order.youtubeResult.url}` : "";
+  return {
+    title: `${title} 🎶 Piosenka na dobry dzień${short ? " #Shorts" : ""}`.slice(0, 100),
+    description: [
+      `„${title}” – krótka piosenka na poprawę nastroju. Trzy nowe piosenki codziennie: rano, w południe i wieczorem.`,
+      tip ? `💡 Rada na dziś: ${tip}` : "",
+      full,
+      !short && lyrics ? `Tekst:\n${lyrics}` : "",
+      "🔔 Subskrybuj kanał, żeby nie przegapić kolejnych.",
+      `🎁 Piosenkę z imieniem bliskiej osoby zamówisz na ${siteUrl}`,
+      "Muzyka, wokal i obraz zostały wygenerowane z pomocą AI.",
+      `${short ? "#Shorts " : ""}#DobryDzień #PiosenkaNaDziś #Motywacja #StoLatCi`,
+    ].filter(Boolean).join("\n\n").slice(0, 5000),
+    tags: [...(short ? ["shorts"] : []), title, "piosenka na dobry dzień", "motywacja", "dobry nastrój", "StoLatCi"],
   };
 }
 
@@ -1224,7 +1309,9 @@ async function uploadShortToYouTube(order: OrderRecord): Promise<NonNullable<Ord
       const uploaded: NonNullable<OrderRecord["youtubeShortResult"]> = { status: "uploaded", videoId: result.videoId, url: `https://www.youtube.com/shorts/${result.videoId}`, attemptedAt };
       if (order.createdByAdmin) {
         // Links in Shorts comments are not clickable, so the comment names the site in plain text.
-        const comment = await commentOnYouTubeVideo(result.videoId, order.freeSong
+        const comment = await commentOnYouTubeVideo(result.videoId, order.freeSong?.daily
+          ? `🎶 Cała piosenka „${order.freeSong.title}” jest na kanale – codziennie trzy nowe piosenki na dobry nastrój. Subskrybuj! 🔔`
+          : order.freeSong
           ? `🎶 Podoba się „${order.freeSong.title}”? Subskrybuj kanał – zespół ${SONG_BAND} śpiewa nowe piosenki!\n🎁 Piosenkę z imieniem bliskiej osoby zamówisz na StoLatCi.pl`
           : SHORT_COMMENT);
         if (comment.ok) uploaded.commentId = comment.commentId;
@@ -1286,6 +1373,7 @@ async function stepYouTube(order: OrderRecord, cfg: AiConfig) {
     && order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
     await publishFacebookInProcess(order.id, "reel");
     await publishFacebookInProcess(order.id, "instagram");
+    await publishFacebookInProcess(order.id, "tiktok");
   }
 }
 
@@ -1320,6 +1408,7 @@ export async function retryYouTubeUploads(limit = 5): Promise<{ uploaded: number
       if (order.youtubeShortResult?.status === "uploaded" && order.youtubeShortResult.videoId) {
         await publishFacebookInProcess(order.id, "reel");
         await publishFacebookInProcess(order.id, "instagram");
+        await publishFacebookInProcess(order.id, "tiktok");
       }
       uploaded++;
     } else {
@@ -1422,6 +1511,9 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
     return false;
   }
 
+  // "Piosenki dnia": the finished film waits for its hour; YouTube, then Facebook, Instagram and TikTok follow.
+  if (state === "video_review" && order.freeSong?.daily && Date.now() < Date.parse(order.freeSong.daily.publishAt)) return false;
+
   if (state === "lyrics_ready" && order.freeSong && !order.freeSong.approvedAt) {
     await fetchSongForApproval(order);
     return false; // the admin approves the lyrics and the song in the panel (action approve_song)
@@ -1502,8 +1594,9 @@ const STEP_BUDGET_MS: Partial<Record<State, number>> = {
   // Two cards, two clips and up to seven story scenes (generated in parallel).
   lyrics_ready: 240_000,
   audio_review: 240_000,
-  // YouTube uploads plus Facebook and Instagram (which processes the Reel before publishing).
-  video_review: 240_000,
+  // YouTube uploads plus Facebook, Instagram (which processes the Reel before publishing) and TikTok
+  // (Post for Me, up to a minute waiting for the result).
+  video_review: 300_000,
   published: 30_000,
 };
 

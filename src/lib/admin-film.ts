@@ -116,3 +116,44 @@ export async function createAdminSong(input: AdminSongInput, email: string): Pro
   });
   return { order, rawToken };
 }
+
+/**
+ * A "song of the day" (Piosenki dnia): a free song made without the admin's approval, published
+ * everywhere (YouTube, Facebook, Instagram, TikTok) at its time — our own content, so the latest
+ * publishing consent version is set. Never e-mailed.
+ */
+export async function createDailySong(input: {
+  title: string;
+  theme: string;
+  voice: "female" | "male";
+  musicStyle: string;
+  daily: NonNullable<NonNullable<OrderRecord["freeSong"]>["daily"]>;
+}, email: string): Promise<OrderRecord> {
+  const rawToken = generateOrderToken();
+  const now = new Date().toISOString();
+  return orderStore.saveAsync({
+    id: randomUUID(),
+    tokenHash: hashToken(rawToken),
+    occasionType: "custom",
+    recipientName: SONG_BAND,
+    musicStyle: "auto",
+    mood: "wesola",
+    email,
+    wantsInvoice: false,
+    amountGrosze: APP_CONFIG.priceGrosze,
+    currency: APP_CONFIG.currency,
+    paymentStatus: "paid",
+    fulfillmentStatus: "queued",
+    productionState: "paid",
+    invoiceStatus: "pending",
+    allowPublicDistribution: true,
+    facebookConsentVersion: FACEBOOK_CONSENT_VERSION,
+    termsVersion: APP_CONFIG.termsVersion,
+    accessTokenEnc: encryptSecret(rawToken),
+    createdByAdmin: true,
+    customPrompts: { music: input.musicStyle },
+    freeSong: { title: input.title, theme: input.theme, voice: input.voice, approvedAt: now, daily: input.daily },
+    createdAt: now,
+    updatedAt: now,
+  });
+}

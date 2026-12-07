@@ -1,5 +1,6 @@
 import { facebookConfig, publishFacebookPhoto } from "@/services/facebook/facebook-service";
 import { resolveInstagramConfig, publishInstagramStoryImage } from "@/services/facebook/instagram-service";
+import { publishTikTokPhoto, resolveTikTokConfig } from "@/services/postforme/postforme-service";
 import { signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import type { NamedayGender } from "@/lib/namedays";
 import { generateBackground, holidayMood, seasonMood, warsawWeather, weatherMood } from "./background";
@@ -42,16 +43,17 @@ export async function prepareNamedayDay(date: string): Promise<NamedayDay> {
   return day;
 }
 
-/** Posts one card: a photo on the Facebook Page and a story on Instagram (each if switched on). */
-async function publishCard(card: NamedayCard): Promise<Pick<NamedayCard, "facebookPostId" | "instagramId">> {
+/** Posts one card: a photo on the Facebook Page, a story on Instagram and a photo post on TikTok (each if switched on). */
+async function publishCard(card: NamedayCard, date: string): Promise<Pick<NamedayCard, "facebookPostId" | "instagramId" | "tiktokPostId">> {
   if (!card.image) throw new Error("Brak obrazu karty.");
   const url = await signedStorageUrl(card.image, 3600);
   if (!url) throw new Error("Nie udało się przygotować linku do obrazu.");
   const fb = facebookConfig();
   const ig = await resolveInstagramConfig();
-  if (!fb && !ig) throw new Error("Publikacja na Facebooku i Instagramie jest wyłączona (FACEBOOK_PUBLISH_ENABLED / INSTAGRAM_PUBLISH_ENABLED).");
-  const out: Pick<NamedayCard, "facebookPostId" | "instagramId"> = {};
   const errors: string[] = [];
+  const tt = await resolveTikTokConfig().catch((e) => { errors.push(`TikTok: ${e instanceof Error ? e.message : e}`); return null; });
+  if (!fb && !ig && !tt && !errors.length) throw new Error("Publikacja na Facebooku, Instagramie i TikToku jest wyłączona (FACEBOOK_PUBLISH_ENABLED / INSTAGRAM_PUBLISH_ENABLED / TIKTOK_PUBLISH_ENABLED).");
+  const out: Pick<NamedayCard, "facebookPostId" | "instagramId" | "tiktokPostId"> = {};
   if (fb && !card.facebookPostId) {
     try { out.facebookPostId = await publishFacebookPhoto(fb, { imageUrl: url, caption: namedayCaption(card.name, card.gender) }); }
     catch (e) { errors.push(`Facebook: ${e instanceof Error ? e.message : e}`); }
@@ -59,6 +61,13 @@ async function publishCard(card: NamedayCard): Promise<Pick<NamedayCard, "facebo
   if (ig && !card.instagramId) {
     try { out.instagramId = await publishInstagramStoryImage(ig, url); }
     catch (e) { errors.push(`Instagram: ${e instanceof Error ? e.message : e}`); }
+  }
+  if (tt && !card.tiktokPostId) {
+    try {
+      out.tiktokPostId = await publishTikTokPhoto(tt, {
+        imageUrl: url, caption: namedayCaption(card.name, card.gender), title: `Dziś imieniny: ${card.name}`, externalId: `imieniny-${date}-${card.slot}-${card.name}`,
+      });
+    } catch (e) { errors.push(`TikTok: ${e instanceof Error ? e.message : e}`); }
   }
   if (errors.length) throw Object.assign(new Error(errors.join(" · ")), { partial: out });
   return out;
@@ -126,12 +135,12 @@ async function publishDue(day: NamedayDay, minutes: number): Promise<void> {
     card.state = "publishing";
     await saveNamedayDay(day);
     try {
-      Object.assign(card, await publishCard(card), { state: "published", publishedAt: new Date().toISOString(), error: undefined });
+      Object.assign(card, await publishCard(card, day.date), { state: "published", publishedAt: new Date().toISOString(), error: undefined });
       console.log(`[nameday] ${card.slot} ${card.name}: opublikowano`);
     } catch (error) {
       const partial = (error as { partial?: Partial<NamedayCard> }).partial ?? {};
       Object.assign(card, partial, {
-        state: partial.facebookPostId || partial.instagramId ? "published" : "failed",
+        state: partial.facebookPostId || partial.instagramId || partial.tiktokPostId ? "published" : "failed",
         publishedAt: new Date().toISOString(),
         error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
       });

@@ -308,6 +308,19 @@ export interface FreeSong {
   /** Who sings; a choir or a band is described in the music style. */
   voice: "female" | "male" | "duet";
   approvedAt?: string;
+  /** A "song of the day" (Piosenki dnia): made without approval, published at its time. */
+  daily?: DailySongInfo;
+}
+
+export interface DailySongInfo {
+  /** Day (Warsaw, YYYY-MM-DD) and slot ("07:30") it belongs to. */
+  date: string;
+  slot: string;
+  /** When the film may go out (ISO): YouTube waits until then, Facebook, Instagram and TikTok follow it. */
+  publishAt: string;
+  topicId: string;
+  /** The simple advice from the song, for the descriptions. */
+  tip?: string;
 }
 
 export interface TimedWord {

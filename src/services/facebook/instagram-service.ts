@@ -1,4 +1,5 @@
 import { FacebookPublishError, GRAPH, graphRequest, postJson } from "@/services/facebook/facebook-service";
+import { tiktokEnabled } from "@/services/postforme/postforme-service";
 
 /**
  * Instagram Reels through the Instagram Graph API (Facebook Login variant):
@@ -14,9 +15,9 @@ export function instagramEnabled(): boolean {
   return process.env.INSTAGRAM_PUBLISH_ENABLED === "true";
 }
 
-/** Drops Instagram queue entries from admin views while Instagram publishing is switched off. */
+/** Drops Instagram and TikTok queue entries from admin views while that publishing is switched off. */
 export function visibleSocialPublications<T extends { kind: string }>(items: T[]): T[] {
-  return instagramEnabled() ? items : items.filter((item) => item.kind !== "instagram");
+  return items.filter((item) => (item.kind !== "instagram" || instagramEnabled()) && (item.kind !== "tiktok" || tiktokEnabled()));
 }
 
 export function instagramConfig(): InstagramConfig | null {

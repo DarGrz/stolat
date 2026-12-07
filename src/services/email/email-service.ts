@@ -141,7 +141,7 @@ function contractConfirmationText(amountGrosze: number, facebookConsentVersion?:
     `Sprzedawca: ${LEGAL_ENTITY.name}, ${LEGAL_ADDRESS}, NIP ${LEGAL_ENTITY.nip}, ${LEGAL_ENTITY.email}.`,
     `Przedmiot: ${APP_CONFIG.productName} (treść cyfrowa), cena ${formatPricePln(amountGrosze)} brutto.`,
     "Przy składaniu zamówienia potwierdzasz rozpoczęcie realizacji od razu po płatności, przed upływem terminu do odstąpienia od umowy, i przyjmujesz do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia (art. 38 ust. 1 pkt 13 ustawy o prawach konsumenta).",
-    ...(facebookConsentVersion ? [`Wyrażono zgodę na publikację teledysku i jego fragmentu na Facebooku StoLatCi.pl (wersja ${facebookConsentVersion}).`] : []),
+    ...(facebookConsentVersion ? [`Wyrażono zgodę na publikację teledysku i jego fragmentów w mediach społecznościowych StoLatCi.pl (wersja ${facebookConsentVersion}).`] : []),
     `Regulamin (wersja ${APP_CONFIG.termsVersion}): ${siteUrl}/regulamin`,
   ].join("\n");
 }

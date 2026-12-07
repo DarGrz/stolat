@@ -30,7 +30,7 @@ describe("transactional email branding", () => {
     expect(mail.html).not.toContain("Bezpieczne zamówienie");
     expect(mail.html).not.toContain("Szybka realizacja");
     expect(mail.html).not.toContain("Wyjątkowe życzenia");
-    expect(mail.html).not.toContain("zgodę na publikację teledysku i jego fragmentu na Facebooku");
+    expect(mail.html).not.toContain("zgodę na publikację teledysku i jego fragmentów w mediach społecznościowych");
     expect(mail.attachments).toHaveLength(1);
     expect(mail.attachments?.[0]).toMatchObject({ cid: "gift-logo@stolatci.pl", contentType: "image/png" });
   });
@@ -41,7 +41,7 @@ describe("transactional email branding", () => {
       facebookConsentVersion: "facebook-full-video-2026-11-30-v1",
     });
     const mail = sendMail.mock.calls[0][0] as SendMailOptions;
-    expect(mail.html).toContain("zgodę na publikację teledysku i jego fragmentu na Facebooku");
+    expect(mail.html).toContain("zgodę na publikację teledysku i jego fragmentów w mediach społecznościowych");
     expect(mail.text).toContain("facebook-full-video-2026-11-30-v1");
   });
 
