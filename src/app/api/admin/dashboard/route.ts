@@ -24,7 +24,7 @@ type ProductionRow = {
   order_id: string;
   state: OrderRecord["productionState"];
   last_error: string | null;
-  parameters_json: Pick<OrderRecord, "lyricsResult" | "assets" | "youtubeResult" | "youtubeShortResult" | "costs" | "createdByAdmin"> | null;
+  parameters_json: Pick<OrderRecord, "lyricsResult" | "assets" | "youtubeResult" | "youtubeShortResult" | "costs" | "createdByAdmin" | "freeSong"> | null;
 };
 
 type FacebookRow = {
@@ -78,6 +78,7 @@ export async function GET() {
         assets: extra?.assets,
         youtubeResult: extra?.youtubeResult,
         youtubeShortResult: extra?.youtubeShortResult,
+        freeSong: extra?.freeSong,
       };
       return {
         id: row.id,

@@ -98,6 +98,13 @@ describe("Facebook order publication", () => {
     expect(eligibleForFacebook({ ...order, assets: {} }, "reel")).toBe(false);
   });
 
+  it("publishes a song of the day only as a vertical Reel, not as the horizontal film", () => {
+    const daily = { ...order, freeSong: { daily: true } } as unknown as typeof order;
+    expect(eligibleForFacebook(daily, "video")).toBe(false);
+    expect(eligibleForFacebook(daily, "reel")).toBe(eligibleForFacebook(order, "reel"));
+    expect(eligibleForFacebook(order, "video")).toBe(true);
+  });
+
   it("waits for the corresponding YouTube upload before publishing each format", async () => {
     currentOrder.youtubeResult = { status: "failed" };
     currentOrder.youtubeShortResult = { status: "failed" };

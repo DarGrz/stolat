@@ -1,7 +1,7 @@
 import { PUBLIC_CONSENT_VERSIONS, TIKTOK_CONSENT_VERSIONS } from "@/lib/config";
 import type { OrderRecord } from "@/types/order";
 
-type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "youtubeResult" | "youtubeShortResult">;
+type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "youtubeResult" | "youtubeShortResult"> & Partial<Pick<OrderRecord, "freeSong">>;
 
 /**
  * "video" = full film on the Facebook Page, "reel" = Short as a Facebook Reel, "instagram" = Short as an
@@ -16,6 +16,8 @@ export function consentCovers(version: string | null | undefined, kind: SocialKi
 }
 
 export function eligibleForFacebook(order: FacebookOrder, kind: SocialKind): boolean {
+  // "Piosenki dnia" go to Facebook only as a vertical Reel, never as the horizontal film on the Page.
+  if (kind === "video" && order.freeSong?.daily) return false;
   const youtube = kind === "video" ? order.youtubeResult : order.youtubeShortResult;
   return order.paymentStatus === "paid"
     && order.allowPublicDistribution
