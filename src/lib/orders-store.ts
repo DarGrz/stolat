@@ -57,6 +57,7 @@ type DbProductionRow = {
     createdByAdmin?: boolean;
     concert?: boolean;
     subscribeButton?: boolean;
+    audioOnly?: boolean;
     aiConfig?: OrderRecord["aiConfig"];
     cardLines?: OrderRecord["cardLines"];
     lyricImages?: OrderRecord["lyricImages"];
@@ -116,6 +117,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     createdByAdmin: extra.createdByAdmin,
     concert: extra.concert,
     subscribeButton: extra.subscribeButton,
+    audioOnly: extra.audioOnly,
     aiConfig: extra.aiConfig,
     cardLines: extra.cardLines,
     lyricImages: extra.lyricImages,
@@ -171,6 +173,7 @@ function productionRow(order: OrderRecord) {
       createdByAdmin: order.createdByAdmin,
       concert: order.concert,
       subscribeButton: order.subscribeButton,
+      audioOnly: order.audioOnly,
       aiConfig: order.aiConfig,
       cardLines: order.cardLines,
       lyricImages: order.lyricImages,

@@ -152,9 +152,12 @@ interface OrderFormProps {
   onClose?: () => void;
   /** Sheet: the step shown, so the host knows the customer has started. */
   onStep?: (step: number) => void;
+  /** Admin "Sama piosenka": only the MP3 (no card, film or e-mail); called with the new order id. */
+  audioOnly?: boolean;
+  onCreated?: (orderId: string) => void;
 }
 
-export function OrderForm({ admin = false, layout = "inline", initialOccasion, onClose, onStep }: OrderFormProps = {}) {
+export function OrderForm({ admin = false, layout = "inline", initialOccasion, onClose, onStep, audioOnly = false, onCreated }: OrderFormProps = {}) {
   const sheet = layout === "sheet";
   const [step, setStep] = useState(() => (initialOccasion && initialOccasion !== "Inna okazja" ? 1 : 0));
   /** Slide direction of the current step; empty before the first move (no animation on load). */
@@ -327,7 +330,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         ? await fetch("/api/admin/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...details, email: email.trim() || undefined, publish }),
+          body: JSON.stringify(audioOnly ? { ...details, audioOnly: true } : { ...details, email: email.trim() || undefined, publish }),
         })
         : await fetch("/api/checkout", {
           method: "POST",
@@ -346,6 +349,11 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       const target = admin ? result.orderUrl : result.checkoutUrl;
       if (!response.ok || !target) {
         setError(result.error || (admin ? "Nie udało się utworzyć filmu." : "Nie udało się rozpocząć płatności. Spróbuj ponownie."));
+        setBusy(false);
+        return;
+      }
+      if (audioOnly && onCreated && result.order?.id) {
+        onCreated(result.order.id);
         setBusy(false);
         return;
       }
@@ -511,7 +519,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(4)} />
           <Row label="Prezent" value={isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
-        {admin ? <><label>E-mail do wysyłki filmu
+        {admin && audioOnly ? <p className="order-note">Powstanie sama piosenka (tekst i muzyka w zapisanym stylu), bez kartki i teledysku. MP3 pobierzesz z listy poniżej, nic nie jest publikowane ani wysyłane.</p>
+        : admin ? <><label>E-mail do wysyłki filmu
           <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="Puste = Twój e-mail admina" />
           <small className="font-normal">Film powstaje bez płatności, dokładnie tak jak u klienta.</small>
@@ -542,7 +551,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}
-        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Tworzę piosenkę…" : "Stwórz piosenkę"}</button>
+        <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (audioOnly ? (busy ? "Tworzę piosenkę…" : "Utwórz piosenkę (MP3)") : busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Tworzę piosenkę…" : "Stwórz piosenkę"}</button>
       </>}
     </div>;
 

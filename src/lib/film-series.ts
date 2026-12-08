@@ -117,6 +117,7 @@ export function seriesFilmInput(item: Pick<SeriesItem, "id" | "recipientName" | 
     performers: "none",
     publish: true,
     subscribeButton: false,
+    audioOnly: false,
     prompts: {},
   };
 }

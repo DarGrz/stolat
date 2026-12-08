@@ -34,6 +34,8 @@ export const adminOrderSchema = z
     publish: z.boolean().default(false),
     /** Animated "Subskrybuj" button in the 16:9 film; such a film is not posted on Facebook. */
     subscribeButton: z.boolean().default(false),
+    /** "Sama piosenka": only the MP3, never published. */
+    audioOnly: z.boolean().default(false),
     prompts: z.object({
       graphic: optionalPrompt(800),
       animation: optionalPrompt(500),

@@ -53,11 +53,12 @@ export async function createAdminFilm(input: AdminOrderInput, email: string): Pr
     productionState: "paid",
     invoiceStatus: "pending",
     // The subscribe button only makes sense on YouTube, so it publishes the film there.
-    allowPublicDistribution: input.publish || input.subscribeButton,
+    allowPublicDistribution: !input.audioOnly && (input.publish || input.subscribeButton),
     // A film with the YouTube subscribe button goes to YouTube only, never to Facebook
     // (Facebook publishing requires this consent version).
-    facebookConsentVersion: input.publish && !input.subscribeButton ? FACEBOOK_CONSENT_VERSION : undefined,
-    subscribeButton: input.subscribeButton || undefined,
+    facebookConsentVersion: input.publish && !input.subscribeButton && !input.audioOnly ? FACEBOOK_CONSENT_VERSION : undefined,
+    subscribeButton: (input.subscribeButton && !input.audioOnly) || undefined,
+    audioOnly: input.audioOnly || undefined,
     termsVersion: APP_CONFIG.termsVersion,
     accessTokenEnc: encryptSecret(rawToken),
     createdByAdmin: true,

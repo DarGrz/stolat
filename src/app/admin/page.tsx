@@ -87,6 +87,9 @@ export default async function AdminDashboardPage() {
             <Link href="/admin/nowy-film" className="admin-primary px-4 py-2 text-sm">
               Nowy film jak klient
             </Link>
+            <Link href="/admin/sama-piosenka" className="admin-primary px-4 py-2 text-sm">
+              Sama piosenka (MP3)
+            </Link>
             <Link href="/admin/piosenki" className="admin-primary px-4 py-2 text-sm">
               Piosenki Sto Lat Ci
             </Link>

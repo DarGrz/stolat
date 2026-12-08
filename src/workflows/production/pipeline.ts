@@ -1536,6 +1536,8 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   // "Piosenki dnia": the finished film waits for its hour; YouTube, then Facebook, Instagram and TikTok follow.
   if (state === "video_review" && order.freeSong?.daily && Date.now() < Date.parse(order.freeSong.daily.publishAt)) return false;
 
+  if (state === "lyrics_ready" && order.audioOnly) return finishAudioOnly(order);
+
   if (state === "lyrics_ready" && order.freeSong && !order.freeSong.approvedAt) {
     await fetchSongForApproval(order);
     return false; // the admin approves the lyrics and the song in the panel (action approve_song)
@@ -1591,6 +1593,31 @@ export async function advanceProduction(orderId: string): Promise<boolean> {
   } finally {
     clearInterval(heartbeat);
   }
+}
+
+/**
+ * "Sama piosenka" (admin): once the music is ready, the chosen variant is copied into our storage
+ * as the MP3 and the order is complete — no card, film, YouTube or e-mail.
+ */
+async function finishAudioOnly(order: OrderRecord): Promise<boolean> {
+  const ready = await musicReady(order).catch(async (err) => {
+    await fail(order, "lyrics_ready", err);
+    return false;
+  });
+  if (!ready) return false; // music still processing — the next poll retries
+  if (!(await orderStore.claimProductionState(order, "lyrics_ready", "audio_generating"))) return false;
+  try {
+    const idx = order.musicJob?.selectedTrackIndex ?? 0;
+    const audioUrl = order.musicJob?.tracks?.[idx]?.audioUrl || order.musicJob?.audioUrl;
+    if (!audioUrl) throw new Error("Brak pliku audio.");
+    const res = await fetch(audioUrl);
+    if (!res.ok) throw new Error(`Pobieranie audio nie powiodło się (${res.status}).`);
+    const mp3 = await uploadToStorage(`audio/${order.id}/source.mp3`, Buffer.from(await res.arrayBuffer()), "audio/mpeg");
+    await save(order, "completed", { assets: { ...order.assets, mp3 }, lastError: undefined });
+  } catch (err) {
+    await fail(order, "lyrics_ready", err);
+  }
+  return false;
 }
 
 /**
