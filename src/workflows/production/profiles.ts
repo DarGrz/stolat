@@ -105,6 +105,9 @@ export function resolveRecipientType(type: RecipientType | undefined, name: stri
 
 // ─── Music (one consistent style) ───────────────────────────────────────────
 
+/** What an era song must not sound like (the usual party arrangement and modern production). */
+const ERA_EXCLUDE = "violin, strings, orchestra, accordion, disco polo, polka, folk, brass section, EDM, trap, autotune, modern pop production, rap, sad ballad";
+
 export function buildMusicStyle(
   cfg: AiConfig,
   profile: RecipientBase,
@@ -123,18 +126,21 @@ export function buildMusicStyle(
       : performance.lead === "male"
         ? m.voiceMale
         : m.voiceFemale);
-  const accompaniment = (ensemble?.christmas && !christmas ? ensemble.offSeasonMusic : ensemble?.music)
+  // An era (Lata 60/80) is the whole sound: its music replaces the default pop and disco-polo genre,
+  // so nothing of the usual party arrangement (strings, accordion) leaks in.
+  const era = !customStyle?.trim() && ensemble?.era ? ensemble.music : "";
+  const accompaniment = era ? "" : (ensemble?.christmas && !christmas ? ensemble.offSeasonMusic : ensemble?.music)
     ?? (performance.kind === "orchestra" ? m.orchestra : "");
   const genre = customStyle?.trim()
     ? customStyle.trim()
-    : christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${m.groove}`;
+    : era || (christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${m.groove}`);
   return {
     style: `${m.vocalsStart} ${genre} ${voice} ${accompaniment}`.trim(),
     exclude: [
       ...(performance.kind === "duet" ? [] : [performance.lead === "male" ? m.excludeFemaleVocals : m.excludeMaleVocals]),
       m.excludeIntro,
       // A custom style may ask for any genre — only keep the genre exclusions for the default.
-      ...(customStyle?.trim() ? [] : [m.excludeGenres]),
+      ...(customStyle?.trim() ? [] : era ? [ERA_EXCLUDE] : [m.excludeGenres]),
       m.excludeQuality,
     ].join(", "),
   };

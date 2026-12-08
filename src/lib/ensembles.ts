@@ -18,6 +18,8 @@ export interface EnsembleSpec {
   attire: string;
   /** The accompaniment added to the music style. */
   music: string;
+  /** A musical era (Lata 60/80): its music replaces the whole default genre, not only the accompaniment. */
+  era?: boolean;
   /** A Christmas character: its festive accompaniment only for a Christmas song (see christmas-song.ts). */
   christmas?: boolean;
   /** The accompaniment outside Christmas (birthday, name day). */
@@ -92,15 +94,17 @@ export const ENSEMBLES: Record<Ensemble, EnsembleSpec> = {
   lata80: {
     label: "Lata 80",
     kind: "orchestra",
-    performers: "A Polish 1980s new wave rock band of four cheerful musicians on a small stage, every one of them playing an instrument: a guitarist with a white Stratocaster electric guitar, a bass guitarist, a drummer at a drum kit and a keyboard player at a vintage synthesizer.",
-    attire: "They wear 1980s fashion: leather and denim jackets with rolled-up sleeves, bold shoulder pads, colourful headbands, big voluminous hair and a few neon accents, with retro stage lights behind them.",
+    era: true,
+    performers: "A Polish 1980s rock band of four young cheerful musicians on a concert stage, every one of them playing an instrument: a lead guitarist with a white Stratocaster electric guitar, a rhythm guitarist, a bass guitarist and a drummer at a drum kit.",
+    attire: "They look like a Polish rock band of the 1980s: black leather jackets and jean jackets with rolled-up sleeves, white T-shirts, tight jeans, dark sunglasses, short spiky and tousled hair, a bandana or two, with smoky concert spotlights behind them.",
     music: "1980s Polish rock, new wave, clean Stratocaster guitar, lush chorus effect, chimey single-coil tone, snappy funky rhythm guitar, melodic singing overdrive solo, bright vintage mix.",
-    check: "a 1980s rock band in 80s clothes, the musicians playing electric guitars, drums or a synthesizer, with no singer holding a microphone.",
+    check: "a 1980s rock band in leather or jean jackets, the musicians playing electric guitars, a bass or drums, with no singer holding a microphone.",
     fallback: "The main motif is a 1980s rock still life: a white Stratocaster electric guitar leaning on a vintage amplifier, a retro synthesizer keyboard and a cassette tape under colourful neon stage lights, the clear centre of attention, with no people.",
   },
   lata60: {
     label: "Lata 60",
     kind: "orchestra",
+    era: true,
     lead: "male",
     performers: "A cheerful 1960s beat band of four young musicians on a small stage, every one of them playing an instrument: two guitarists with vintage electric guitars and a small tube amplifier, a bass guitarist and a drummer at a classic drum kit with a bass drum.",
     attire: "They wear 1960s fashion: matching slim dark suits with narrow ties and white shirts, mop-top haircuts and Chelsea boots, with warm vintage stage lights behind them.",
