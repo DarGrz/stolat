@@ -76,14 +76,19 @@ export const createOrderSchema = z
     acceptImmediateDelivery: z.literal(true, {
       error: "Potwierdź zgodę na natychmiastową realizację zamówienia.",
     }),
-    facebookConsentVersion: z.literal(FACEBOOK_CONSENT_VERSION, {
-      error: "Potwierdź zgodę na publikację teledysku i fragmentu na Facebooku.",
-    }),
+    /** Only with the optional consent to publish (allowPublicDistribution). */
+    facebookConsentVersion: z.literal(FACEBOOK_CONSENT_VERSION).optional(),
     allowPublicDistribution: z.boolean().default(false),
     /** Paid extra: the song also plays on the "Koncert Życzeń" live stream. */
     concert: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
+    if (data.allowPublicDistribution && data.facebookConsentVersion !== FACEBOOK_CONSENT_VERSION) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["facebookConsentVersion"], message: "Odśwież stronę i zaznacz ponownie zgodę na udostępnienie teledysku." });
+    }
+    if (data.concert && !data.allowPublicDistribution) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["concert"], message: "Koncert Życzeń wymaga zgody na udostępnienie teledysku na naszym kanale YouTube." });
+    }
     if (data.motifText && (/@|https?:|www\./i.test(data.motifText) || /(\d[\s-]?){7,}/.test(data.motifText))) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["motifText"], message: "W opisie motywu nie podawaj e-maila, linku ani numeru telefonu." });
     }

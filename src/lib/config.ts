@@ -2,13 +2,16 @@ const PRODUCTION_SITE_URL = "https://www.stolatci.pl";
 /**
  * The consent to public publication given with the order (stored with the order).
  * v1 (until 2026-12-07): YouTube, Facebook, fragments on YouTube, Instagram and Facebook.
- * v2: as v1, plus fragments on TikTok (published through Post for Me).
+ * v2: as v1, plus fragments on TikTok (published through Post for Me); part of accepting the terms.
+ * v3 (from 2026-12-08): the same places, but a separate, optional tick ("Chcę, żeby mój teledysk był
+ *    udostępniony w mediach społecznościowych"); without it the film is private (files only).
  */
-export const FACEBOOK_CONSENT_VERSION = "social-tiktok-2026-12-07-v2";
+export const FACEBOOK_CONSENT_VERSION = "social-optin-2026-12-08-v3";
+const TIKTOK_V2 = "social-tiktok-2026-12-07-v2";
 /** Consent versions that allow the film on YouTube and Facebook and fragments on Instagram and Facebook. */
-export const PUBLIC_CONSENT_VERSIONS: readonly string[] = ["facebook-full-video-2026-11-30-v1", FACEBOOK_CONSENT_VERSION];
+export const PUBLIC_CONSENT_VERSIONS: readonly string[] = ["facebook-full-video-2026-11-30-v1", TIKTOK_V2, FACEBOOK_CONSENT_VERSION];
 /** Consent versions that also allow fragments on TikTok (older orders never go there). */
-export const TIKTOK_CONSENT_VERSIONS: readonly string[] = [FACEBOOK_CONSENT_VERSION];
+export const TIKTOK_CONSENT_VERSIONS: readonly string[] = [TIKTOK_V2, FACEBOOK_CONSENT_VERSION];
 
 /**
  * Base URL used in e-mails, Stripe redirects and metadata.
@@ -35,7 +38,7 @@ export const APP_CONFIG = {
   productName: "Personalizowana piosenka z animowanym teledyskiem",
   priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 9900),
   currency: "PLN" as const,
-  termsVersion: "2026-12-07",
+  termsVersion: "2026-12-08",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 

@@ -498,8 +498,7 @@ export async function sendPaymentReminderEmail(params: {
       ? `Piosenka <strong style="color:#66102a;">${forWhom}</strong> już powstała! Posłuchaj jej początku &ndash; to pierwsze 30 sekund.
             Po opłaceniu dostaniesz całą piosenkę z teledyskiem e-mailem, zwykle w kilka minut.`
       : `Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
-            Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut,
-            razem z linkiem do teledysku na YouTube.`;
+            Gdy tylko zapłacisz, zaczniemy ją tworzyć &ndash; gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.`;
     const listenButton = listen ? `
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
         <tr>

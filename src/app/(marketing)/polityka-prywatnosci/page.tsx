@@ -57,7 +57,7 @@ export default function PrivacyPage() {
               </thead>
               <tbody className="divide-y divide-[#efe3cf]">
                 <tr><td className="py-2 pr-4">Przygotowanie i dostarczenie piosenki, obsługa płatności, kontakt w sprawie Zamówienia</td><td className="py-2">art. 6 ust. 1 lit. b — wykonanie umowy</td></tr>
-                <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i Facebooku oraz fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. b — element usługi akceptowany w Regulaminie</td></tr>
+                <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i Facebooku oraz fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. a — zgoda (nieobowiązkowe pole w formularzu zamówienia; bez niej teledysk nie jest publikowany)</td></tr>
                 <tr><td className="py-2 pr-4">Wystawienie i przechowywanie dokumentów sprzedaży</td><td className="py-2">art. 6 ust. 1 lit. c — obowiązek prawny (przepisy podatkowe)</td></tr>
                 <tr><td className="py-2 pr-4">Rozpatrywanie reklamacji, ustalenie i dochodzenie roszczeń, bezpieczeństwo Serwisu</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
                 <tr><td className="py-2 pr-4">Jedno przypomnienie e-mailem o niedokończonej płatności Zamówienia, z linkiem do jej dokończenia</td><td className="py-2">art. 6 ust. 1 lit. b — działania na żądanie osoby przed zawarciem umowy</td></tr>

@@ -184,6 +184,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const [subCard, setSubCard] = useState<SubCard>("");
   const [email, setEmail] = useState("");
   const [terms, setTerms] = useState(false);
+  /** Optional: the film on our YouTube and Facebook and its fragments on social media. */
+  const [social, setSocial] = useState(false);
   /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
   const [publish, setPublish] = useState(true);
   /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it,
@@ -199,7 +201,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       .catch(() => undefined);
     return () => { live = false; };
   }, [admin, atSummary]);
-  const concertOn = concert && concertMode === "open";
+  // The live concert plays the film on our YouTube channel: only with the consent to publish it.
+  const concertOn = concert && concertMode === "open" && social;
   /** No cookie choice yet (the banner was ignored): the summary asks once more, unticked. */
   const cookiesUndecided = useSyncExternalStore(onConsentChange, () => readConsent() === null, () => false);
   const [adsConsent, setAdsConsent] = useState(false);
@@ -332,8 +335,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           body: JSON.stringify({
             ...details, email: email.trim(),
             acceptTerms: terms, acceptImmediateDelivery: terms,
-            facebookConsentVersion: terms ? FACEBOOK_CONSENT_VERSION : undefined,
-            allowPublicDistribution: terms, wantsInvoice: false, concert: concertOn,
+            facebookConsentVersion: social ? FACEBOOK_CONSENT_VERSION : undefined,
+            allowPublicDistribution: social, wantsInvoice: false, concert: concertOn,
             entry: window.__slcEntry,
             marketing: readConsent()?.marketing === true,
           }),
@@ -519,12 +522,15 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <p><b>Klip premium z dedykacją</b>: elegancki teledysk z piosenką, której tekst, muzykę i wokal tworzymy {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
           <p className="order-note">Najpierw posłuchasz początku swojej piosenki, a pod nim zobaczysz cenę i płatność (BLIK, szybki przelew, karta, Google Pay lub Apple Pay). Bez subskrypcji i ukrytych opłat.</p>
         </div>
-        {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" ? " unavailable" : ""}`}>
-          <input type="checkbox" checked={concertOn} disabled={concertMode !== "open"} onChange={(e) => setConcert(e.target.checked)} />
+        <label className="consent social-consent"><input type="checkbox" checked={social} onChange={(e) => setSocial(e.target.checked)} /><span><b>Chcę, żeby mój teledysk był udostępniony w mediach społecznościowych StoLatCi.pl</b> (nieobowiązkowe): cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Bez tej zgody teledysk otrzymasz tylko Ty.</span></label>
+        {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" || !social ? " unavailable" : ""}`}>
+          <input type="checkbox" checked={concertOn} disabled={concertMode !== "open" || !social} onChange={(e) => setConcert(e.target.checked)} />
           <span><b>Dodaj do Koncertu Życzeń · +{formatPricePln(CONCERT_EXTRA_GROSZE)}</b>
             {concertMode === "paused"
               ? <small>Chwilowo za dużo zgłoszeń — opcja niedostępna. Piosenkę możesz zamówić normalnie.</small>
-              : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń.</small>}
+              : !social
+                ? <small>Wymaga zgody na udostępnienie teledysku (powyżej), bo piosenka zagra na żywo na naszym kanale YouTube.</small>
+                : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń.</small>}
           </span>
         </label>}
         <label>Twój adres e-mail *
@@ -532,7 +538,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             placeholder="Tu wyślemy link do teledysku" />
           <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy jedno przypomnienie z linkiem do płatności.</small>
         </label>
-        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Zgadzam się na publiczną publikację teledysku na YouTube i Facebooku StoLatCi.pl oraz jego fragmentów na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
+        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}

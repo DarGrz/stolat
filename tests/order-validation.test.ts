@@ -38,8 +38,14 @@ describe("createOrderSchema", () => {
     expect(createOrderSchema.safeParse({ ...input, hobbies: "x".repeat(401) }).success).toBe(false);
     expect(createOrderSchema.safeParse({ ...input, email: "" }).success).toBe(false);
     expect(createOrderSchema.safeParse({ ...input, acceptTerms: false }).success).toBe(false);
-    expect(createOrderSchema.safeParse({ ...input, facebookConsentVersion: undefined }).success).toBe(false);
+    // Publishing is optional: a private order has no consent version.
+    expect(createOrderSchema.safeParse({ ...input, facebookConsentVersion: undefined }).success).toBe(true);
     expect(createOrderSchema.safeParse({ ...input, facebookConsentVersion: "older" }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, allowPublicDistribution: true }).success).toBe(true);
+    expect(createOrderSchema.safeParse({ ...input, allowPublicDistribution: true, facebookConsentVersion: undefined }).success).toBe(false);
+    // The live concert plays the film on our YouTube channel: only with the consent.
+    expect(createOrderSchema.safeParse({ ...input, concert: true }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...input, concert: true, allowPublicDistribution: true }).success).toBe(true);
   });
   it("accepts valid birthday order", () => {
     const result = createOrderSchema.safeParse({
