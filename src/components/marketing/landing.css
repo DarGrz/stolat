@@ -95,6 +95,7 @@
 .wizard .other-occasion-list button { min-height: 46px; padding: 6px; border-radius: 9px; background: #fcf6ef; border: 1px solid #ebdbce; box-shadow: 0 2px 5px #6835141c; font: inherit; font-size: 14px; font-weight: 600; color: inherit; cursor: pointer; }
 .wizard .other-occasion-list button[aria-pressed=true] { background: linear-gradient(160deg,#a64151,#601028); color: white; }
 .wizard .other-occasions label { margin-top: 12px; }
+.wizard .other-occasions .step-button { margin-top: 18px; }
 .wizard .recipients .wide { grid-column: span 2; }
 .wizard .recipients small { display: block; font-size: 11px; font-weight: 500; opacity: .75; margin-top: 2px; }
 .wizard input:not([type=checkbox]) { font-size: 16px !important; padding: 11px 13px !important; }
@@ -204,7 +205,7 @@
   .hero-perks svg { width: 34px; height: 34px; color: #8e1d36; stroke-width: 1.3; }
   /* "Listen first": a soft pink pill with headphones and a few gold rays. */
   .hero-sample { display: flex; align-items: center; gap: 12px; position: relative; width: 91%; max-width: 620px; margin-top: 18px; padding: 12px 30px 12px 14px;
-    border-radius: 22px; background: #f8e7e2; color: #13213a; font: 500 clamp(12px, 3.5vw, 16px)/1.3 var(--font-sans), sans-serif; text-align: left; }
+    border-radius: 22px; background: #f8e7e2; color: #7d1430; font: 500 clamp(12px, 3.5vw, 16px)/1.3 var(--font-sans), sans-serif; text-align: left; }
   .hero-sample svg { flex: none; width: 38px; height: 38px; color: #8e1d36; stroke-width: 1.6; }
   .hero-sample b { display: block; color: #7d1430; font: 700 clamp(15px, 4.4vw, 21px)/1.2 var(--serif); white-space: nowrap; }
   .hero-sample svg.hero-rays { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; color: #d4a65a; stroke-width: 2.2; }
@@ -323,3 +324,85 @@
   .sections section { margin-block: 96px; }
   .subline { margin: 8px 0 40px; }
 }
+
+/* Order wizard (OrderWizard): a sheet from the bottom on phones, a centred modal on computers.
+   Top bar (back, progress, close), the picture with the dedication laid over it, one question below. */
+html.slc-wizard-lock, html.slc-wizard-lock body { overflow: hidden; overscroll-behavior: none; }
+.sw-host { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.sw-host[data-open=true] { pointer-events: auto; }
+.sw-backdrop { position: absolute; inset: 0; background: #2a0a14; opacity: 0; transition: opacity .35s ease; }
+.sw-host[data-open=true] .sw-backdrop { opacity: .55; }
+.sw-sheet { position: absolute; left: 0; right: 0; top: calc(var(--vvt, 0px) + var(--vvh, 100dvh) * .02); height: calc(var(--vvh, 100dvh) * .98);
+  display: flex; flex-direction: column; background: var(--paper); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px #3b0d1a40; overflow: hidden; outline: none;
+  transform: translateY(105%); visibility: hidden; transition: transform .42s cubic-bezier(.2,.8,.2,1), visibility 0s linear .42s; }
+.sw-host[data-open=true] .sw-sheet { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.2,.8,.2,1); }
+.sw-host .sw-sheet[data-dragging] { transition: none; }
+.sw-handle { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: grid; place-items: center; height: 18px; touch-action: none; }
+.sw-handle span { width: 42px; height: 5px; border-radius: 9px; background: #d9c3b6; }
+.sw-sheet .sheet-form { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--paper); }
+.sw-top { flex: none; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 12px; padding: 20px 12px 8px; touch-action: none; }
+.sw-icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #fff; border: 1px solid #ecdcd0; color: var(--wine); box-shadow: 0 2px 6px #6835141a; }
+.sw-icon:disabled { opacity: .3; cursor: default; }
+.gift-site .sw-icon svg { width: 20px; height: 20px; }
+.sw-stage .wizard-progress { margin: 0; }
+.sw-stage p { margin: 6px 0 0; text-align: center; font-size: 12px; font-weight: 600; color: #8a7378; }
+.sw-visual { position: relative; flex: none; height: clamp(170px, 36dvh, 340px); margin: 4px 12px 0; border-radius: 18px; overflow: hidden; background: #f3e4d6; transition: height .3s ease; }
+.sw-art { object-fit: cover; transition: filter .5s ease; }
+.sw-art-in { animation: sw-art-in .7s ease both; }
+@keyframes sw-art-in { from { opacity: 0; transform: scale(1.05); } }
+.sw-visual[data-mood=wzruszajaca] .sw-art, .sw-visual[data-mood=uroczysta] .sw-art { filter: saturate(.82) sepia(.1) brightness(.97); }
+.sw-visual[data-mood=wesola] .sw-art, .sw-visual[data-mood=zabawna] .sw-art { filter: saturate(1.12) brightness(1.03); }
+.sw-visual::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 30%, #fcf6f0d9 78%, #fcf6f0); pointer-events: none; }
+.sw-dedication { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 16px 12px; text-align: center; color: var(--wine); }
+.sw-dedication p { margin: 0; }
+.sw-occasion { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #9b5a2a; }
+.sw-title { margin-top: 2px !important; font: 700 clamp(30px, 8.6vw, 44px)/1.05 var(--script), var(--serif); color: var(--wine); overflow-wrap: anywhere; }
+.sw-sub { font: italic 14px/1.3 var(--serif); color: #6b4a50; }
+.sw-from { margin-top: 3px !important; font: italic 15px/1.3 var(--serif); color: #5a3a40; }
+.sw-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px !important; }
+.sw-chips span { padding: 3px 10px; border-radius: 99px; background: #fffffff0; border: 1px solid #ecd6c8; font-size: 12px; font-weight: 700; }
+.sw-age { position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-content: center; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(#fffaf2, #f6e3c8); border: 2px solid #d4a65a; color: var(--wine); font-size: 11px; font-weight: 700; line-height: 1; text-align: center; box-shadow: 0 4px 12px #5b261a33; animation: sw-pop .35s ease both; }
+.sw-age b { display: block; font: 700 24px/1 var(--serif); }
+@keyframes sw-pop { from { opacity: 0; transform: scale(.7); } }
+.sw-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+.sw-panel .wizard-step { width: 100%; max-width: 560px; margin-inline: auto; }
+.sw-panel legend, .sw-panel .wizard-title { font: 600 clamp(21px, 5.6vw, 26px)/1.15 var(--serif) !important; color: var(--wine); margin-bottom: 12px !important; }
+.sw-panel > .wizard-step > label { font-size: 16px; }
+.sw-panel .occasions button span { min-height: 68px; font-size: 15px; }
+.sw-panel .step-button { position: sticky; bottom: 0; width: 100%; min-height: 52px; font-size: 16px; box-shadow: 0 -6px 14px #fcf6f0, 0 4px 10px #6b29182b; }
+.sw-resume { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 999; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; box-shadow: 0 8px 24px #4a10204d; animation: sw-pill .4s ease both; }
+@keyframes sw-pill { from { opacity: 0; transform: translate(-50%, 20px); } }
+/* Typing on a phone: the picture shrinks to a strip so the keyboard leaves room for the field. */
+@media (max-width: 899px) {
+  .sheet-form:has(.sw-panel input:not([type=checkbox]):focus, .sw-panel textarea:focus) .sw-visual { height: 96px; }
+  .sheet-form:has(.sw-panel input:not([type=checkbox]):focus, .sw-panel textarea:focus) :is(.sw-chips, .sw-from, .sw-sub, .sw-occasion, .sw-age) { display: none; }
+  .sheet-form:has(.sw-panel input:not([type=checkbox]):focus, .sw-panel textarea:focus) .sw-title { font-size: 28px; }
+}
+@media (min-width: 900px) {
+  .sw-sheet { left: 50%; right: auto; top: 50%; width: min(1080px, 94vw); height: min(780px, 92vh); border-radius: 24px; box-shadow: 0 30px 80px #2a0a1466;
+    transform: translate(-50%, -47%) scale(.97); opacity: 0; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility 0s linear .35s; }
+  .sw-host[data-open=true] .sw-sheet { transform: translate(-50%, -50%); opacity: 1; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease; }
+  .sw-handle { display: none; }
+  .sw-sheet .sheet-form { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sheet-form > .sw-visual { grid-column: 1; grid-row: 1 / 3; height: auto; margin: 14px 0 14px 14px; }
+  .sheet-form > .sw-top { grid-column: 2; grid-row: 1; padding: 18px 22px 6px; }
+  .sheet-form > .sw-panel { grid-column: 2; grid-row: 2; padding: 18px 32px 28px; }
+  .sw-dedication { padding: 0 24px 26px; }
+  .sw-title { font-size: 50px; }
+  .sw-age { width: 76px; height: 76px; top: 18px; right: 18px; }
+  .sw-age b { font-size: 30px; }
+  .sw-panel .wizard .occasions, .sw-panel .occasions { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-sheet, .sw-host[data-open=true] .sw-sheet, .sw-backdrop, .sw-visual { transition: none; }
+  .sw-art-in, .sw-age, .sw-resume { animation: none; }
+}
+.order-starter .starter-lead { margin: 0 0 4px; text-align: center; color: #6b5a5c; font-size: 15px; }
+/* More of the question below: a small arrow bobbing gently at the bottom of the panel. */
+.sw-sheet .sheet-form { position: relative; }
+.sw-more { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4; display: grid; place-items: center; width: 34px; height: 34px; margin-left: -17px; padding: 0; border-radius: 50%; border: 1px solid #ecdcd0; background: #fffaf5e6; color: var(--wine); box-shadow: 0 3px 10px #6835142e; animation: sw-more-in .3s ease both, sw-bob 1.8s ease-in-out .3s infinite; }
+.gift-site .sw-more svg { width: 18px; height: 18px; stroke-width: 2; }
+@keyframes sw-more-in { from { opacity: 0; } }
+@keyframes sw-bob { 50% { transform: translateY(4px); } }
+@media (min-width: 900px) { .sheet-form > .sw-more { grid-column: 2; grid-row: 2; left: 50%; } }
+@media (prefers-reduced-motion: reduce) { .sw-more { animation: none; } }

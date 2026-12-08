@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Dancing_Script } from "next/font/google";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, FilmIcon, GiftIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
-import { OrderForm } from "@/components/generator/OrderForm";
+import { OrderStarter, OrderWizard } from "@/components/generator/OrderWizard";
 import { REVIEWS } from "@/lib/reviews";
 import "./landing.css";
 
@@ -61,13 +61,13 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
             {/* The same on phones and computers: every call to action reads "Stwórz piosenkę" with a note. */}
             <a className="wine-button hero-cta" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>
             <ul className="hero-perks"><li><MicrophoneIcon />Piosenka<br />z wokalem</li><li><FilmIcon />Piękny<br />teledysk</li><li><HeartIcon />Osobista<br />dedykacja</li></ul>
-            <p className="hero-sample"><HeadphonesIcon /><span><b>Najpierw posłuchaj próbki.</b> Zapłać tylko wtedy, gdy Ci się spodoba.</span><svg className="hero-rays" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 3 9 8M15 10l6-2M13 17l6 3" /></svg></p>
+            <p className="hero-sample"><HeadphonesIcon /><span><b>Najpierw posłuchaj,</b> później zdecyduj.</span><svg className="hero-rays" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><path d="M6 3 9 8M15 10l6-2M13 17l6 3" /></svg></p>
           </div>
           {/* Phones: snow, fir twigs, baubles and a gift under the hero. */}
           <Image className="hero-decor" src="/images/hero-xmas-bottom.webp" width={1100} height={619} alt="" sizes="100vw" />
       </div></section>
       <figure className="gift-wrap hero-quote"><span className="stars" aria-label="5 na 5 gwiazdek">★★★★★</span><q>„Piosenka była gotowa w kilka minut, tekst idealnie oddawał naszą historię, a wzruszenie i łzy radości sprawiły, że to prezent, do którego będziemy wracać przez lata.”</q></figure>
-      <div className="gift-wrap order-wrap"><OrderForm /></div>
+      <div className="gift-wrap order-wrap"><OrderStarter /></div>
       <div className="gift-wrap sections">
         <section id="jak"><h2 className="lined">Jak to działa?</h2><p className="subline">Ty opisujesz bliską osobę, a my tworzymy cały klip z dedykacją.</p>
           <ol className="gift-steps">{steps.map(({title, Icon, text}, i) => <li key={title}><span className="medallion"><Icon /><b>{i + 1}</b></span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol>
@@ -90,5 +90,6 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
       <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Podaruj nie samą piosenkę, ale elegancki klip z dedykacją, do którego bliska osoba będzie wracać.</p></div><OrderLink /></section>
     </main>
     <SiteFooter payments={payments} />
+    <OrderWizard />
   </div>;
 }

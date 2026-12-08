@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
+import Image from "next/image";
+import { ChevronDownIcon, XMarkIcon, ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, isChristmasSeason, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, genderOfName, lookupName } from "@/lib/names";
@@ -12,6 +13,10 @@ import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
 import { CHRISTMAS_MOTIFS, type Ensemble, type OrderMotif, type RecipientType } from "@/types/order";
+import { RECIPIENT_GENITIVE, wizardArt } from "@/components/generator/wizard-art";
+
+/** Fired by the wizard host when an occasion tile outside the form opens it (detail: the label). */
+export const WIZARD_OCCASION_EVENT = "slc:wizard-occasion";
 
 function onConsentChange(onChange: () => void) {
   window.addEventListener(CONSENT_CHANGED_EVENT, onChange);
@@ -37,6 +42,15 @@ const CHRISTMAS_OCCASIONS: Record<string, OrderMotif> = { "Mikołaj": "mikolaj",
 const SANTA_FIRST_UNTIL = Date.parse("2026-12-07T00:00:00+01:00");
 const santaOccasion: OccasionChoice = { label: "Mikołaj", Icon: SantaHatIcon };
 const christmasOccasion: OccasionChoice = { label: "Święta", Icon: StarIcon };
+
+/** The occasion tiles as the form shows them today (Christmas ones in December). */
+export function useOccasionChoices(): OccasionChoice[] {
+  const [december] = useState(() => isChristmasSeason());
+  const [santaFirst] = useState(() => Date.now() < SANTA_FIRST_UNTIL);
+  return december
+    ? [...(santaFirst ? [santaOccasion, christmasOccasion] : [christmasOccasion, santaOccasion]), ...occasions]
+    : occasions;
+}
 
 /** Shown after "Inna okazja": one tap picks it, or the customer types their own. */
 const otherOccasions = [
@@ -117,21 +131,38 @@ type SubCard = "" | "characters";
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
 
-/** `admin`: the same steps in the admin panel; the film is made without payment. */
-export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
-  const [step, setStep] = useState(0);
+/** "rok", "lata" or "lat" after an age. */
+function yearsWord(n: number): string {
+  if (n === 1) return "rok";
+  return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "lata" : "lat";
+}
+
+interface OrderFormProps {
+  /** The same steps in the admin panel; the film is made without payment. */
+  admin?: boolean;
+  /** "sheet": the full-screen wizard (top bar, picture with the dedication, one question below). */
+  layout?: "inline" | "sheet";
+  /** Sheet: an occasion already tapped outside the form (it starts at "Dla kogo"). */
+  initialOccasion?: string;
+  /** Sheet: the close button. */
+  onClose?: () => void;
+  /** Sheet: the step shown, so the host knows the customer has started. */
+  onStep?: (step: number) => void;
+}
+
+export function OrderForm({ admin = false, layout = "inline", initialOccasion, onClose, onStep }: OrderFormProps = {}) {
+  const sheet = layout === "sheet";
+  const [step, setStep] = useState(() => (initialOccasion && initialOccasion !== "Inna okazja" ? 1 : 0));
   /** Slide direction of the current step; empty before the first move (no animation on load). */
   const [dir, setDir] = useState<"" | "from-left" | "from-right">("");
   /** Editing from the summary: the next step goes back to it. */
   const [editing, setEditing] = useState(false);
-  const [occasion, setOccasion] = useState("");
+  const [occasion, setOccasion] = useState(initialOccasion ?? "");
   /** December (Warsaw): the free Christmas tree and Santa Claus are offered. */
   const [december] = useState(() => isChristmasSeason());
   const shownMotifs = december ? [...motifs, christmasTree, santa] : motifs;
   const [santaFirst] = useState(() => Date.now() < SANTA_FIRST_UNTIL);
-  const shownOccasions = december
-    ? [...(santaFirst ? [santaOccasion, christmasOccasion] : [christmasOccasion, santaOccasion]), ...occasions]
-    : occasions;
+  const shownOccasions = useOccasionChoices();
   /** A Christmas tile: the song is ready (mood and gift chosen), steps 4 and 5 are skipped. */
   const christmasPick = occasion in CHRISTMAS_OCCASIONS;
   /** What the occasion is called in the song and on the card. */
@@ -143,8 +174,8 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const [age, setAge] = useState("");
   const [sender, setSender] = useState("");
   const [notes, setNotes] = useState("");
-  const [mood, setMood] = useState("");
-  const [motif, setMotif] = useState<OrderMotif | "">("");
+  const [mood, setMood] = useState(() => (initialOccasion && CHRISTMAS_OCCASIONS[initialOccasion] ? "wesola" : ""));
+  const [motif, setMotif] = useState<OrderMotif | "">(() => (initialOccasion && CHRISTMAS_OCCASIONS[initialOccasion]) || "");
   /** The singers or musicians card of the gift step is open. */
   const [subCard, setSubCard] = useState<SubCard>("");
   const [email, setEmail] = useState("");
@@ -177,18 +208,62 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const known = recipientType && name.trim().length >= 2 ? lookupName(name, gender) : null;
   const shownName = known?.nominative ?? name.trim();
 
-  // Keep the top of the form in view when a step changes (not on the first render).
+  const panelRef = useRef<HTMLDivElement>(null);
+  /** Sheet: more of the question below the fold (a small arrow says so). */
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!sheet || !panel) return;
+    // "Dalej" on screen says it itself; under "Inna okazja" it sits below the list, out of sight.
+    const nextInView = () => {
+      const box = panel.getBoundingClientRect();
+      return [...panel.querySelectorAll(".step-button")].some((b) => {
+        const r = b.getBoundingClientRect();
+        return r.top >= box.top && r.bottom <= box.bottom + 1;
+      });
+    };
+    const check = () => setMore(panel.scrollHeight - panel.scrollTop - panel.clientHeight > 24 && !nextInView());
+    const resized = new ResizeObserver(check);
+    resized.observe(panel);
+    const changed = new MutationObserver(check);
+    changed.observe(panel, { childList: true, subtree: true });
+    panel.addEventListener("scroll", check, { passive: true });
+    return () => { resized.disconnect(); changed.disconnect(); panel.removeEventListener("scroll", check); };
+  }, [sheet]);
+  // Keep the top of the form (in the sheet: of the question) in view when a step changes (not on the first render).
   useEffect(() => {
     if (!dir) return;
+    if (sheet) { panelRef.current?.scrollTo({ top: 0 }); return; }
     const top = formRef.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [step, dir]);
+  }, [step, dir, sheet]);
 
   function go(to: number) {
     setDir(to < step ? "from-left" : "from-right");
     setStep(to);
     setError("");
+    onStep?.(to);
   }
+
+  /** The same choice as tapping an occasion tile in the first step. */
+  function chooseOccasion(label: string) {
+    setOccasion(label);
+    // A Christmas tile picks the gift and a cheerful song itself.
+    if (CHRISTMAS_OCCASIONS[label]) { setMotif(CHRISTMAS_OCCASIONS[label]); setMood("wesola"); }
+  }
+  // An occasion tile on the page tapped while the sheet already exists: that occasion, then "Dla kogo".
+  const chooseFromPage = useEffectEvent((label: string) => {
+    chooseOccasion(label);
+    setEditing(false);
+    setSubCard("");
+    go(label === "Inna okazja" ? 0 : 1);
+  });
+  useEffect(() => {
+    if (!sheet) return;
+    const onOccasion = (e: Event) => chooseFromPage((e as CustomEvent<string>).detail);
+    window.addEventListener(WIZARD_OCCASION_EVENT, onOccasion);
+    return () => window.removeEventListener(WIZARD_OCCASION_EVENT, onOccasion);
+  }, [sheet]);
   /** A tapped choice lights up (burgundy, a short pop) and only then the next card slides in. */
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -277,22 +352,23 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
   const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
-  return <form ref={formRef} className="song-form wizard" id="zamow" onSubmit={submit}>
-    <h2><MusicalNoteIcon /> Stwórz swoją piosenkę</h2>
-    <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
-      {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
-    </div>
+  const progress = <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
+    {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
+  </div>;
+  const canGoBack = step > 0 || editing;
+  function back() {
+    // From the singers or musicians card, back to the gifts first.
+    if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
+    setEditing(false);
+    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : step - 1);
+  }
 
-    <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
+  const body = <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
       {step === 0 && <fieldset>
         <legend>Na jaką okazję?</legend>
         <div className="occasions">
           {shownOccasions.map(({ label, Icon }) => <button type="button" key={label} aria-pressed={occasion === label}
-            onClick={() => pick(() => {
-              setOccasion(label);
-              // A Christmas tile picks the gift and a cheerful song itself.
-              if (CHRISTMAS_OCCASIONS[label]) { setMotif(CHRISTMAS_OCCASIONS[label]); setMood("wesola"); }
-            }, label !== "Inna okazja")}>
+            onClick={() => pick(() => chooseOccasion(label), label !== "Inna okazja")}>
             <span><Icon />{label}</span>
           </button>)}
         </div>
@@ -436,17 +512,56 @@ export function OrderForm({ admin = false }: { admin?: boolean } = {}) {
         {error && <p role="alert">{error}</p>}
         <button className="wine-button" disabled={busy}><MusicalNoteIcon />{admin ? (busy ? "Tworzę film…" : "Utwórz film bez płatności") : busy ? "Tworzę piosenkę…" : "Stwórz piosenkę"}</button>
       </>}
-    </div>
+    </div>;
 
-    {step > 0 && <button type="button" className="wizard-back" onClick={() => {
-      // From the singers or musicians card, back to the gifts first.
-      if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
-      setEditing(false);
-      go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : step - 1);
-    }}>
+  if (sheet) {
+    // The picture: the gift motif once chosen, before that the occasion; the dedication laid over it.
+    const art = wizardArt({ step, motifStep: 5, occasion, customOccasion: customOccasion.trim(), motif, christmasPick, characters: subCard === "characters" });
+    const forWhom = known ? `dla ${known.genitive}` : shownName ? `dla: ${shownName}` : recipientType ? `dla ${RECIPIENT_GENITIVE[recipientType]}` : "";
+    const ageNumber = Number(age);
+    const motifText = isCharacter(motif) ? [...characters, santa].find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
+    const chips = [step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
+    return <form ref={formRef} className="song-form wizard sheet-form" onSubmit={submit} data-step={step}>
+      <div className="sw-top">
+        <button type="button" className="sw-icon" onClick={back} disabled={!canGoBack} aria-label={editing ? "Wróć do podsumowania" : "Wstecz"}><ArrowLeftIcon /></button>
+        <div className="sw-stage">{progress}<p>Krok {step + 1} z {STEPS.length} · {STEPS[step]}</p></div>
+        <button type="button" className="sw-icon" onClick={onClose} aria-label="Zamknij kreator (wybory zostaną zapamiętane)"><XMarkIcon /></button>
+      </div>
+      <div className="sw-visual" data-mood={mood || undefined} aria-hidden="true">
+        <ArtFade src={art} />
+        <div className="sw-dedication">
+          <p className="sw-occasion">{occasion ? occasionText : "Muzyczny prezent"}</p>
+          <p className="sw-title">{forWhom ? `Piosenka ${forWhom}` : "Twoja piosenka"}</p>
+          {!forWhom && <p className="sw-sub">z teledyskiem i osobistą dedykacją</p>}
+          {sender.trim() && <p className="sw-from">{sender.trim()}</p>}
+          {chips.length > 0 && <p className="sw-chips">{chips.map((c) => <span key={c}>{c}</span>)}</p>}
+        </div>
+        {ageNumber > 0 && <span className="sw-age"><b>{ageNumber}</b>{yearsWord(ageNumber)}</span>}
+      </div>
+      <div className="sw-panel" ref={panelRef}>{body}</div>
+      {more && <button type="button" className="sw-more" aria-label="Przewiń w dół"
+        onClick={() => panelRef.current?.scrollBy({ top: panelRef.current.clientHeight * 0.6, behavior: "smooth" })}><ChevronDownIcon /></button>}
+    </form>;
+  }
+
+  return <form ref={formRef} className="song-form wizard" id="zamow" onSubmit={submit}>
+    <h2><MusicalNoteIcon /> Stwórz swoją piosenkę</h2>
+    {progress}
+    {body}
+    {canGoBack && <button type="button" className="wizard-back" onClick={back}>
       <ArrowLeftIcon /> {editing ? "Wróć do podsumowania" : "Wstecz"}
     </button>}
   </form>;
+}
+
+/** The wizard picture: a new one fades in over the one before. */
+function ArtFade({ src }: { src: string }) {
+  const [layers, setLayers] = useState<{ prev: string | null; cur: string }>({ prev: null, cur: src });
+  if (layers.cur !== src) setLayers({ prev: layers.cur, cur: src });
+  return <>
+    {layers.prev && <Image key={layers.prev} className="sw-art" src={layers.prev} alt="" fill sizes="(min-width: 900px) 520px, 100vw" />}
+    <Image key={layers.cur} className="sw-art sw-art-in" src={layers.cur} alt="" fill sizes="(min-width: 900px) 520px, 100vw" priority />
+  </>;
 }
 
 function Row({ label, value, onEdit }: { label: string; value: ReactNode; onEdit: () => void }) {
