@@ -25,7 +25,7 @@ export interface FacebookPublication {
   updated_at: string;
 }
 
-type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "recipientName" | "occasionType" | "youtubeResult" | "youtubeShortResult"> & { songTitle?: string; daily?: { title: string; tip?: string } };
+type FacebookOrder = Pick<OrderRecord, "paymentStatus" | "allowPublicDistribution" | "facebookConsentVersion" | "productionState" | "assets" | "recipientName" | "occasionType" | "youtubeResult" | "youtubeShortResult"> & Partial<Pick<OrderRecord, "freeSong">> & { songTitle?: string; daily?: { title: string; tip?: string } };
 
 function db() {
   const supabase = getSupabaseAdmin();
@@ -56,6 +56,7 @@ async function loadFacebookOrder(orderId: string): Promise<FacebookOrder | null>
     youtubeResult: production.parameters_json?.youtubeResult,
     youtubeShortResult: production.parameters_json?.youtubeShortResult,
     songTitle: production.parameters_json?.lyricsResult?.title,
+    freeSong: production.parameters_json?.freeSong,
     daily: production.parameters_json?.freeSong?.daily
       ? { title: production.parameters_json.freeSong.title, tip: production.parameters_json.freeSong.daily.tip }
       : undefined,
