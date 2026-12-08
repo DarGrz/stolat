@@ -15,7 +15,7 @@ import { playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, us
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
-import { getAlignedWords, getBackupMusicProvider, getMusicProvider, musicProviderFor, type MusicJobResult, type MusicSubmitInput } from "@/services/music/music-service";
+import { ALIGNED_PROVIDERS, getAlignedWords, getBackupMusicProviders, getMusicProvider, musicProviderFor, type AlignedProvider, type MusicJobResult, type MusicSubmitInput } from "@/services/music/music-service";
 import {
   animateGraphic,
   generateGraphic,
@@ -278,7 +278,8 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
 
 /**
  * Orders the music from the first provider (Kie); when it is down or refuses (e.g. its domain
- * unreachable, out of credits), from the backup (MusicAPI) with the same lyrics and style.
+ * unreachable, out of credits), from the backups in turn (sunoapi.org, then MusicAPI) with the
+ * same lyrics and style.
  */
 async function submitMusic(provider: ReturnType<typeof getMusicProvider>, request: MusicSubmitInput): Promise<MusicJobResult> {
   let job: MusicJobResult;
@@ -288,12 +289,19 @@ async function submitMusic(provider: ReturnType<typeof getMusicProvider>, reques
     job = { provider: provider.name, providerJobId: "", status: "failed", estimatedCostUsd: 0, licenseVersion: "", error: err instanceof Error ? err.message : String(err) };
   }
   if (job.status !== "failed") return job;
-  const backup = getBackupMusicProvider(provider);
-  if (!backup) throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
-  console.warn(`[music] ${request.orderId}: ${provider.name} failed (${job.error}); ordering from ${backup.name}.`);
-  const second = await backup.submit(request);
-  if (second.status === "failed") throw new Error(`${job.error || provider.name}; ${second.error || backup.name}`);
-  return second;
+  const errors = [job.error || provider.name];
+  for (const backup of getBackupMusicProviders(provider)) {
+    console.warn(`[music] ${request.orderId}: ${errors.at(-1)}; ordering from ${backup.name}.`);
+    let next: MusicJobResult;
+    try {
+      next = await backup.submit(request);
+    } catch (err) {
+      next = { provider: backup.name, providerJobId: "", status: "failed", estimatedCostUsd: 0, licenseVersion: "", error: err instanceof Error ? err.message : String(err) };
+    }
+    if (next.status !== "failed") return next;
+    errors.push(next.error || backup.name);
+  }
+  throw new Error(errors.join("; ") || "Zlecenie muzyki nie powiodło się.");
 }
 
 /** Saves the order between sub-steps. The song preview (song-preview.ts) passes a careful one. */
@@ -440,6 +448,9 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   if (job.provider === "musicapi") {
     const credits = PRICES.musicApiCreditsPerSong();
     addCost(order, { step: "music", provider: "musicapi", model: cfg.models.music, credits, usd: credits * PRICES.musicApiUsdPerCredit() });
+  } else if (job.provider === "sunoapi") {
+    const credits = PRICES.sunoApiCreditsPerSong();
+    addCost(order, { step: "music", provider: "sunoapi", model: cfg.models.music, credits, usd: credits * PRICES.sunoApiUsdPerCredit() });
   } else {
     const credits = PRICES.kieCreditsPerSong();
     addCost(order, { step: "music", provider: "kie", model: cfg.models.music, credits, usd: credits * PRICES.kieUsdPerCredit() });
@@ -943,8 +954,8 @@ export async function musicReady(order: OrderRecord, persist: Persist = (o) => o
   const tracks = status.tracks ?? [];
   await Promise.all(
     tracks.map(async (t) => {
-      if (job.provider !== "kie" && job.provider !== "musicapi") return;
-      t.alignedWords = await getAlignedWords(job.providerJobId, t.providerTrackId, job.provider);
+      if (!ALIGNED_PROVIDERS.includes(job.provider)) return;
+      t.alignedWords = await getAlignedWords(job.providerJobId, t.providerTrackId, job.provider as AlignedProvider);
       if (t.alignedWords) t.vocalStartSeconds = Math.round(t.alignedWords[0].startS * 100) / 100;
     })
   );

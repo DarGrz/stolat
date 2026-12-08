@@ -81,7 +81,7 @@ export default function PrivacyPage() {
             <li><strong>Meta Platforms</strong> — publikacja teledysku i jego fragmentów na Facebooku oraz fragmentów na Instagramie,</li>
             <li><strong>TikTok</strong> — publikacja fragmentów teledysku na profilu StoLatCi.pl w serwisie TikTok,</li>
             <li><strong>Post for Me</strong> — przekazanie fragmentów teledysku do publikacji w serwisie TikTok,</li>
-            <li><strong>Kie.ai</strong> oraz zapasowo <strong>MusicAPI.ai</strong> — generowanie muzyki,</li>
+            <li><strong>Kie.ai</strong> oraz zapasowo <strong>sunoapi.org</strong> i <strong>MusicAPI.ai</strong> — generowanie muzyki,</li>
             <li><strong>Railway Corp.</strong> — renderowanie wideo,</li>
             <li><strong>LH.pl sp. z o.o.</strong> — wysyłka wiadomości e-mail,</li>
             <li>dostawcy systemu do wystawiania dokumentów sprzedaży oraz podmioty świadczące usługi księgowe,</li>

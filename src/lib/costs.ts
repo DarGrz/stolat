@@ -27,6 +27,9 @@ export const PRICES = {
   /** Kie.ai / Suno — credits per song and USD per credit. */
   kieCreditsPerSong: () => num("PRICE_KIE_CREDITS_PER_SONG", 12),
   kieUsdPerCredit: () => num("PRICE_KIE_USD_PER_CREDIT", 0.005),
+  /** sunoapi.org (first backup, Kie's API) — 12.5 credits per song (two variants), $5 for 1000 credits. */
+  sunoApiCreditsPerSong: () => num("PRICE_SUNOAPI_CREDITS_PER_SONG", 12.5),
+  sunoApiUsdPerCredit: () => num("PRICE_SUNOAPI_USD_PER_CREDIT", 0.005),
   /** MusicAPI.ai (backup for Kie) — 20 credits per task (two variants); 1200 credits for $19. */
   musicApiCreditsPerSong: () => num("PRICE_MUSICAPI_CREDITS_PER_SONG", 20),
   musicApiUsdPerCredit: () => num("PRICE_MUSICAPI_USD_PER_CREDIT", 19 / 1200),

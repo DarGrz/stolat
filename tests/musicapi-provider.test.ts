@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clipList, getAlignedWords, getBackupMusicProvider, KieMusicProvider, MusicApiProvider, musicProviderFor } from "@/services/music/music-service";
+import { clipList, getAlignedWords, getBackupMusicProviders, KieMusicProvider, MusicApiProvider, musicProviderFor } from "@/services/music/music-service";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -57,14 +57,43 @@ describe("MusicAPI provider", () => {
     expect(await getAlignedWords("t", "clip", "musicapi")).toEqual([{ word: "\nSto", startS: 0.6, endS: 0.9 }, { word: " lat", startS: 1, endS: 1.2 }]);
   });
 
-  it("is the backup for Kie only when its key is set, and a job is checked where it was made", () => {
+  it("backs Kie up with sunoapi.org, then MusicAPI, and checks a job where it was made", () => {
+    vi.stubEnv("SUNO_ORG_API_KEY", "");
     vi.stubEnv("MUSICAPI_AI_KEY", "");
-    expect(getBackupMusicProvider(new KieMusicProvider("x"))).toBeNull();
+    expect(getBackupMusicProviders(new KieMusicProvider("x"))).toEqual([]);
+    vi.stubEnv("SUNO_ORG_API_KEY", "s");
     vi.stubEnv("MUSICAPI_AI_KEY", "k");
     vi.stubEnv("KIE_API_KEY", "x");
-    expect(getBackupMusicProvider(new KieMusicProvider("x"))?.name).toBe("musicapi");
-    expect(getBackupMusicProvider(new MusicApiProvider("k"))).toBeNull();
+    expect(getBackupMusicProviders(new KieMusicProvider("x")).map((p) => p.name)).toEqual(["sunoapi", "musicapi"]);
+    expect(getBackupMusicProviders(new KieMusicProvider("s", "sunoapi")).map((p) => p.name)).toEqual(["musicapi"]);
     expect(musicProviderFor("musicapi").name).toBe("musicapi");
+    expect(musicProviderFor("sunoapi").name).toBe("sunoapi");
     expect(musicProviderFor("kie").name).toBe("kie");
+  });
+});
+
+describe("sunoapi.org (Kie's API)", () => {
+  it("orders at sunoapi.org and reads its snake_case audio links", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(json(200, { code: 200, msg: "success", data: { taskId: "t-9" } }))
+      .mockResolvedValueOnce(json(200, { code: 200, data: { status: "SUCCESS", response: { sunoData: [{ id: "a", audio_url: "https://f/a.mp3", duration: 150.2 }] } } }));
+    vi.stubGlobal("fetch", fetch);
+    const p = new KieMusicProvider("s", "sunoapi");
+    expect(await p.submit({ orderId: "o", title: "t", lyrics: "l", musicPrompt: "p" })).toMatchObject({ provider: "sunoapi", providerJobId: "t-9", status: "queued" });
+    expect(fetch.mock.calls[0][0]).toBe("https://api.sunoapi.org/api/v1/generate");
+    const done = await p.getStatus("t-9");
+    expect(done).toMatchObject({ provider: "sunoapi", status: "completed", audioUrl: "https://f/a.mp3" });
+  });
+
+  it("treats an error in an HTTP 200 answer as a failed order (so the next provider is tried)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, { code: 429, msg: "credits insufficient" })));
+    const job = await new KieMusicProvider("x").submit({ orderId: "o", title: "t", lyrics: "l", musicPrompt: "p" });
+    expect(job.status).toBe("failed");
+    expect(job.error).toContain("credits insufficient");
+  });
+
+  it("ends a task that failed with any *_FAILED or *_ERROR status", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, { code: 200, data: { status: "SENSITIVE_WORD_ERROR" } })));
+    expect((await new KieMusicProvider("s", "sunoapi").getStatus("t")).status).toBe("failed");
   });
 });

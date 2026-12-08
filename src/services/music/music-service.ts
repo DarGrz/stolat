@@ -30,7 +30,7 @@ export interface MusicTrackVariant {
 }
 
 export interface MusicJobResult {
-  provider: "mock" | "suno" | "kie" | "musicapi" | "lyria";
+  provider: "mock" | "suno" | "kie" | "sunoapi" | "musicapi" | "lyria";
   providerJobId: string;
   status: "queued" | "processing" | "completed" | "failed";
   audioUrl?: string;
@@ -249,16 +249,23 @@ export class SunoProvider implements MusicProviderAdapter {
   }
 }
 
-export class KieMusicProvider implements MusicProviderAdapter {
-  readonly name = "kie" as const;
-  private readonly apiKey: string;
+/** Kie's API, also served by sunoapi.org (the same backend and format, its own key and credits). */
+const KIE_HOSTS = { kie: "https://api.kie.ai", sunoapi: "https://api.sunoapi.org" } as const;
 
-  constructor(apiKey: string) {
-    this.apiKey = apiKey;
+export class KieMusicProvider implements MusicProviderAdapter {
+  readonly name: "kie" | "sunoapi";
+  private readonly apiKey: string;
+  private readonly base: string;
+
+  constructor(apiKey: string, name: "kie" | "sunoapi" = "kie") {
+    this.apiKey = apiKey.trim();
+    this.name = name;
+    this.base = KIE_HOSTS[name];
   }
 
   async submit(input: MusicSubmitInput): Promise<MusicJobResult> {
-    const response = await fetch("https://api.kie.ai/api/v1/generate", {
+    const label = this.name === "kie" ? "Kie" : "sunoapi.org";
+    const response = await fetch(`${this.base}/api/v1/generate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -276,21 +283,22 @@ export class KieMusicProvider implements MusicProviderAdapter {
       }),
     });
 
-    if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { code?: number; msg?: string; data?: { taskId?: string } };
+    // An error comes as HTTP 200 too (e.g. no credits: code 429 in the body): no task, failed.
+    if (!response.ok || !data.data?.taskId) {
       return {
-        provider: "kie",
-        providerJobId: `kie-err-${input.orderId}`,
+        provider: this.name,
+        providerJobId: `${this.name}-err-${input.orderId}`,
         status: "failed",
         estimatedCostUsd: 0,
         licenseVersion: "kie-api-v1",
-        error: `Kie HTTP ${response.status}`,
+        error: `${label} HTTP ${response.status}${data.code && data.code !== 200 ? ` (${data.code}: ${data.msg ?? ""})` : ""}`,
       };
     }
 
-    const data = (await response.json()) as { data?: { taskId?: string } };
     return {
-      provider: "kie",
-      providerJobId: data.data?.taskId || `kie-${input.orderId}`,
+      provider: this.name,
+      providerJobId: data.data.taskId,
       status: "queued",
       estimatedCostUsd: 0.06,
       licenseVersion: "kie-api-v1",
@@ -299,7 +307,7 @@ export class KieMusicProvider implements MusicProviderAdapter {
 
   async getStatus(providerJobId: string): Promise<MusicJobResult> {
     const response = await fetch(
-      `https://api.kie.ai/api/v1/generate/record-info?taskId=${encodeURIComponent(providerJobId)}`,
+      `${this.base}/api/v1/generate/record-info?taskId=${encodeURIComponent(providerJobId)}`,
       {
         headers: { Authorization: `Bearer ${this.apiKey}` },
       }
@@ -307,12 +315,12 @@ export class KieMusicProvider implements MusicProviderAdapter {
 
     if (!response.ok) {
       return {
-        provider: "kie",
+        provider: this.name,
         providerJobId,
         status: "failed",
         estimatedCostUsd: 0,
         licenseVersion: "kie-api-v1",
-        error: `Kie status HTTP ${response.status}`,
+        error: `${this.name === "kie" ? "Kie" : "sunoapi.org"} status HTTP ${response.status}`,
       };
     }
 
@@ -320,7 +328,7 @@ export class KieMusicProvider implements MusicProviderAdapter {
       data?: {
         status?: string;
         response?: {
-          sunoData?: Array<{ id?: string; audioUrl?: string; duration?: number }>;
+          sunoData?: Array<{ id?: string; audioUrl?: string; audio_url?: string; duration?: number }>;
         };
       };
     };
@@ -328,10 +336,10 @@ export class KieMusicProvider implements MusicProviderAdapter {
     const sunoItems = data.data?.response?.sunoData ?? [];
 
     const tracks: MusicTrackVariant[] = sunoItems
-      .filter((item) => Boolean(item.audioUrl))
+      .filter((item) => Boolean(item.audioUrl || item.audio_url))
       .map((item, idx) => ({
         providerTrackId: item.id || `${providerJobId}-${idx + 1}`,
-        audioUrl: item.audioUrl as string,
+        audioUrl: (item.audioUrl || item.audio_url) as string,
         durationSeconds: typeof item.duration === "number" ? Math.round(item.duration) : undefined,
         qc: evaluateAudioQuality({
           durationSeconds: typeof item.duration === "number" ? Math.round(item.duration) : undefined,
@@ -342,9 +350,10 @@ export class KieMusicProvider implements MusicProviderAdapter {
     const audioUrl = tracks[recommendedTrackIndex]?.audioUrl;
 
     return {
-      provider: "kie",
+      provider: this.name,
       providerJobId,
-      status: rawStatus === "SUCCESS" ? "completed" : rawStatus === "FAILED" ? "failed" : "processing",
+      // FAILED, CREATE_TASK_FAILED, GENERATE_AUDIO_FAILED, SENSITIVE_WORD_ERROR… end the task.
+      status: rawStatus === "SUCCESS" ? "completed" : rawStatus && /FAILED|ERROR/.test(rawStatus) ? "failed" : "processing",
       audioUrl,
       tracks,
       recommendedTrackIndex,
@@ -454,40 +463,44 @@ export class MusicApiProvider implements MusicProviderAdapter {
   }
 }
 
-/** Kie, when its key is set; MusicAPI as the backup (MUSIC_PROVIDER=musicapi makes it the first). */
+/** Kie, when its key is set; then sunoapi.org and MusicAPI as backups (MUSIC_PROVIDER picks the first). */
 export function getMusicProvider(): MusicProviderAdapter {
   // Default to Kie when its key is configured — "mock" must be chosen explicitly.
-  const mode = (process.env.MUSIC_PROVIDER || (process.env.KIE_API_KEY ? "kie" : process.env.MUSICAPI_AI_KEY ? "musicapi" : "mock")).toLowerCase();
+  const mode = (process.env.MUSIC_PROVIDER
+    || (process.env.KIE_API_KEY ? "kie" : process.env.SUNO_ORG_API_KEY ? "sunoapi" : process.env.MUSICAPI_AI_KEY ? "musicapi" : "mock")).toLowerCase();
 
   if (mode === "suno" && process.env.SUNO_API_BASE_URL && process.env.SUNO_API_KEY) {
     return new SunoProvider(process.env.SUNO_API_BASE_URL, process.env.SUNO_API_KEY);
   }
-
-  if (mode === "kie" && process.env.KIE_API_KEY) {
-    return new KieMusicProvider(process.env.KIE_API_KEY);
-  }
-
-  if (mode === "musicapi" && process.env.MUSICAPI_AI_KEY) {
-    return new MusicApiProvider(process.env.MUSICAPI_AI_KEY);
-  }
-
+  if (mode === "kie" && process.env.KIE_API_KEY) return new KieMusicProvider(process.env.KIE_API_KEY);
+  if (mode === "sunoapi" && process.env.SUNO_ORG_API_KEY) return new KieMusicProvider(process.env.SUNO_ORG_API_KEY, "sunoapi");
+  if (mode === "musicapi" && process.env.MUSICAPI_AI_KEY) return new MusicApiProvider(process.env.MUSICAPI_AI_KEY);
   return new MockMusicProvider();
 }
 
-/** The backup music provider, when the first one is Kie and MusicAPI's key is set. */
-export function getBackupMusicProvider(primary: MusicProviderAdapter): MusicProviderAdapter | null {
-  return primary.name !== "musicapi" && process.env.MUSICAPI_AI_KEY ? new MusicApiProvider(process.env.MUSICAPI_AI_KEY) : null;
+/** The backups to try, in order, when the first provider fails: sunoapi.org, then MusicAPI. */
+export function getBackupMusicProviders(primary: MusicProviderAdapter): MusicProviderAdapter[] {
+  if (primary.name === "mock") return [];
+  const backups: MusicProviderAdapter[] = [];
+  if (primary.name !== "sunoapi" && process.env.SUNO_ORG_API_KEY) backups.push(new KieMusicProvider(process.env.SUNO_ORG_API_KEY, "sunoapi"));
+  if (primary.name !== "musicapi" && process.env.MUSICAPI_AI_KEY) backups.push(new MusicApiProvider(process.env.MUSICAPI_AI_KEY));
+  return backups;
 }
 
 /** The provider that made a job (its status must be asked there, whatever is first now). */
 export function musicProviderFor(name: MusicJobResult["provider"]): MusicProviderAdapter {
   if (name === "musicapi" && process.env.MUSICAPI_AI_KEY) return new MusicApiProvider(process.env.MUSICAPI_AI_KEY);
+  if (name === "sunoapi" && process.env.SUNO_ORG_API_KEY) return new KieMusicProvider(process.env.SUNO_ORG_API_KEY, "sunoapi");
   if (name === "kie" && process.env.KIE_API_KEY) return new KieMusicProvider(process.env.KIE_API_KEY);
   return getMusicProvider();
 }
 
-/** Word timing in Kie's shape, from Kie or MusicAPI (both pass on Suno's alignment). */
-async function fetchAlignment(provider: "kie" | "musicapi", taskId: string, audioId: string): Promise<Array<Partial<TimedWord> & { success?: boolean }>> {
+/** Providers that give word timing (karaoke subtitles). */
+export type AlignedProvider = "kie" | "sunoapi" | "musicapi";
+export const ALIGNED_PROVIDERS: readonly string[] = ["kie", "sunoapi", "musicapi"];
+
+/** Word timing in Kie's shape, from Kie, sunoapi.org or MusicAPI (both pass on Suno's alignment). */
+async function fetchAlignment(provider: AlignedProvider, taskId: string, audioId: string): Promise<Array<Partial<TimedWord> & { success?: boolean }>> {
   if (provider === "musicapi") {
     const key = process.env.MUSICAPI_AI_KEY?.trim();
     if (!key) throw new Error("Brak klucza MusicAPI do synchronizacji tekstu.");
@@ -513,9 +526,9 @@ async function fetchAlignment(provider: "kie" | "musicapi", taskId: string, audi
     }
     throw lastError;
   }
-  const key = process.env.KIE_API_KEY;
-  if (!key) throw new Error("Brak klucza Kie do synchronizacji tekstu.");
-  const res = await fetch("https://api.kie.ai/api/v1/generate/get-timestamped-lyrics", {
+  const key = (provider === "sunoapi" ? process.env.SUNO_ORG_API_KEY : process.env.KIE_API_KEY)?.trim();
+  if (!key) throw new Error(`Brak klucza ${provider} do synchronizacji tekstu.`);
+  const res = await fetch(`${KIE_HOSTS[provider]}/api/v1/generate/get-timestamped-lyrics`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({ taskId, audioId }),
@@ -530,7 +543,7 @@ async function fetchAlignment(provider: "kie" | "musicapi", taskId: string, audi
   return body.data.alignedWords;
 }
 
-export async function getAlignedWords(taskId: string, audioId: string, provider: "kie" | "musicapi" = "kie"): Promise<TimedWord[] | undefined> {
+export async function getAlignedWords(taskId: string, audioId: string, provider: AlignedProvider = "kie"): Promise<TimedWord[] | undefined> {
   try {
     const words: TimedWord[] = [];
     for (const token of await fetchAlignment(provider, taskId, audioId)) {

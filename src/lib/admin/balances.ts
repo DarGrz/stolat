@@ -46,9 +46,20 @@ function kie() {
   });
 }
 
+/** sunoapi.org (first backup for Kie): credits left (12.5 per song). */
+function sunoApi() {
+  return safe("sunoapi.org (muzyka zapas 1)", "https://sunoapi.org/", async () => {
+    const key = process.env.SUNO_ORG_API_KEY?.trim();
+    if (!key) return { error: "Brak klucza SUNO_ORG_API_KEY." };
+    const body = (await getJson("https://api.sunoapi.org/api/v1/generate/credit", { Authorization: `Bearer ${key}` })) as { code?: number; data?: number; msg?: string };
+    if (typeof body.data !== "number") throw new Error(body.msg || "Nieznana odpowiedź.");
+    return { value: `${body.data.toLocaleString("pl-PL")} kredytów`, detail: `ok. ${Math.floor(body.data / 12.5)} piosenek`, low: body.data < 150 };
+  });
+}
+
 /** MusicAPI.ai (backup music): credits left (20 per song with two variants). */
 function musicApi() {
-  return safe("MusicAPI (muzyka zapas)", "https://musicapi.ai/dashboard", async () => {
+  return safe("MusicAPI (muzyka zapas 2)", "https://musicapi.ai/dashboard", async () => {
     const key = process.env.MUSICAPI_AI_KEY?.trim();
     if (!key) return { error: "Brak klucza MUSICAPI_AI_KEY." };
     const body = (await getJson("https://api.musicapi.ai/api/v1/get-credits", { Authorization: `Bearer ${key}` })) as { credits?: number; extra_credits?: number };
@@ -144,6 +155,6 @@ async function spend(): Promise<Balance[]> {
 
 /** Every provider's account, read in parallel (each at most a few seconds). */
 export async function readBalances(): Promise<Balance[]> {
-  const [accounts, spent] = await Promise.all([Promise.all([kie(), musicApi(), fal(), elevenLabs(), stripe(), payu()]), spend()]);
+  const [accounts, spent] = await Promise.all([Promise.all([kie(), sunoApi(), musicApi(), fal(), elevenLabs(), stripe(), payu()]), spend()]);
   return [...accounts, ...spent];
 }
