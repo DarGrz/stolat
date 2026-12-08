@@ -46,6 +46,18 @@ function kie() {
   });
 }
 
+/** MusicAPI.ai (backup music): credits left (20 per song with two variants). */
+function musicApi() {
+  return safe("MusicAPI (muzyka zapas)", "https://musicapi.ai/dashboard", async () => {
+    const key = process.env.MUSICAPI_AI_KEY?.trim();
+    if (!key) return { error: "Brak klucza MUSICAPI_AI_KEY." };
+    const body = (await getJson("https://api.musicapi.ai/api/v1/get-credits", { Authorization: `Bearer ${key}` })) as { credits?: number; extra_credits?: number };
+    if (typeof body.credits !== "number") throw new Error("Nieznana odpowiedź.");
+    const total = body.credits + (body.extra_credits ?? 0);
+    return { value: `${total.toLocaleString("pl-PL")} kredytów`, detail: `ok. ${Math.floor(total / 20)} piosenek`, low: total < 200 };
+  });
+}
+
 /** fal.ai: prepaid balance. */
 function fal() {
   return safe("fal.ai", "https://fal.ai/dashboard/billing", async () => {
@@ -132,6 +144,6 @@ async function spend(): Promise<Balance[]> {
 
 /** Every provider's account, read in parallel (each at most a few seconds). */
 export async function readBalances(): Promise<Balance[]> {
-  const [accounts, spent] = await Promise.all([Promise.all([kie(), fal(), elevenLabs(), stripe(), payu()]), spend()]);
+  const [accounts, spent] = await Promise.all([Promise.all([kie(), musicApi(), fal(), elevenLabs(), stripe(), payu()]), spend()]);
   return [...accounts, ...spent];
 }

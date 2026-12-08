@@ -15,7 +15,7 @@ import { playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, us
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
-import { getMusicProvider, getAlignedWords } from "@/services/music/music-service";
+import { getAlignedWords, getBackupMusicProvider, getMusicProvider, musicProviderFor, type MusicJobResult, type MusicSubmitInput } from "@/services/music/music-service";
 import {
   animateGraphic,
   generateGraphic,
@@ -276,6 +276,26 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
   await save(order, "lyrics_ready", await lyricsAndMusic(order, cfg, (o) => orderStore.saveAsync(o).then(() => undefined)));
 }
 
+/**
+ * Orders the music from the first provider (Kie); when it is down or refuses (e.g. its domain
+ * unreachable, out of credits), from the backup (MusicAPI) with the same lyrics and style.
+ */
+async function submitMusic(provider: ReturnType<typeof getMusicProvider>, request: MusicSubmitInput): Promise<MusicJobResult> {
+  let job: MusicJobResult;
+  try {
+    job = await provider.submit(request);
+  } catch (err) {
+    job = { provider: provider.name, providerJobId: "", status: "failed", estimatedCostUsd: 0, licenseVersion: "", error: err instanceof Error ? err.message : String(err) };
+  }
+  if (job.status !== "failed") return job;
+  const backup = getBackupMusicProvider(provider);
+  if (!backup) throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
+  console.warn(`[music] ${request.orderId}: ${provider.name} failed (${job.error}); ordering from ${backup.name}.`);
+  const second = await backup.submit(request);
+  if (second.status === "failed") throw new Error(`${job.error || provider.name}; ${second.error || backup.name}`);
+  return second;
+}
+
 /** Saves the order between sub-steps. The song preview (song-preview.ts) passes a careful one. */
 export type Persist = (order: OrderRecord) => Promise<void>;
 
@@ -289,7 +309,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   const profile = recipientProfile(cfg, type);
   const provider = getMusicProvider();
   if (provider.name === "mock" && process.env.NODE_ENV === "production") {
-    throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY / MUSIC_PROVIDER=kie).");
+    throw new Error("Brak dostawcy muzyki (ustaw KIE_API_KEY lub MUSICAPI_AI_KEY).");
   }
   // Customer films are made without singers (a clean card looks best). CUSTOMER_PERFORMERS=true
   // draws them like "Losowo" in the admin panel (solo, duet or with a band; the lead is the
@@ -407,7 +427,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     : performance;
   const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order), order.mood);
   const lyrics = order.lyricsResult;
-  const job = await provider.submit({
+  const request: MusicSubmitInput = {
     orderId: order.id,
     title: lyrics.title,
     // A duet: who sings what, so the chorus (shown with moving lips) is sung by both.
@@ -415,10 +435,15 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     musicPrompt: music.style,
     excludeStyles: music.exclude,
     model: cfg.models.music,
-  });
-  if (job.status === "failed") throw new Error(job.error || "Zlecenie muzyki nie powiodło się.");
-  const credits = PRICES.kieCreditsPerSong();
-  addCost(order, { step: "music", provider: "kie", model: cfg.models.music, credits, usd: credits * PRICES.kieUsdPerCredit() });
+  };
+  const job = await submitMusic(provider, request);
+  if (job.provider === "musicapi") {
+    const credits = PRICES.musicApiCreditsPerSong();
+    addCost(order, { step: "music", provider: "musicapi", model: cfg.models.music, credits, usd: credits * PRICES.musicApiUsdPerCredit() });
+  } else {
+    const credits = PRICES.kieCreditsPerSong();
+    addCost(order, { step: "music", provider: "kie", model: cfg.models.music, credits, usd: credits * PRICES.kieUsdPerCredit() });
+  }
 
   return {
     recipientType: type,
@@ -908,7 +933,7 @@ export async function musicReady(order: OrderRecord, persist: Persist = (o) => o
   if (!job) throw new Error("Brak zlecenia muzyki.");
   if (job.audioUrl && job.status === "completed") return true;
 
-  const provider = getMusicProvider();
+  const provider = musicProviderFor(job.provider);
   const status = await provider.getStatus(job.providerJobId);
   if (status.status === "failed") throw new Error(status.error || "Generowanie muzyki nie powiodło się.");
   if (status.status !== "completed" || !status.audioUrl) return false;
@@ -918,8 +943,8 @@ export async function musicReady(order: OrderRecord, persist: Persist = (o) => o
   const tracks = status.tracks ?? [];
   await Promise.all(
     tracks.map(async (t) => {
-      if (job.provider !== "kie") return;
-      t.alignedWords = await getAlignedWords(job.providerJobId, t.providerTrackId);
+      if (job.provider !== "kie" && job.provider !== "musicapi") return;
+      t.alignedWords = await getAlignedWords(job.providerJobId, t.providerTrackId, job.provider);
       if (t.alignedWords) t.vocalStartSeconds = Math.round(t.alignedWords[0].startS * 100) / 100;
     })
   );

@@ -188,7 +188,7 @@ export interface OrderRecord {
     };
   };
   musicJob?: {
-    provider: "mock" | "suno" | "kie" | "lyria";
+    provider: "mock" | "suno" | "kie" | "musicapi" | "lyria";
     providerJobId: string;
     status: string;
     audioUrl?: string;
@@ -262,7 +262,7 @@ export interface OrderRecord {
   costs?: {
     items: Array<{
       step: string;
-      provider: "openai" | "gemini" | "kie" | "youtube";
+      provider: "openai" | "gemini" | "kie" | "musicapi" | "youtube";
       model?: string;
       inputTokens?: number;
       outputTokens?: number;
