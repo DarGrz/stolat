@@ -8,7 +8,7 @@ vi.mock("@/services/openai/openai-service", () => ({ getOpenAI: () => ({}), insp
 
 import {
   RECIPIENT_PROFILES, buildAnimationPrompt, buildGraphicPrompt, buildMusicStyle, buildScenePrompt,
-  dedicationInstructions, performerDescription, recipientProfile, shortCardWish,
+  dedicationInstructions, performerDescription, recipientProfile, shortCardWish, HIGH_VOICE_EXCLUDE, LOW_FEMALE_VOICE,
 } from "@/workflows/production/profiles";
 import { verifyGraphicText, verifySceneAnatomy } from "@/services/visuals/visual-service";
 
@@ -35,8 +35,12 @@ describe("prompts from the database configuration match the previous code exactl
     sceneCases().forEach((c, i) => expect(buildScenePrompt(cfg, c), `case ${i}`).toBe(baseline.scenes[i]));
   });
   it("music styles", () => {
-    musicCases().forEach((c, i) => expect(buildMusicStyle(cfg, RECIPIENT_PROFILES[c.recipient], c.general, c.performance, c.customStyle), `case ${i}`).toEqual(baseline.music[i]));
-    RECIPIENTS.forEach((r, i) => expect(buildMusicStyle(cfg, RECIPIENT_PROFILES[r])).toEqual(baseline.musicDefaultPerformance[i]));
+    // Deliberate change: a woman sings low (a contralto, with high voices excluded).
+    const low = (e: { style: string; exclude: string }) => e.style.includes(cfg.music.voiceFemale)
+      ? { style: e.style.replace(cfg.music.voiceFemale, `${cfg.music.voiceFemale} ${LOW_FEMALE_VOICE}`), exclude: e.exclude.replace(cfg.music.excludeMaleVocals, `${cfg.music.excludeMaleVocals}, ${HIGH_VOICE_EXCLUDE}`) }
+      : e;
+    musicCases().forEach((c, i) => expect(buildMusicStyle(cfg, RECIPIENT_PROFILES[c.recipient], c.general, c.performance, c.customStyle), `case ${i}`).toEqual(low(baseline.music[i])));
+    RECIPIENTS.forEach((r, i) => expect(buildMusicStyle(cfg, RECIPIENT_PROFILES[r])).toEqual(low(baseline.musicDefaultPerformance[i])));
   });
   it("dedications, performers, wishes and recipient wording", () => {
     DEDICATIONS.forEach((d, i) => expect(dedicationInstructions(cfg, d)).toBe(baseline.dedication[i]));

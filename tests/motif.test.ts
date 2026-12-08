@@ -64,7 +64,7 @@ describe("card look by mood", async () => {
     }
   });
 
-  it("cheerful and funny songs keep the current card", () => {
+  it("cheerful and funny songs keep the current card config (a funny plain card has its own prompt)", () => {
     expect(cardStyleFor(cfg.config, "wesola")).toBe(cfg.config);
     expect(cardStyleFor(cfg.config, "zabawna")).toBe(cfg.config);
     expect(cardStyleFor(cfg.config, undefined)).toBe(cfg.config);

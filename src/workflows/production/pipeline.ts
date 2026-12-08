@@ -11,6 +11,7 @@ import { promisify } from "util";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
+import { playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
@@ -404,7 +405,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   const voice = order.freeSong && !performance
     ? { kind: order.freeSong.voice === "duet" ? "duet" as const : "solo" as const, lead: order.freeSong.voice === "male" ? "male" as const : "female" as const }
     : performance;
-  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order));
+  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order), order.mood);
   const lyrics = order.lyricsResult;
   const job = await provider.submit({
     orderId: order.id,
@@ -454,7 +455,7 @@ function performanceFor(order: OrderRecord, orientation: Orientation): OrderReco
   return dropped ? undefined : order.performance;
 }
 
-/** Solemn and moving songs get the classic greeting-card look; the others the YouTube-thumbnail look. */
+/** Solemn and moving songs get the classic greeting-card look; the others the YouTube-thumbnail look (funny and moving songs' plain cards have their own short prompts: card-moods.ts). */
 export function cardStyleFor(cfg: AiConfig, mood: string | undefined): AiConfig {
   if (mood !== "uroczysta" && mood !== "wzruszajaca") return cfg;
   const { horizontal, ...classic } = cfg.cardClassic;
@@ -489,6 +490,11 @@ async function produceGraphic(
   const customScene = order.customPrompts?.graphic
     ?? (order.freeSong ? `A scene that illustrates this song: ${JSON.stringify(order.freeSong.theme)}, in the mood of its music: ${JSON.stringify(order.customPrompts?.music ?? "")}.` : motifScene(order));
   const lineups = order.performance ? [order.performance, undefined] : [undefined];
+  // A funny song: the short party prompt (with a laughing adult when the scene allows one).
+  const playful = usesPlayfulCard(order);
+  const person = playfulPerson(order);
+  // A moving song: the short, calm still-life prompt.
+  const tender = usesTenderCard(order);
   let image: Buffer | undefined;
   for (const performance of lineups) {
     // Plain retries of a performer order get their own seeds; other orders keep the original ones.
@@ -496,13 +502,22 @@ async function produceGraphic(
     for (let attempt = 1; attempt <= cfg.production.cardAttemptsPerLineup; attempt++) {
       // A plain card of a musicians order shows their instruments (not the default cake).
       const scene = !performance && order.performance?.ensemble ? ENSEMBLES[order.performance.ensemble].fallback : customScene;
-      const res = await generateGraphic(
-        cfg,
-        buildGraphicPrompt(cfg, { dedication, seed: `${order.id}:${seedPrefix}:${attempt}`, hobbies: order.hobbies, orientation, performance, customScene: scene, age: order.age }),
-        orientation
-      );
+      const seed = `${order.id}:${seedPrefix}:${attempt}`;
+      // The new looks: a plain card, or one with a band or character (ensemble), never singers.
+      const moodCard = !performance || Boolean(performance.ensemble);
+      const playfulPrompt = !moodCard ? undefined
+        : playful ? playfulCardPrompt(cfg, { dedication, orientation, scene, person: performance ? undefined : person, performance })
+        : tender ? tenderCardPrompt(cfg, { dedication, orientation, scene, performance })
+        : undefined;
+      const res = playfulPrompt
+        ? await generateGraphic(cfg, playfulPrompt, orientation)
+        : await generateGraphic(
+          cfg,
+          buildGraphicPrompt(cfg, { dedication, seed, hobbies: order.hobbies, orientation, performance, customScene: scene, age: order.age }),
+          orientation
+        );
       logUsage(order, step, res.usage);
-      const check = await verifyGraphicText(cfg, res.image, dedication, performance, Boolean(customScene) && scene === customScene);
+      const check = await verifyGraphicText(cfg, res.image, dedication, performance, (Boolean(customScene) && scene === customScene) || Boolean(playful && playfulPrompt && person && !performance));
       logUsage(order, `${step}-check`, check.usage);
       image = res.image;
       if (check.ok) return { image, withPerformers: Boolean(performance) };
@@ -549,7 +564,7 @@ function animationPromptFor(order: OrderRecord, seconds: number, orientation: Or
   return buildAnimationPrompt(cfg, occasionLabel(order), seconds, performanceFor(order, orientation), {
     motion: order.customPrompts?.animation,
     // The customer's own motif may include people (e.g. a couple dancing); keep them moving.
-    peopleAllowed: Boolean(order.customPrompts?.graphic || (order.motif?.kind === "wlasny" && order.motif.text)),
+    peopleAllowed: Boolean(order.customPrompts?.graphic || (order.motif?.kind === "wlasny" && order.motif.text) || playfulPerson(order)),
   });
 }
 

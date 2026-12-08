@@ -105,6 +105,23 @@ export function resolveRecipientType(type: RecipientType | undefined, name: stri
 
 // ─── Music (one consistent style) ───────────────────────────────────────────
 
+/**
+ * Tempo and character by the song's mood, added after the genre (also to an era's sound, so a moving
+ * 1980s song becomes a 1980s ballad). "wesola" keeps the default sound. Not added to an admin's own style.
+ */
+export const MOOD_MUSIC: Record<string, string> = {
+  wzruszajaca: "Slow, emotional ballad, about 70-80 BPM, gentle and heartfelt, warm intimate vocal, soft verses building to a moving, tender chorus.",
+  zabawna: "Upbeat, bouncy and playful, fast tempo about 125-135 BPM, cheeky fun energy, catchy sing-along hooks.",
+  uroczysta: "Majestic and festive, moderate tempo, full rich arrangement, uplifting anthem-like chorus.",
+};
+
+/**
+ * A woman always sings low (owner's choice from samples, 2026-12-08): a deep contralto, added after the
+ * configured female voice, with high voices excluded. Not for a character's own voice (e.g. Santa).
+ */
+export const LOW_FEMALE_VOICE = "Low, deep female contralto: a dark, warm, slightly husky chest voice in a low register, like a soulful contralto singer; never high, bright, girly or thin.";
+export const HIGH_VOICE_EXCLUDE = "soprano, high-pitched female vocals, falsetto, head voice, girly voice";
+
 /** What an era song must not sound like (the usual party arrangement and modern production). */
 const ERA_EXCLUDE = "violin, strings, orchestra, accordion, disco polo, polka, folk, brass section, EDM, trap, autotune, modern pop production, rap, sad ballad";
 
@@ -117,6 +134,8 @@ export function buildMusicStyle(
   customStyle?: string,
   /** A Christmas song (isChristmasSong): festive genre and the Christmas characters' arrangement. */
   christmas = false,
+  /** The song's mood: its tempo and character (MOOD_MUSIC). */
+  mood?: string,
 ): { style: string; exclude: string } {
   const m = cfg.music;
   const ensemble = ensembleSpec(performance);
@@ -125,7 +144,8 @@ export function buildMusicStyle(
       ? m.voiceDuet
       : performance.lead === "male"
         ? m.voiceMale
-        : m.voiceFemale);
+        : `${m.voiceFemale} ${LOW_FEMALE_VOICE}`);
+  const lowFemale = !ensemble?.voice && performance.kind !== "duet" && performance.lead !== "male";
   // An era (Lata 60/80) is the whole sound: its music replaces the default pop and disco-polo genre,
   // so nothing of the usual party arrangement (strings, accordion) leaks in.
   const era = !customStyle?.trim() && ensemble?.era ? ensemble.music : "";
@@ -135,9 +155,10 @@ export function buildMusicStyle(
     ? customStyle.trim()
     : era || (christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${m.groove}`);
   return {
-    style: `${m.vocalsStart} ${genre} ${voice} ${accompaniment}`.trim(),
+    style: `${m.vocalsStart} ${genre} ${customStyle?.trim() ? "" : MOOD_MUSIC[mood ?? ""] ?? ""} ${voice} ${accompaniment}`.replace(/\s+/g, " ").trim(),
     exclude: [
       ...(performance.kind === "duet" ? [] : [performance.lead === "male" ? m.excludeFemaleVocals : m.excludeMaleVocals]),
+      ...(lowFemale ? [HIGH_VOICE_EXCLUDE] : []),
       m.excludeIntro,
       // A custom style may ask for any genre — only keep the genre exclusions for the default.
       ...(customStyle?.trim() ? [] : era ? [ERA_EXCLUDE] : [m.excludeGenres]),

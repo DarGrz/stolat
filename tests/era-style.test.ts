@@ -24,3 +24,28 @@ describe("era styles (Lata 60/80)", () => {
     expect(style).not.toContain(cfg.music.groove);
   });
 });
+
+describe("music by mood", () => {
+  it("a moving era song becomes a ballad; the cheerful default is unchanged", () => {
+    const perf = { kind: "orchestra", lead: "male", ensemble: "lata80" } as Performance;
+    const moving = buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, perf, undefined, false, "wzruszajaca").style;
+    expect(moving).toContain("Stratocaster");
+    expect(moving).toContain("ballad");
+    expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, perf, undefined, false, "wesola"))
+      .toEqual(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, perf));
+    expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, undefined, false, "zabawna").style).toContain("playful");
+  });
+
+  it("an admin's own style gets no mood text", () => {
+    expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, "jazz trio", false, "wzruszajaca").style).not.toContain("ballad");
+  });
+});
+
+describe("era voice", () => {
+  it("the eras are always sung by a man, also for a male recipient", async () => {
+    const { performanceForMotif } = await import("@/lib/motif-performance");
+    expect(performanceForMotif("lata80", "brat")?.lead).toBe("male");
+    expect(performanceForMotif("lata60", "partner")?.lead).toBe("male");
+    expect(performanceForMotif("lata80", "mama")?.lead).toBe("male");
+  });
+});
