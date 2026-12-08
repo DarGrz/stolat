@@ -13,6 +13,8 @@ import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-sessio
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
 import { performanceForMotif } from "@/lib/motif-performance";
 import { getOfferedConcertMode } from "@/lib/concert-option";
+import { emailDomainAcceptsMail } from "@/lib/email/domain-check";
+import { suggestEmail } from "@/lib/email/typos";
 
 function cookie(request: Request, name: string): string | undefined {
   const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -54,6 +56,17 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+    }
+    // A domain that takes no mail ("jan@gmajl.pl"): the film would never reach the customer.
+    if (!(await emailDomainAcceptsMail(input.email))) {
+      const suggestion = suggestEmail(input.email);
+      return NextResponse.json(
+        { error: suggestion
+          ? `Adres e-mail ${input.email} nie istnieje. Czy chodziło Ci o ${suggestion}?`
+          : `Domena adresu ${input.email} nie przyjmuje poczty. Sprawdź, czy adres e-mail jest poprawny.`,
+          field: "email", suggestion },
+        { status: 400 }
+      );
     }
     // "Koncert Życzeń" paused from the panel (too many songs waiting) or the live stream is off.
     if (input.concert && (await getOfferedConcertMode().catch(() => "hidden")) !== "open") {

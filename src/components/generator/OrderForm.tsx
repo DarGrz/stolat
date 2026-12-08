@@ -9,6 +9,7 @@ import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, genderOfName, lookupName } from "@/lib/names";
 import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
+import { suggestEmail } from "@/lib/email/typos";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
@@ -186,6 +187,12 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   /** The singers or musicians card of the gift step is open. */
   const [subCard, setSubCard] = useState<SubCard>("");
   const [email, setEmail] = useState("");
+  /** The customer left the e-mail field (the typo hint shows only then, not while typing). */
+  const [emailLeft, setEmailLeft] = useState(false);
+  /** The address the customer kept despite the hint ("Nie, adres jest dobry"). */
+  const [emailKept, setEmailKept] = useState("");
+  /** "jan@gmial.com" → "jan@gmail.com": asked once, never blocks. */
+  const emailTypo = !admin && emailLeft && email.trim() !== emailKept ? suggestEmail(email) : null;
   const [terms, setTerms] = useState(false);
   /** Optional: the film on our YouTube and Facebook and its fragments on social media. */
   const [social, setSocial] = useState(false);
@@ -311,6 +318,12 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       // "Ali", "krzyska" → the name as it is written ("Ala", "Krzysiek").
       if (step === 2 && known) setName(known.nominative);
       return next();
+    }
+    // A likely typo in the e-mail: ask about it before the payment, once.
+    if (!admin && suggestEmail(email) && email.trim() !== emailKept) {
+      setEmailLeft(true);
+      document.getElementById("order-email")?.focus();
+      return;
     }
     const custom = occasion === "Inna okazja" ? customOccasion.trim() : occasion === "Bez okazji" ? "" : occasionName;
     const occasionType = occasion === "Urodziny" ? "urodziny" : custom.toLowerCase() === "imieniny" ? "imieniny" : "custom";
@@ -543,10 +556,17 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           </span>
         </label>}
         <label>Twój adres e-mail *
-          <input type="email" autoComplete="email" required maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
+          <input id="order-email" type="email" autoComplete="email" required maxLength={160} value={email}
+            onChange={(e) => { setEmail(e.target.value); setEmailLeft(false); }} onBlur={() => setEmailLeft(true)}
+            aria-describedby={emailTypo ? "email-typo" : undefined}
             placeholder="Tu wyślemy link do teledysku" />
           <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy jedno przypomnienie z linkiem do płatności.</small>
         </label>
+        {emailTypo && <div id="email-typo" className="email-typo" role="alert">
+          <span>Czy chodziło Ci o <b>{emailTypo}</b>?</span>
+          <button type="button" onClick={() => { setEmail(emailTypo); setEmailKept(emailTypo); setError(""); }}>Tak, popraw</button>
+          <button type="button" className="keep" onClick={() => setEmailKept(email.trim())}>Nie, adres jest dobry</button>
+        </div>}
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
