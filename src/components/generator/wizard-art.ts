@@ -22,11 +22,13 @@ const OCCASION_ART: Record<string, string> = {
 };
 
 const SINGERS = ["mezczyzna", "kobieta", "duet", "zespol"];
+/** Motifs with a picture of their own; other musicians share "muzycy". */
+const MOTIF_ART = new Set(["tort", "balony", "niespodzianka", "choinka", "mikolaj", "lata80", "lata60"]);
 
 function motifArt(motif: string): string | null {
   if (!motif) return null;
-  if (["tort", "balony", "niespodzianka", "choinka", "mikolaj"].includes(motif)) return motif;
-  return SINGERS.includes(motif) ? "postacie" : "muzycy";
+  if (SINGERS.includes(motif)) return "postacie";
+  return MOTIF_ART.has(motif) ? motif : "muzycy";
 }
 
 export interface WizardArtInput {
@@ -45,7 +47,7 @@ export interface WizardArtInput {
 export function wizardArt(a: WizardArtInput): string {
   let id = "start";
   if (a.occasion) id = (a.occasion === "Inna okazja" && OCCASION_ART[a.customOccasion]) || OCCASION_ART[a.occasion] || "inna";
-  if (!a.christmasPick && a.step >= a.motifStep) id = motifArt(a.motif) ?? (a.characters ? "postacie" : id);
+  if (!a.christmasPick && a.step >= a.motifStep) id = motifArt(a.motif) ?? (a.characters ? "muzycy" : id);
   return `/images/kreator/${id}.webp`;
 }
 

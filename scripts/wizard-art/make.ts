@@ -35,6 +35,15 @@ const ART: Record<string, string> = {
   niespodzianka: "An open gift box with golden light and sparkles rising out of it, burgundy ribbon untied beside it, magical warm glow.",
   choinka: "Close-up of a beautifully decorated Christmas tree with warm fairy lights, burgundy and gold baubles and many wrapped presents beneath it.",
   postacie: "An empty small stage with a vintage microphone on a stand under a warm spotlight, soft red velvet curtain behind, golden bokeh lights.",
+  orkiestra_deta: "A festive still life of shiny brass band instruments: trumpets, a trombone and a big tuba with a navy-and-gold band cap resting on a bass drum, warm golden lights.",
+  orkiestra_gornicza: "A ceremonial still life of a Polish miners' brass band: gleaming trumpets and a tuba, a bass drum and a black miner's shako hat with a white feather plume, a miner's lamp, warm golden lights.",
+  gorale: "A Polish highlander still life: a violin and a double bass leaning by a wooden mountain hut wall, a black góral felt hat with small shells and a parzenica-embroidered white cloth, Tatra mountain peaks softly visible through a window.",
+  folk: "A colourful Polish folk still life: a violin, an accordion and a small drum with a flower wreath with long colourful ribbons and a bright striped Łowicz cloth, wildflowers around.",
+  akordeon: "A shiny red-and-pearl accordion with gold details and a small golden crown resting on it, on a festive table with flowers, warm golden bokeh.",
+  kot: "A fairy-tale still life: tall brown leather boots with folded cuffs, a wide-brimmed hat with a long white feather and a small red cape beside a Spanish guitar, warm storybook light, no animals.",
+  trzej_krolowie: "A festive still life of the Three Kings' gifts: three ornate caskets of gold, frankincense and myrrh with three jewelled golden crowns beside them, a bright shining star glowing above, warm Christmas light.",
+  lata80: "A 1980s rock stage still life: a white Stratocaster electric guitar leaning on a vintage amplifier, a retro synthesizer keyboard, a cassette tape and a pair of headphones, soft pink and blue neon stage lights and warm bokeh.",
+  lata60: "A 1960s beat still life: a vintage electric guitar leaning on a small cream tube amplifier, a classic drum kit and a vinyl single record, warm vintage stage lights and soft bokeh.",
   muzycy: "Musical instruments resting together on a small warm-lit stage: an accordion, a trumpet, a violin and an acoustic guitar, golden bokeh lights.",
 };
 

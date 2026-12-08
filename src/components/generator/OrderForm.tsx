@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronDownIcon, XMarkIcon, ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { BoltIcon, ChevronDownIcon, RadioIcon, XMarkIcon, ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, isChristmasSeason, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, genderOfName, lookupName } from "@/lib/names";
@@ -113,20 +113,24 @@ const isSinger = (motif: string) => singers.some((s) => s.value === motif);
 
 /** Musicians on the card ("Muzycy"): they play in the film and set the arrangement, no lip-sync. */
 const ENSEMBLE_ICONS: Record<Ensemble, MotifChoice["Icon"]> = {
-  orkiestra_deta: MusicalNoteIcon, orkiestra_gornicza: MusicalNoteIcon, gorale: UserGroupIcon, folk: UserGroupIcon, akordeon: StarIcon, kot: SparklesIcon, mikolaj: SantaHatIcon, trzej_krolowie: StarIcon,
+  orkiestra_deta: MusicalNoteIcon, orkiestra_gornicza: MusicalNoteIcon, gorale: UserGroupIcon, folk: UserGroupIcon, akordeon: StarIcon, kot: SparklesIcon, lata80: BoltIcon, lata60: RadioIcon, mikolaj: SantaHatIcon, trzej_krolowie: StarIcon,
 };
 const musicians: MotifChoice[] = (Object.keys(ENSEMBLES) as Ensemble[]).map((value) => ({ value, label: ENSEMBLES[value].label, Icon: ENSEMBLE_ICONS[value] }));
 const isMusician = (motif: string) => musicians.some((m) => m.value === motif);
-/** "Postacie": the Three Kings (free, December only), the singers, then the musicians; Santa has his own card. */
+/** "Styl": a band of an era sets the sound of the whole song; its own card under "Postacie". */
+const ERA_MOTIFS: readonly string[] = ["lata60", "lata80"];
+const styles: MotifChoice[] = ERA_MOTIFS.map((era) => musicians.find((m) => m.value === era)!);
+const isStyle = (motif: string) => ERA_MOTIFS.includes(motif);
+/** "Postacie": Santa and the Three Kings (free, December only), the singers, then the musicians. */
 const allCharacters: MotifChoice[] = [
-  ...musicians.filter((m) => isChristmasMotif(m.value) && m.value !== "mikolaj"),
+  ...musicians.filter((m) => isChristmasMotif(m.value)),
   ...singers,
-  ...musicians.filter((m) => !isChristmasMotif(m.value)),
+  ...musicians.filter((m) => !isChristmasMotif(m.value) && !isStyle(m.value)),
 ];
 const isCharacter = (motif: string) => isSinger(motif) || isMusician(motif);
 /** The extra card of the gift step a motif belongs to. */
-const subCardOf = (motif: string): SubCard => (allCharacters.some((m) => m.value === motif) ? "characters" : "");
-type SubCard = "" | "characters";
+const subCardOf = (motif: string): SubCard => (isStyle(motif) ? "styles" : allCharacters.some((m) => m.value === motif) ? "characters" : "");
+type SubCard = "" | "characters" | "styles";
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
@@ -160,7 +164,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const [occasion, setOccasion] = useState(initialOccasion ?? "");
   /** December (Warsaw): the free Christmas tree and Santa Claus are offered. */
   const [december] = useState(() => isChristmasSeason());
-  const shownMotifs = december ? [...motifs, christmasTree, santa] : motifs;
+  const shownMotifs = december ? [...motifs, christmasTree] : motifs;
   const [santaFirst] = useState(() => Date.now() < SANTA_FIRST_UNTIL);
   const shownOccasions = useOccasionChoices();
   /** A Christmas tile: the song is ready (mood and gift chosen), steps 4 and 5 are skipped. */
@@ -275,6 +279,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   };
   /** "Postacie" lit while it opens its card. */
   const [openingCharacters, setOpeningCharacters] = useState(false);
+  /** "Styl" lit while it opens its card. */
+  const [openingStyles, setOpeningStyles] = useState(false);
   const pick = (apply: () => void, advance = true) => {
     if (picking) return;
     apply();
@@ -453,6 +459,14 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             }}>
             <span><UserGroupIcon />Postacie</span>
           </button>
+          <button type="button" aria-pressed={subCardOf(motif) === "styles" || openingStyles} className="wide"
+            onClick={() => {
+              if (picking) return;
+              setOpeningStyles(true);
+              pickThen(() => { setOpeningStyles(false); setDir("from-right"); setSubCard("styles"); });
+            }}>
+            <span><RadioIcon />Styl</span>
+          </button>
         </div>
         {motif && <NextButton />}
       </fieldset>}
@@ -470,6 +484,18 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         {subCardOf(motif) === "characters" && <NextButton />}
       </fieldset>}
 
+      {step === 5 && subCard === "styles" && <fieldset>
+        <legend>W jakim stylu ma być piosenka?</legend>
+        {!admin && <p className="motif-extra-note">Cała piosenka zabrzmi jak z tamtych lat, a w teledysku zagra zespół z epoki.</p>}
+        <div className="occasions motifs">
+          {styles.map(({ value, label, Icon }) => <button type="button" key={value} aria-pressed={motif === value}
+            onClick={() => pick(() => setMotif(value))}>
+            <span><Icon />{label}</span>
+          </button>)}
+        </div>
+        {subCardOf(motif) === "styles" && <NextButton />}
+      </fieldset>}
+
       {step === SUMMARY && <>
         <p className="wizard-title">Sprawdź, czy wszystko się zgadza</p>
         <dl className="wizard-summary">
@@ -480,7 +506,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(4)} />
-          <Row label="Prezent" value={isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
         {admin ? <><label>E-mail do wysyłki filmu
           <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
@@ -516,10 +542,10 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
   if (sheet) {
     // The picture: the gift motif once chosen, before that the occasion; the dedication laid over it.
-    const art = wizardArt({ step, motifStep: 5, occasion, customOccasion: customOccasion.trim(), motif, christmasPick, characters: subCard === "characters" });
+    const art = wizardArt({ step, motifStep: 5, occasion, customOccasion: customOccasion.trim(), motif, christmasPick, characters: subCard !== "" });
     const forWhom = known ? `dla ${known.genitive}` : shownName ? `dla: ${shownName}` : recipientType ? `dla ${RECIPIENT_GENITIVE[recipientType]}` : "";
     const ageNumber = Number(age);
-    const motifText = isCharacter(motif) ? [...characters, santa].find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
+    const motifText = isCharacter(motif) ? ENSEMBLES[motif as Ensemble]?.label ?? characters.find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
     const chips = [step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
     return <form ref={formRef} className="song-form wizard sheet-form" onSubmit={submit} data-step={step}>
       <div className="sw-top">

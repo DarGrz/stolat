@@ -23,7 +23,7 @@ export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 /** "Muzycy": bands and characters on the card (no lip-sync). Described in src/lib/ensembles.ts. */
 /** Offered in the form only in December (Warsaw time), free: a Christmas tree, Santa Claus and the Three Kings. */
 export const CHRISTMAS_MOTIFS = ["choinka", "mikolaj", "trzej_krolowie"] as const;
-export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot", "mikolaj", "trzej_krolowie"] as const;
+export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot", "lata80", "lata60", "mikolaj", "trzej_krolowie"] as const;
 export type Ensemble = (typeof ENSEMBLE_MOTIFS)[number];
 export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "choinka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
 export type OrderMotif = (typeof ORDER_MOTIFS)[number];

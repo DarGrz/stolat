@@ -37,9 +37,14 @@ const MOOD_LABELS: Record<string, string> = { wesola: "Wesoła", zabawna: "Zabaw
  *  cardStyleFor), so it sees the classic version of the same film. */
 const DEMO_VIDEO_FROM = Date.parse("2026-12-07T00:00:00+01:00");
 
-function demoFilmFor(motif: string | undefined): "mikolaj" | "gorale" | "postacie" | "muzycy" | "choinka" {
-  if (motif === "mikolaj" || motif === "gorale") return motif;
-  if (motif === "trzej_krolowie" || (motif && ["mezczyzna", "kobieta", "duet", "zespol"].includes(motif))) return "postacie";
+/** Musicians with a demo film of their own (public/video/demo-zamowienie-<file>.mp4). */
+const OWN_DEMO_FILMS: Record<string, string> = {
+  mikolaj: "mikolaj", gorale: "gorale", orkiestra_gornicza: "gornicza", folk: "folk", akordeon: "akordeon", lata80: "lata80", trzej_krolowie: "krolowie",
+};
+
+function demoFilmFor(motif: string | undefined): string {
+  if (motif && OWN_DEMO_FILMS[motif]) return OWN_DEMO_FILMS[motif];
+  if (motif && ["mezczyzna", "kobieta", "duet", "zespol"].includes(motif)) return "postacie";
   if (motif && (ENSEMBLE_MOTIFS as readonly string[]).includes(motif)) return "muzycy";
   return "choinka";
 }

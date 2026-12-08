@@ -43,7 +43,7 @@ export const APP_CONFIG = {
  *  musician is included; the table stays so a character can be priced again. */
 export const SINGER_EXTRA_GROSZE = {
   mezczyzna: 0, kobieta: 0, duet: 0, zespol: 0,
-  orkiestra_deta: 0, orkiestra_gornicza: 0, gorale: 0, folk: 0, akordeon: 0, kot: 0,
+  orkiestra_deta: 0, orkiestra_gornicza: 0, gorale: 0, folk: 0, akordeon: 0, kot: 0, lata80: 0, lata60: 0,
   // Christmas characters (December only).
   mikolaj: 0, trzej_krolowie: 0,
 } as const;
