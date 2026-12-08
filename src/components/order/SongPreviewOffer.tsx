@@ -12,6 +12,26 @@ import { StripeEmbeddedPayment } from "./StripeEmbeddedPayment";
 /** Time scale of the progress bar: the song is usually ready 100–120 s after the order, when the
  *  bar is near 90%; it moves fast at first and never stops before the end. */
 const PROGRESS_SCALE_MS = 50_000;
+/** When the bar reaches 90% (about 115 s). */
+const PROGRESS_90_MS = PROGRESS_SCALE_MS * Math.log(10);
+
+/**
+ * The bar's percent at `elapsed` ms: fast at first, 90% at about 115 s, then ever slower towards
+ * 100% without reaching it (95% a minute later, 99% after about 10 minutes), so a slow song still
+ * shows the bar moving.
+ */
+export function songProgress(elapsed: number): number {
+  const t = Math.max(0, elapsed);
+  const p = t < PROGRESS_90_MS
+    ? 100 * (1 - Math.exp(-t / PROGRESS_SCALE_MS))
+    : 100 - 10 / (1 + (t - PROGRESS_90_MS) / 60_000);
+  return Math.min(99.99, Math.max(4, p));
+}
+
+/** The percent shown next to the bar: whole numbers, then two decimals past 90% so it keeps moving. */
+export function formatSongProgress(progress: number): string {
+  return progress < 90 ? `${Math.floor(progress)}%` : `${(Math.floor(progress * 100) / 100).toFixed(2).replace(".", ",")}%`;
+}
 /** The price and the button wait for the first 30 s of the song, but never longer than this. */
 const PRICE_AFTER_MS = 180_000;
 
@@ -97,7 +117,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // The customer hears their song first and sees the price under it. Without a clip (none is
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
   const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
-  const progress = Math.min(97, Math.max(4, 100 * (1 - Math.exp(-(now - startedAt) / PROGRESS_SCALE_MS))));
+  const progress = songProgress(now - startedAt);
   const payLabel = `Odbierz piosenkę za ${price}`;
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
@@ -168,8 +188,11 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
             <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]"><MusicalNoteIcon className="mr-1.5 inline-block h-5 w-5 -translate-y-0.5 sm:h-6 sm:w-6 text-[#b66a19]" aria-hidden="true" />Nagrywamy Twoją piosenkę…</h2>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0e0d2]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Nagrywanie piosenki">
-            <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
+          <div className="flex items-center gap-3">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0e0d2]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Nagrywanie piosenki">
+              <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
+            </div>
+            <span className="min-w-[4.25rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
           </div>
           <p className="text-[15px] leading-snug text-[#38282a]">
             Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
