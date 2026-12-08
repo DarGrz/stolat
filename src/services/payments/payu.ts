@@ -19,7 +19,7 @@ export interface PayUConfig {
 }
 
 export function payuConfig(): PayUConfig | null {
-  const sandbox = process.env.PAYU_ENV === "sandbox";
+  const sandbox = process.env.PAYU_ENV?.trim() === "sandbox";
   const keys = sandbox && !process.env.PAYU_SANDBOX_POS_ID
     ? PUBLIC_SANDBOX
     : {
@@ -28,6 +28,7 @@ export function payuConfig(): PayUConfig | null {
         clientId: (sandbox ? process.env.PAYU_SANDBOX_CLIENT_ID : process.env.PAYU_CLIENT_ID) ?? "",
         clientSecret: (sandbox ? process.env.PAYU_SANDBOX_CLIENT_SECRET : process.env.PAYU_CLIENT_SECRET) ?? "",
       };
+  for (const k of ["posId", "md5Key", "clientId", "clientSecret"] as const) keys[k] = keys[k].trim();
   if (!keys.posId || !keys.md5Key || !keys.clientId || !keys.clientSecret) return null;
   return { ...keys, sandbox, baseUrl: sandbox ? "https://secure.snd.payu.com" : "https://secure.payu.com" };
 }

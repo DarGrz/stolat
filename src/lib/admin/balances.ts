@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { accessToken, payuConfig } from "@/services/payments/payu";
+import { payuAlongsideProblems } from "@/lib/payment-session";
 
 /** One provider's account as shown in the panel. */
 export interface Balance {
@@ -129,6 +130,29 @@ function payu() {
 }
 
 /**
+ * The PayU button on the order page: on, or why not (a missing or mistyped setting on this
+ * server), and whether PayU accepts the keys (a sign-in with them).
+ */
+function payuButton() {
+  return safe("PayU w zamówieniu", "https://vercel.com/", async () => {
+    const problems = payuAlongsideProblems();
+    const cfg = payuConfig();
+    let signIn = "";
+    if (cfg) {
+      try {
+        await accessToken(cfg);
+        signIn = "PayU przyjmuje klucze";
+      } catch (err) {
+        problems.push(`PayU odrzuca klucze (${err instanceof Error ? err.message.slice(0, 80) : "błąd"})`);
+      }
+    }
+    return problems.length
+      ? { value: "Przycisk PayU ukryty", detail: problems.join(" · "), low: true }
+      : { value: "Przycisk PayU widoczny", detail: signIn || undefined };
+  });
+}
+
+/**
  * OpenAI and Gemini have no balance API: what our films cost there, from each order's cost
  * log (today and this month).
  */
@@ -155,6 +179,6 @@ async function spend(): Promise<Balance[]> {
 
 /** Every provider's account, read in parallel (each at most a few seconds). */
 export async function readBalances(): Promise<Balance[]> {
-  const [accounts, spent] = await Promise.all([Promise.all([kie(), sunoApi(), musicApi(), fal(), elevenLabs(), stripe(), payu()]), spend()]);
+  const [accounts, spent] = await Promise.all([Promise.all([kie(), sunoApi(), musicApi(), fal(), elevenLabs(), stripe(), payu(), payuButton()]), spend()]);
   return [...accounts, ...spent];
 }

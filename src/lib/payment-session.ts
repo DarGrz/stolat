@@ -38,8 +38,28 @@ export interface PaymentSession {
  * PayU as a second way to pay next to Stripe (PAYU_ALONGSIDE=true with PayU keys): the order
  * page offers "Zapłać przez PayU" under Stripe's payment. Off when PayU already is the only one.
  */
+/**
+ * Why the PayU button is missing from the order page (empty when it shows), for the admin
+ * panel. Names the settings only, never a key's value (PAYU_ALONGSIDE's value is not secret).
+ */
+export function payuAlongsideProblems(): string[] {
+  const problems: string[] = [];
+  const raw = process.env.PAYU_ALONGSIDE;
+  if (raw === undefined) problems.push("brak zmiennej PAYU_ALONGSIDE na tym serwerze");
+  else if (raw.trim().toLowerCase() !== "true") problems.push(`PAYU_ALONGSIDE ma wartość ${JSON.stringify(raw)}, a musi być true`);
+  if (process.env.PAYMENT_PROVIDER?.trim() === "payu") problems.push("PAYMENT_PROVIDER=payu (wtedy PayU jest jedyną płatnością, bez Stripe)");
+  const sandbox = process.env.PAYU_ENV?.trim() === "sandbox";
+  if (sandbox) problems.push("PAYU_ENV=sandbox: płatności testowe PayU, nie prawdziwe");
+  const prefix = sandbox ? "PAYU_SANDBOX_" : "PAYU_";
+  const missing = ["POS_ID", "MD5_KEY", "CLIENT_ID", "CLIENT_SECRET"].filter((k) => !process.env[prefix + k]?.trim());
+  if (missing.length && !(sandbox && missing.length === 4)) problems.push(`brak: ${missing.map((k) => prefix + k).join(", ")}`);
+  if (!embeddedStripeKey()) problems.push("formularz Stripe na stronie zamówienia jest wyłączony (STRIPE_EMBEDDED / PAYMENTS_ENABLED)");
+  return problems;
+}
+
 export function payuAlongside(): boolean {
-  return process.env.PAYU_ALONGSIDE === "true" && process.env.PAYMENT_PROVIDER !== "payu" && payuConfig() !== null;
+  // Tolerant of a stray space or capital in the panel ("true ", "TRUE").
+  return process.env.PAYU_ALONGSIDE?.trim().toLowerCase() === "true" && process.env.PAYMENT_PROVIDER?.trim() !== "payu" && payuConfig() !== null;
 }
 
 /**
