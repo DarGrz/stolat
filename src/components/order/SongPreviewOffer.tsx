@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MusicalNoteIcon } from "@heroicons/react/24/outline";
+import { MusicalNoteIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import { pollOrderStatus } from "./OrderStatusClient";
 import type { Perk } from "@/lib/perks-test";
 import { PreviewPlayer } from "./PreviewPlayer";
@@ -152,8 +152,9 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
           </div>
           <PreviewPlayer src={previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
           {demoVideo && (
-            <p className="-mt-2 text-center text-xs text-[#6b5a5c]">
-              Film demo. Każdy teledysk powstaje indywidualnie, więc Twój może różnić się od wersji demo.
+            <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
+              <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
+              <span><strong>To film demo.</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
             </p>
           )}
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
