@@ -217,10 +217,10 @@ export async function sendOrderConfirmationEmail(params: {
       to: params.to,
       subject: `Zamówienie piosenki dla: ${params.recipientName} – StoLatCi.pl`,
       attachments: [await brandLogoAttachment()],
-      text: `Cześć!\n\nPrzyjęliśmy Twoje zamówienie na spersonalizowaną piosenkę z teledyskiem dla: ${params.recipientName}.\n\nPostęp realizacji oraz gotowe pliki znajdziesz tutaj:\n${params.orderUrl}\n\nPozdrawiamy,\nStoLatCi.pl\n\n---\n${contractConfirmationText(params.amountGrosze, params.facebookConsentVersion)}`,
+      text: `Cześć!\n\nDziękujemy! Twoja płatność została przyjęta, a zamówienie przekazane do realizacji: spersonalizowana piosenka z teledyskiem dla: ${params.recipientName}.\n\nPostęp realizacji oraz gotowe pliki znajdziesz tutaj:\n${params.orderUrl}\n\nPozdrawiamy,\nStoLatCi.pl\n\n---\n${contractConfirmationText(params.amountGrosze, params.facebookConsentVersion)}`,
       html: wrapBrandHtml({
-        preheader: `Przyjęliśmy zamówienie na piosenkę dla ${params.recipientName}.`,
-        heading: "Przyjęliśmy Twoje zamówienie! &#127925;",
+        preheader: `Płatność przyjęta, zamówienie na piosenkę dla ${params.recipientName} jest w realizacji.`,
+        heading: "Dziękujemy! Twoja płatność została przyjęta, a zamówienie przekazane do realizacji.",
         lead: `Tworzymy wyjątkową muzyczną niespodziankę dla <strong>${safeName}</strong>.`,
         bodyHtml,
       }),
