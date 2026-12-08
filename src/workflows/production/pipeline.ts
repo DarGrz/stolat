@@ -281,7 +281,7 @@ async function stepLyricsAndMusic(order: OrderRecord, cfg: AiConfig) {
  * unreachable, out of credits), from the backups in turn (sunoapi.org, then MusicAPI) with the
  * same lyrics and style.
  */
-async function submitMusic(provider: ReturnType<typeof getMusicProvider>, request: MusicSubmitInput): Promise<MusicJobResult> {
+export async function submitMusic(provider: ReturnType<typeof getMusicProvider>, request: MusicSubmitInput): Promise<MusicJobResult> {
   let job: MusicJobResult;
   try {
     job = await provider.submit(request);

@@ -249,6 +249,9 @@ export class SunoProvider implements MusicProviderAdapter {
   }
 }
 
+/** How long a music provider may take to accept an order (or answer a status check). */
+export const MUSIC_SUBMIT_TIMEOUT_MS = 30_000;
+
 /** Kie's API, also served by sunoapi.org (the same backend and format, its own key and credits). */
 const KIE_HOSTS = { kie: "https://api.kie.ai", sunoapi: "https://api.sunoapi.org" } as const;
 
@@ -281,6 +284,8 @@ export class KieMusicProvider implements MusicProviderAdapter {
         negativeTags: input.excludeStyles,
         callBackUrl: `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/api/webhooks/kie`,
       }),
+      // A provider that hangs instead of answering: give up after 30 s, the next one is tried.
+      signal: AbortSignal.timeout(MUSIC_SUBMIT_TIMEOUT_MS),
     });
 
     const data = (await response.json().catch(() => ({}))) as { code?: number; msg?: string; data?: { taskId?: string } };
@@ -310,6 +315,7 @@ export class KieMusicProvider implements MusicProviderAdapter {
       `${this.base}/api/v1/generate/record-info?taskId=${encodeURIComponent(providerJobId)}`,
       {
         headers: { Authorization: `Bearer ${this.apiKey}` },
+        signal: AbortSignal.timeout(MUSIC_SUBMIT_TIMEOUT_MS),
       }
     );
 
