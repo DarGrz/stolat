@@ -11,8 +11,16 @@ import type { OrderRecord } from "@/types/order";
 const ALT_LATER_SECONDS = 5;
 
 /**
+ * The checks that matter for a 30 s clip: the song's length (120–165 s) does not, the films are
+ * made from longer or shorter songs too; any other warning (a long intro, a missing name) does.
+ */
+function passesForClip(qc: { ok: boolean; warnings: string[] } | undefined): boolean {
+  return !qc || qc.ok || qc.warnings.every((w) => w.startsWith("Czas trwania"));
+}
+
+/**
  * The song's other variant to offer as "Wersja 2" (the provider always makes two), or null:
- * only one that passed the checks and starts singing about as early as the chosen one (the clip
+ * only one that passed the checks (except the song's length) and starts singing about as early as the chosen one (the clip
  * is the first 30 s, which must carry the chorus).
  */
 export function alternateTrack(job: OrderRecord["musicJob"]): number | null {
@@ -20,7 +28,7 @@ export function alternateTrack(job: OrderRecord["musicJob"]): number | null {
   const selected = job?.selectedTrackIndex ?? 0;
   const first = tracks[selected];
   if (!first) return null;
-  const i = tracks.findIndex((t, idx) => idx !== selected && Boolean(t.audioUrl) && t.qc?.ok !== false);
+  const i = tracks.findIndex((t, idx) => idx !== selected && Boolean(t.audioUrl) && passesForClip(t.qc));
   if (i < 0) return null;
   const start = tracks[i].vocalStartSeconds;
   const firstStart = first.vocalStartSeconds;

@@ -3,13 +3,18 @@ import { alternateTrack, chosenTrack } from "@/lib/song-versions";
 import type { OrderRecord } from "@/types/order";
 
 type Job = NonNullable<OrderRecord["musicJob"]>;
-const track = (vocalStartSeconds?: number, ok = true) => ({ providerTrackId: "t", audioUrl: "https://x/a.mp3", vocalStartSeconds, qc: { ok, score: 1, warnings: [] } });
+const track = (vocalStartSeconds?: number, ok = true, warnings: string[] = ok ? [] : ["Wykryto długie intro (4.0s > 2.5s)."]) =>
+  ({ providerTrackId: "t", audioUrl: "https://x/a.mp3", vocalStartSeconds, qc: { ok, score: 1, warnings } });
 const job = (tracks: Job["tracks"], selectedTrackIndex = 0): Job => ({ provider: "kie", providerJobId: "j", status: "completed", licenseVersion: "1", tracks, selectedTrackIndex });
 
 describe("second version of the song", () => {
   it("offers the other variant when it starts singing about as early", () => {
     expect(alternateTrack(job([track(2), track(5)]))).toBe(1);
     expect(alternateTrack(job([track(6), track(1)], 1))).toBe(0);
+  });
+
+  it("offers a variant that failed only on the song's length", () => {
+    expect(alternateTrack(job([track(2), track(2, false, ["Czas trwania 178s poza zakresem 120–165s."])]))).toBe(1);
   });
 
   it("skips a variant that starts singing much later, failed the checks or is missing", () => {
