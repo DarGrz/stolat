@@ -36,6 +36,8 @@ const entrySchema = z.object({
 export const createOrderSchema = z
   .object({
     entry: entrySchema,
+    /** The order form's progress record (lib/form-progress), marked as sent with the order. */
+    formId: z.string().uuid().optional().catch(undefined),
     /** The customer accepted marketing cookies (from the cookie banner). */
     marketing: z.boolean().optional().catch(undefined),
     occasionType: occasionSchema.default("custom"),

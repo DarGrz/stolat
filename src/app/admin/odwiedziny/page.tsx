@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { sourceLabel } from "@/lib/attribution";
 import { listVisits } from "@/lib/visits";
+import { FORM_STEPS, formFunnel, listFormProgress } from "@/lib/form-progress";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Odwiedziny", robots: { index: false, follow: false } };
@@ -26,7 +27,13 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
   if (!admin) redirect("/admin/login");
   const asked = Number((await searchParams).dni);
   const days = RANGES.find((d) => d === asked) ?? 7;
-  const { visits, error } = await listVisits(days);
+  const [{ visits, error }, forms] = await Promise.all([listVisits(days), listFormProgress(days)]);
+  const funnel = formFunnel(forms.rows);
+  // The same funnel per source: where people give up.
+  const formSources = [...Map.groupBy(forms.rows, (r) => sourceLabel(r)).entries()]
+    .map(([label, rows]) => ({ label, ...formFunnel(rows) }))
+    .sort((a, b) => b.started - a.started);
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 
   // Visits and orders by source, most visits first.
   const bySource = new Map<string, { visits: number; ips: Set<string>; orders: number }>();
@@ -79,6 +86,49 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
               </table>
             </div>
           ) : !error && <p className="admin-muted text-sm">Brak wejść w tym okresie.</p>}
+        </section>
+
+        <section className="admin-card rounded-xl p-5 space-y-3">
+          <h2 className="text-lg font-extrabold">Formularz · {funnel.started} rozpoczętych, {funnel.sent} wysłanych ({pct(funnel.sent, funnel.started)})</h2>
+          <p className="admin-muted text-xs">Rozpoczęty = wybrana okazja. Każdy krok liczy osoby, które do niego doszły (lub dalej). Bez naszych adresów testowych (PREVIEW_UNLIMITED_IPS) i botów.</p>
+          {forms.error ? <p className="text-sm text-red-700">{forms.error}</p> : funnel.started === 0 ? <p className="admin-muted text-sm">Brak rozpoczętych formularzy w tym okresie.</p> : (
+            <>
+              <ol className="space-y-1.5 text-sm">
+                {FORM_STEPS.map((name, i) => i === 0 ? null : (
+                  <li key={name} className="flex items-center gap-3">
+                    <span className="w-28 shrink-0">{i + 1}. {name}</span>
+                    <span className="h-3 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
+                      <span className="block h-full rounded-full bg-[#b66a19]" style={{ width: pct(funnel.reached[i], funnel.started) }} />
+                    </span>
+                    <span className="w-28 shrink-0 text-right tabular-nums">{funnel.reached[i]} · {pct(funnel.reached[i], funnel.started)}</span>
+                    <span className="admin-muted w-24 shrink-0 text-right text-xs tabular-nums">{i > 1 && funnel.reached[i - 1] > funnel.reached[i] ? `−${funnel.reached[i - 1] - funnel.reached[i]} odpadło` : ""}</span>
+                  </li>
+                ))}
+                <li className="flex items-center gap-3 font-bold">
+                  <span className="w-28 shrink-0">Wysłane</span>
+                  <span className="h-3 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
+                    <span className="block h-full rounded-full bg-green-600" style={{ width: pct(funnel.sent, funnel.started) }} />
+                  </span>
+                  <span className="w-28 shrink-0 text-right tabular-nums">{funnel.sent} · {pct(funnel.sent, funnel.started)}</span>
+                  <span className="admin-muted w-24 shrink-0 text-right text-xs tabular-nums">{funnel.reached[FORM_STEPS.length - 1] > funnel.sent ? `−${funnel.reached[FORM_STEPS.length - 1] - funnel.sent} odpadło` : ""}</span>
+                </li>
+              </ol>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left admin-muted"><th className="py-1 pr-4">Źródło</th><th className="pr-4">Rozpoczęło</th><th className="pr-4">Doszło do podsumowania</th><th className="pr-4">Wysłało</th><th>Porzuciło</th></tr></thead>
+                  <tbody>
+                    {formSources.map((f) => (
+                      <tr key={f.label} className="border-t border-[var(--line)]">
+                        <td className="py-1 pr-4 font-semibold">{f.label}</td><td className="pr-4">{f.started}</td>
+                        <td className="pr-4">{f.reached[FORM_STEPS.length - 1]}</td><td className="pr-4">{f.sent} ({pct(f.sent, f.started)})</td>
+                        <td>{f.started - f.sent} ({pct(f.started - f.sent, f.started)})</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
 
         {visits.length > 0 && (

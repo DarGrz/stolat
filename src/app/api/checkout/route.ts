@@ -9,6 +9,7 @@ import { encryptSecret } from "@/lib/security/crypto";
 import { orderStore } from "@/lib/orders-store";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { metaClickId, parseEntry } from "@/lib/attribution";
+import { markFormSent } from "@/lib/form-progress";
 import { createPaymentSession, pendingCookieOptions } from "@/lib/payment-session";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
 import { performanceForMotif } from "@/lib/motif-performance";
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+    await markFormSent(input.formId, order.id);
 
     // First the order page ("Nagrywamy piosenkę…" with the payment button and, a minute or
     // two later, the first 30 s of the song); the payment opens from there (/api/checkout/resume).

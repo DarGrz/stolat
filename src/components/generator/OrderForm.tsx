@@ -10,6 +10,7 @@ import { genderOf, genderOfName, lookupName } from "@/lib/names";
 import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import { suggestEmail } from "@/lib/email/typos";
+import { formProgressId, reportFormStep } from "@/lib/form-progress-client";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
@@ -260,7 +261,14 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     setStep(to);
     setError("");
     onStep?.(to);
+    if (!admin) reportFormStep(to);
   }
+
+  // Opened from an occasion tile (already on step 2): the form counts as started.
+  useEffect(() => {
+    if (!admin && step > 0) reportFormStep(step);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, []);
 
   /** The same choice as tapping an occasion tile in the first step. */
   function chooseOccasion(label: string) {
@@ -354,6 +362,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             facebookConsentVersion: social ? FACEBOOK_CONSENT_VERSION : undefined,
             allowPublicDistribution: social, wantsInvoice: false, concert: concertOn,
             entry: window.__slcEntry,
+            formId: formProgressId(),
             marketing: readConsent()?.marketing === true,
           }),
         });
