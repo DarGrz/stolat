@@ -2,13 +2,14 @@ import { randomUUID } from "crypto";
 import { APP_CONFIG, FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 import { genderOf, lookupName } from "@/lib/names";
 import { orderStore } from "@/lib/orders-store";
+import { deleteUploads, takeFace } from "@/lib/photo-card";
 import { encryptSecret } from "@/lib/security/crypto";
 import { generateOrderToken, hashToken } from "@/lib/security/tokens";
 import type { AdminOrderInput, AdminSongInput } from "@/lib/validation/admin-order";
 import { ENSEMBLES } from "@/lib/ensembles";
 import { performanceForMotif } from "@/lib/motif-performance";
 import { pickSurpriseGift } from "@/lib/surprise-gifts";
-import { SONG_BAND, type Ensemble, type OrderRecord, type Performance } from "@/types/order";
+import { SONG_BAND, type Ensemble, type OrderPhoto, type OrderRecord, type Performance } from "@/types/order";
 import { RECIPIENT_PROFILES, resolveRecipientType, selectPerformance } from "@/workflows/production/profiles";
 
 /**
@@ -28,6 +29,20 @@ export async function createAdminFilm(input: AdminOrderInput, email: string): Pr
     : input.performers === "none" ? undefined
     : input.performers === "random" ? selectPerformance(id, lead)
     : { kind: input.performers, lead };
+  // "Teledysk z Twoich zdjęć": the faces are cropped into the order's folder (the uploads go).
+  const photoInput = input.audioOnly ? undefined : input.photo;
+  let photo: OrderPhoto | undefined;
+  if (photoInput) {
+    const [recipient, self] = await Promise.all([
+      takeFace(photoInput.recipient.id, photoInput.recipient.face, `video/${id}/photo-recipient.jpg`),
+      photoInput.companion === "self" && photoInput.self
+        ? takeFace(photoInput.self.id, photoInput.self.face, `video/${id}/photo-self.jpg`) : Promise.resolve(undefined),
+    ]);
+    photo = { recipient, self, companion: photoInput.companion, consentAt: now };
+    void deleteUploads([photoInput.recipient.id, ...(photoInput.self ? [photoInput.self.id] : [])]);
+  }
+  // The admin decides (the form leaves it off with a photo: only with the people's consent).
+  const publish = input.publish || input.subscribeButton;
 
   const order = await orderStore.saveAsync({
     id,
@@ -53,17 +68,18 @@ export async function createAdminFilm(input: AdminOrderInput, email: string): Pr
     productionState: "paid",
     invoiceStatus: "pending",
     // The subscribe button only makes sense on YouTube, so it publishes the film there.
-    allowPublicDistribution: !input.audioOnly && (input.publish || input.subscribeButton),
+    allowPublicDistribution: !input.audioOnly && publish,
     // A film with the YouTube subscribe button goes to YouTube only, never to Facebook
     // (Facebook publishing requires this consent version).
-    facebookConsentVersion: input.publish && !input.subscribeButton && !input.audioOnly ? FACEBOOK_CONSENT_VERSION : undefined,
-    subscribeButton: (input.subscribeButton && !input.audioOnly) || undefined,
+    facebookConsentVersion: publish && input.publish && !input.subscribeButton && !input.audioOnly ? FACEBOOK_CONSENT_VERSION : undefined,
+    subscribeButton: (publish && input.subscribeButton && !input.audioOnly) || undefined,
     audioOnly: input.audioOnly || undefined,
     termsVersion: APP_CONFIG.termsVersion,
     accessTokenEnc: encryptSecret(rawToken),
     createdByAdmin: true,
     customPrompts: Object.values(input.prompts).some(Boolean) ? input.prompts : undefined,
     performance,
+    photo,
     createdAt: now,
     updatedAt: now,
   });

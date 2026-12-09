@@ -43,6 +43,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ order, orderUrl: `/zamowienie/${rawToken}` }, { status: 201 });
   } catch (error) {
     console.error("[admin] creating film failed:", error);
+    // A photo that can no longer be used (expired upload): its own message, like at checkout.
+    if (parsed.data.photo && error instanceof Error && /zdjęci/i.test(error.message)) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return NextResponse.json({ error: "Nie udało się utworzyć zamówienia." }, { status: 500 });
   }
 }

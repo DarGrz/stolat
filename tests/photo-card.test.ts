@@ -119,3 +119,17 @@ describe("photo in the form and the order", () => {
     expect(createOrderSchema.safeParse({ ...order, photo: { recipient: { id: "x", face: 0 }, companion: "none", consent: true } }).success).toBe(false);
   });
 });
+
+describe("admin film with photos", () => {
+  const face = { id: "1cc4dd4e-f052-4fae-b374-9e80d5ef3f29", face: 0 };
+  const base = { recipientName: "Marek", age: 40, motif: "tort" };
+  it("accepts the photo in the panel", async () => {
+    const { adminOrderSchema } = await import("@/lib/validation/admin-order");
+    expect(adminOrderSchema.safeParse({ ...base, photo: { recipient: face, companion: "woman", consent: true } }).success).toBe(true);
+  });
+  it("needs the customer's own photo for 'Ty' and an adult", async () => {
+    const { adminOrderSchema } = await import("@/lib/validation/admin-order");
+    expect(adminOrderSchema.safeParse({ ...base, photo: { recipient: face, companion: "self", consent: true } }).success).toBe(false);
+    expect(adminOrderSchema.safeParse({ ...base, age: 12, photo: { recipient: face, companion: "none", consent: true } }).success).toBe(false);
+  });
+});

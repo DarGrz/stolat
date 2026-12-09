@@ -213,6 +213,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const [social, setSocial] = useState(false);
   /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
   const [publish, setPublish] = useState(true);
+  /** Panel only: a film with photos is published only when ticked (off by default). */
+  const [publishPhoto, setPublishPhoto] = useState(false);
   /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it,
    *  and it is hidden while the live stream is off. Asked again on reaching the summary. */
   const [concert, setConcert] = useState(false);
@@ -242,7 +244,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const known = recipientType && name.trim().length >= 2 ? lookupName(name, gender) : null;
   const shownName = known?.nominative ?? name.trim();
   /** The photo step is offered to customers, for adults only. */
-  const photoOffered = !admin && !(age && Number(age) < 18);
+  const photoOffered = !(admin && audioOnly) && !(age && Number(age) < 18);
   const withPhoto = photoOffered && photoComplete(photo);
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -381,7 +383,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         ? await fetch("/api/admin/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(audioOnly ? { ...details, audioOnly: true } : { ...details, email: email.trim() || undefined, publish }),
+          body: JSON.stringify(audioOnly ? { ...details, audioOnly: true }
+            : { ...details, email: email.trim() || undefined, publish: withPhoto ? publishPhoto : publish, photo: withPhoto ? photoPayload(photo) : undefined }),
         })
         : await fetch("/api/checkout", {
           method: "POST",
@@ -596,7 +599,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             placeholder="Puste = Twój e-mail admina" />
           <small className="font-normal">Film powstaje bez płatności, dokładnie tak jak u klienta.</small>
         </label>
-        <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>
+        {withPhoto ? <label className="consent"><input type="checkbox" checked={publishPhoto} onChange={(e) => setPublishPhoto(e.target.checked)} /><span>Opublikuj teledysk ze zdjęciami na YouTube i Facebooku StoLatCi.pl – tylko jeśli osoby ze zdjęć się na to zgodziły albo są wygenerowane przez AI</span></label>
+          : <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>}
         </> : <>
         <div className="order-product">
           <p><b>Klip premium z dedykacją</b>: elegancki teledysk z piosenką, której tekst, muzykę i wokal tworzymy {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>

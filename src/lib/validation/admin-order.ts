@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
-import { musicStyleSchema, occasionSchema, songMoodSchema } from "@/lib/validation/order";
+import { musicStyleSchema, occasionSchema, photoChoiceSchema, songMoodSchema } from "@/lib/validation/order";
 import { ENSEMBLE_MOTIFS, ORDER_MOTIFS, RECIPIENT_TYPES } from "@/types/order";
 
 const optionalPrompt = (max: number) =>
@@ -36,6 +36,8 @@ export const adminOrderSchema = z
     subscribeButton: z.boolean().default(false),
     /** "Sama piosenka": only the MP3, never published. */
     audioOnly: z.boolean().default(false),
+    /** "Teledysk z Twoich zdjęć" in the panel too: such a film is never published. */
+    photo: photoChoiceSchema.optional(),
     prompts: z.object({
       graphic: optionalPrompt(800),
       animation: optionalPrompt(500),
@@ -43,7 +45,8 @@ export const adminOrderSchema = z
       music: optionalPrompt(600),
       lyrics: optionalPrompt(800),
     }).default({}),
-  });
+  })
+  .refine((d) => !d.photo || d.age == null || d.age >= 18, { message: "Karta ze zdjęciem jest tylko dla osób dorosłych.", path: ["photo"] });
 
 export type AdminOrderInput = z.infer<typeof adminOrderSchema>;
 
