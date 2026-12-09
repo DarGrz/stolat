@@ -117,23 +117,55 @@ function stateLabel(order: OrderRecord, state: string | undefined) {
     : "czeka na płatność · bez fragmentu";
 }
 
-/** Listen to or download the song (also before payment) and the 30 s clip. */
+/**
+ * Listen to or download the song (also before payment) and the 30 s clip. With both of the
+ * provider's variants: each version, which one goes into the film ("w filmie") and which one
+ * the customer chose on the order page, plus the second version's clip.
+ */
 function SongLinks({ order }: { order: OrderRecord }) {
   const full = Boolean(order.assets?.mp3 || order.assets?.sourceAudio || order.musicJob?.audioUrl);
   const clip = Boolean(order.assets?.audioPreview);
-  if (!full && !clip) return null;
-  const href = (part: string, download = false) =>
-    `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/song?part=${part}${download ? "&download=1" : ""}`;
+  const tracks = order.musicJob?.tracks ?? [];
+  if (!full && !clip && !tracks.length) return null;
+  const href = (part: string, download = false, extra = "") =>
+    `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/song?part=${part}${extra}${download ? "&download=1" : ""}`;
+  const selected = order.musicJob?.selectedTrackIndex ?? 0;
+  const chosen = order.songPreview?.chosenVersion;
+  const versions = order.songPreview?.versions;
   return (
-    <div className="mt-1 flex flex-wrap gap-x-2 text-xs">
-      {full && <>
-        <a href={href("full")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Piosenka</a>
-        <a href={href("full", true)} className="admin-accent underline">pobierz</a>
-      </>}
-      {clip && <>
-        <a href={href("preview")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Fragment 30 s</a>
-        <a href={href("preview", true)} className="admin-accent underline">pobierz</a>
-      </>}
+    <div className="mt-1 space-y-0.5 text-xs">
+      {/* Numbered as the customer sees them: "Wersja 1" is the automatic pick. */}
+      {tracks.length > 1 ? (versions ?? [selected, ...tracks.map((_, i) => i).filter((i) => i !== selected)]).map((i, n) => {
+        const t = tracks[i];
+        if (!t) return null;
+        const customerPick = chosen === n + 1;
+        return (
+          <div key={i} className="flex flex-wrap items-center gap-x-2">
+            <a href={href("track", false, `&i=${i}`)} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Wersja {n + 1}</a>
+            <a href={href("track", true, `&i=${i}`)} className="admin-accent underline">pobierz</a>
+            <span className="admin-muted">
+              {[t.durationSeconds ? `${t.durationSeconds} s` : null, typeof t.vocalStartSeconds === "number" ? `śpiew od ${t.vocalStartSeconds.toFixed(1)} s` : null, t.qc?.ok === false ? "⚠ kontrola" : null].filter(Boolean).join(" · ")}
+            </span>
+            {i === selected && <span className="rounded bg-green-100 px-1 font-semibold text-green-800">w filmie</span>}
+            {customerPick && <span className="rounded bg-amber-100 px-1 font-semibold text-amber-800">wybór klienta</span>}
+          </div>
+        );
+      }) : full && (
+        <div className="flex flex-wrap gap-x-2">
+          <a href={href("full")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Piosenka</a>
+          <a href={href("full", true)} className="admin-accent underline">pobierz</a>
+        </div>
+      )}
+      {clip && (
+        <div className="flex flex-wrap gap-x-2">
+          <a href={href("preview")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Fragment 30 s</a>
+          <a href={href("preview", true)} className="admin-accent underline">pobierz</a>
+          {order.assets?.audioPreviewAlt && <>
+            <a href={href("preview", false, "&v=2")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Fragment wersji 2</a>
+            <a href={href("preview", true, "&v=2")} className="admin-accent underline">pobierz</a>
+          </>}
+        </div>
+      )}
     </div>
   );
 }
