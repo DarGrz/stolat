@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { signForLink } from "@/lib/security/crypto";
-import { APP_CONFIG, CONCERT_EXTRA_GROSZE, singerExtraGrosze } from "@/lib/config";
+import { APP_CONFIG, CONCERT_EXTRA_GROSZE, PHOTO_EXTRA_GROSZE, singerExtraGrosze } from "@/lib/config";
 import { CHECKOUT_PENDING_MAX_AGE, encodeCheckoutConfirmation, pendingCookieName } from "@/lib/checkout-confirmation";
 import { orderStore } from "@/lib/orders-store";
 import { createPayUOrder, payuConfig } from "@/services/payments/payu";
@@ -9,8 +9,8 @@ import type { Ensemble, OrderRecord } from "@/types/order";
 
 const SINGERS: Record<string, string> = { mezczyzna: "przystojny mężczyzna", kobieta: "piękna kobieta", duet: "duet mężczyzna i kobieta", zespol: "zespół" };
 
-/** The lines of the payment: the song, then each extra chosen (singers or musicians, the concert). */
-export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif" | "concert">): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
+/** The lines of the payment: the song, then each extra chosen (singers or musicians, the photo card, the concert). */
+export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif" | "concert"> & Partial<Pick<OrderRecord, "photo">>): Array<{ name: string; amountGrosze: number; extra?: boolean }> {
   const kind = order.motif?.kind;
   const singers = singerExtraGrosze(kind);
   const extras: Array<{ name: string; amountGrosze: number; extra: true }> = [];
@@ -19,6 +19,7 @@ export function paymentLines(order: Pick<OrderRecord, "amountGrosze" | "motif" |
       ? { name: `Dodatek: Muzycy w teledysku (${ENSEMBLES[kind as Ensemble].label.toLowerCase()})`, amountGrosze: singers, extra: true }
       : { name: `Dodatek: Wokaliści w teledysku (${SINGERS[kind]})`, amountGrosze: singers, extra: true });
   }
+  if (order.photo) extras.push({ name: "Dodatek: Karta ze zdjęciem (twarz z Twojego zdjęcia na kartce i w teledysku)", amountGrosze: PHOTO_EXTRA_GROSZE, extra: true });
   if (order.concert) extras.push({ name: "Dodatek: Koncert Życzeń (piosenka na żywo na YouTube)", amountGrosze: CONCERT_EXTRA_GROSZE, extra: true });
   const total = extras.reduce((sum, line) => sum + line.amountGrosze, 0);
   if (extras.length && order.amountGrosze > total) {

@@ -2,7 +2,10 @@ import { z } from "zod";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
-import { ORDER_MOTIFS, RECIPIENT_TYPES } from "@/types/order";
+import { ORDER_MOTIFS, PHOTO_COMPANIONS, RECIPIENT_TYPES } from "@/types/order";
+
+/** A face in a photo checked by /api/photo: the upload and which of its faces. */
+const photoFaceSchema = z.object({ id: z.string().uuid(), face: z.number().int().min(0).max(11) });
 
 export const occasionSchema = z.enum(["urodziny", "imieniny", "custom"]);
 export const recipientTypeSchema = z.enum(RECIPIENT_TYPES, { error: "Wybierz, dla kogo jest piosenka." });
@@ -83,6 +86,13 @@ export const createOrderSchema = z
     allowPublicDistribution: z.boolean().default(false),
     /** Paid extra: the song also plays on the "Koncert Życzeń" live stream. */
     concert: z.boolean().default(false),
+    /** Paid extra "Karta ze zdjęcia": the recipient's face (and the customer's, or an invented person) on the card. */
+    photo: z.object({
+      recipient: photoFaceSchema,
+      companion: z.enum(PHOTO_COMPANIONS),
+      self: photoFaceSchema.optional(),
+      consent: z.literal(true, { error: "Potwierdź, że osoby ze zdjęć zgodziły się na użycie ich wizerunku." }),
+    }).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.allowPublicDistribution && data.facebookConsentVersion !== FACEBOOK_CONSENT_VERSION) {
@@ -90,6 +100,12 @@ export const createOrderSchema = z
     }
     if (data.concert && !data.allowPublicDistribution) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["concert"], message: "Koncert Życzeń wymaga zgody na udostępnienie teledysku na naszym kanale YouTube." });
+    }
+    if (data.photo?.companion === "self" && !data.photo.self) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["photo"], message: "Dodaj swoje zdjęcie albo wybierz, kto ma być obok na karcie." });
+    }
+    if (data.photo && data.age != null && data.age < 18) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["photo"], message: "Karta ze zdjęciem jest tylko dla osób dorosłych." });
     }
     if (data.motifText && (/@|https?:|www\./i.test(data.motifText) || /(\d[\s-]?){7,}/.test(data.motifText))) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["motifText"], message: "W opisie motywu nie podawaj e-maila, linku ani numeru telefonu." });

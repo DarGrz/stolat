@@ -6,7 +6,7 @@ import { nameKey } from "@/lib/names";
 import { RedoOrderForm } from "@/components/admin/RedoOrderForm";
 import { formatPricePln } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
-import type { OrderRecord } from "@/types/order";
+import { COMPANION_LABELS, type OrderRecord } from "@/types/order";
 import { sourceLabel } from "@/lib/attribution";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { FacebookPublication } from "@/workflows/production/facebook";
@@ -166,6 +166,24 @@ function SongLinks({ order }: { order: OrderRecord }) {
           </>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Karta ze zdjęcia": the faces from the customer's photos, who stands next to the recipient, and the card. */
+function PhotoLinks({ order }: { order: OrderRecord }) {
+  const photo = order.photo;
+  if (!photo) return null;
+  const href = (part: string) => `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/photo?part=${part}`;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
+      <span className="rounded bg-violet-100 px-1 font-semibold text-violet-800">ze zdjęciem</span>
+      <span className="admin-muted">obok: {COMPANION_LABELS[photo.companion]}</span>
+      {photo.deletedAt ? <span className="admin-muted">zdjęcia usunięte</span> : <>
+        {photo.recipient && <a href={href("recipient")} target="_blank" rel="noreferrer" className="admin-accent underline">jubilat</a>}
+        {photo.self && <a href={href("self")} target="_blank" rel="noreferrer" className="admin-accent underline">zamawiający</a>}
+      </>}
+      {(order.assets?.photoCard || order.assets?.baseImage) && <a href={href("card")} target="_blank" rel="noreferrer" className="admin-accent underline">karta</a>}
     </div>
   );
 }
@@ -456,6 +474,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         ? <SongApproval order={order} busy={isBusy} onAction={(payload) => songAction(order.tokenHash, payload)} />
                         : <div className="mt-1 text-xs font-semibold text-amber-900">Piszę tekst „{order.freeSong.title}”…</div>
                     ) : <SongLinks order={order} />}
+                    <PhotoLinks order={order} />
                     {order.publishHold && (
                       <div className="mt-1 font-semibold text-amber-900 max-w-xs wrap-anywhere">Nie opublikowano (moderacja): {order.publishHold}</div>
                     )}

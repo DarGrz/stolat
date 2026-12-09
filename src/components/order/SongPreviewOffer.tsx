@@ -63,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -74,7 +74,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   /** "dla Janusza" or "dla: Brajan". */
   forWhom: string;
   /** What was ordered, shown above the payment button. */
-  summary: { recipient: string; occasion: string; mood: string | null };
+  summary: { recipient: string; occasion: string; mood: string | null; photoExtra?: string | null };
   previewUrl: string | null;
   /**
    * The clip of the song's second variant ("Wersja 2"): offered only in the payment reminder
@@ -87,6 +87,10 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   fromReminder?: boolean;
   /** Our demo film behind the sample (from 7.12.2026); null: the gift picture. */
   demoVideo?: { src: string; poster: string } | null;
+  /** "Karta ze zdjęcia": the customer's own card (with the recipient's face) instead of the demo film. */
+  photoCard?: string | null;
+  /** The photo card is still being drawn: the page refreshes when it is ready. */
+  photoCardPending?: boolean;
   /** The song is being made (or about to be). */
   preparing: boolean;
   /** When the order was placed (ms), for the progress bar. */
@@ -160,8 +164,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // Every 3 s while recording (6 s after): the clip is ready or won't come, or the order was paid (e.g. back
   // from the payment page with the browser's back button): show the page again with it.
   useEffect(() => pollOrderStatus(token, (s) => {
-    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped))) router.refresh();
-  }, waiting ? 3000 : 6000), [token, router, waiting]);
+    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped)) || (photoCardPending && s.photoCardReady)) router.refresh();
+  }, waiting || photoCardPending ? 3000 : 6000), [token, router, waiting, photoCardPending]);
 
   // The customer hears their song first and sees the price under it. Without a clip (none is
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
@@ -182,6 +186,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
         <dt className="text-[#6a5459]">Okazja</dt><dd className="font-semibold">{summary.occasion}</dd>
         {summary.mood && <><dt className="text-[#6a5459]">Nastrój</dt><dd className="font-semibold">{summary.mood}</dd></>}
         <dt className="text-[#6a5459]">W cenie</dt><dd className="font-semibold">elegancki teledysk z całą piosenką i dedykacją, pliki na e-mail</dd>
+        {summary.photoExtra && <><dt className="text-[#6a5459]">Dodatek</dt><dd className="font-semibold">karta ze zdjęciem (+{summary.photoExtra})</dd></>}
       </dl>
       {/* The price stands on the button; the total shows here once the payment form is open. */}
       {paying && (
@@ -236,8 +241,14 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
               </div>
             </div>
           )}
-          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
-          {demoVideo && (
+          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={demoVideo ?? undefined} card={photoCard ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
+          {photoCard ? (
+            <p className="-mt-1 text-center text-[15px] leading-snug text-[#38282a]">
+              <strong className="text-[#66102a]">To Twoja karta ze zdjęcia.</strong> W teledysku ożyje: uśmiechy, płomienie świeczek i balony w ruchu.
+            </p>
+          ) : photoCardPending ? (
+            <p className="-mt-1 text-center text-sm text-[#6a5459]">Rysujemy kartę z Twoim zdjęciem – pojawi się tutaj za chwilę.</p>
+          ) : demoVideo && (
             <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
               <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
               <span><strong>To film demo.</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
@@ -263,6 +274,13 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             </div>
             <span className="min-w-[4.75rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
           </div>
+          {photoCard && (
+            <figure className="space-y-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL */}
+              <img src={photoCard} alt={`Karta ${forWhom}`} className="aspect-video w-full rounded-[18px] object-cover shadow-[0_10px_28px_#5a142640]" />
+              <figcaption className="text-center text-[15px] text-[#38282a]"><strong className="text-[#66102a]">Twoja karta ze zdjęcia jest gotowa!</strong> W teledysku ożyje.</figcaption>
+            </figure>
+          )}
           <p className="text-[15px] leading-snug text-[#38282a]">
             Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
             z teledyskiem, a pliki przyjdą e-mailem, zwykle w kilka minut.

@@ -1,7 +1,7 @@
 import type { AiConfig } from "@/lib/ai-config/schema";
 import type { OrderRecord } from "@/types/order";
 import { ensembleSpec } from "@/lib/ensembles";
-import type { Performance } from "@/types/order";
+import type { OrderMotif, Performance, PhotoCompanion } from "@/types/order";
 import { dedicationInstructions, performerDescription, RECIPIENT_PROFILES, resolveRecipientType, type CardDedication } from "@/workflows/production/profiles";
 
 /** A band or character (ensemble) drawn in the new looks: who they are and what they wear; they play, nobody sings into a microphone. */
@@ -39,12 +39,14 @@ export interface PlayfulCardParams {
   person?: { gender: "female" | "male"; age?: number | null };
   /** A band or character (ensemble) plays on the card instead of the laughing adult. */
   performance?: Performance;
+  /** Who is on the card, written out (the photo card): replaces the laughing adult and the band. */
+  who?: string;
 }
 
 export function playfulCardPrompt(cfg: AiConfig, p: PlayfulCardParams): string {
   const frame = p.orientation === "vertical" ? "9:16 portrait" : "16:9 widescreen";
   const band = bandLine(cfg, p.performance);
-  const who = band ? `${band} They play with joy at the party.`
+  const who = p.who ? p.who : band ? `${band} They play with joy at the party.`
     : p.person
     ? `A joyful adult ${p.person.gender === "female" ? "woman" : "man"}${p.person.age && p.person.age >= 20 ? ` of about ${p.person.age}` : ""} celebrates on one side of the frame, laughing with eyes closed or smiling happily, wearing a party hat, natural and attractive, never a caricature; the lettering never covers the face or hands.`
     : "Show no people.";
@@ -102,4 +104,42 @@ export function tenderCardPrompt(cfg: AiConfig, p: Omit<PlayfulCardParams, "pers
     cfg.card.captionArea,
     cfg.card.noLogos,
   ].filter(Boolean).join(" ");
+}
+
+/** "Karta ze zdjęcia": who stands next to the recipient and what is handed over. */
+export interface PhotoCardPeople {
+  recipientName: string;
+  recipientGender: "female" | "male";
+  age?: number | null;
+  companion: PhotoCompanion;
+  /** A couple's occasion (an anniversary, a wedding, Valentine's) or a partner: the companion is the partner. */
+  romantic: boolean;
+  /** A birthday or name day: party hat for the recipient. */
+  partyHat: boolean;
+  motif?: OrderMotif;
+}
+
+const PHOTO_GIFTS: Partial<Record<OrderMotif, string>> = {
+  balony: "a lavish bunch of shiny balloons",
+  niespodzianka: "a beautifully wrapped gift box with a big satin ribbon",
+  choinka: "a beautifully wrapped gift box with a big satin ribbon, by a decorated Christmas tree",
+};
+
+const LIKENESS = "keep the face exactly recognisable (face shape, eyes and eye colour, nose, mouth, hairstyle and hair colour, facial hair, skin tone, apparent age); do not beautify, slim or change the features";
+
+/** The people line of a photo card (first reference photo: the recipient; second: the customer). */
+export function photoCardPeople(p: PhotoCardPeople): string {
+  const gift = (p.motif && PHOTO_GIFTS[p.motif]) || "a large celebration cake with lit candles and fresh flowers";
+  const noun = p.recipientGender === "female" ? "woman" : "man";
+  const recipient = `${JSON.stringify(p.recipientName)}, the ${noun} being celebrated${p.age && p.age >= 18 ? `, about ${p.age}` : ""}, is the person in the first reference photo: ${LIKENESS}.${p.partyHat ? " They wear a party hat." : ""}`;
+  const companion = p.companion === "self" ? "the person in the second reference photo (" + LIKENESS + ")"
+    : p.companion === "woman" ? "an invented strikingly beautiful woman with the beauty of a fashion model, about 30 to 40 years old, long styled hair, an elegant dress (not a real or famous person)"
+    : p.companion === "man" ? "an invented strikingly handsome man with the looks of a fashion model, about 30 to 40 years old, well groomed, an elegant suit (not a real or famous person)"
+    : "";
+  const scene = !companion
+    ? `${recipient} They fill the right half of the frame, sitting at the festive table behind ${gift}.`
+    : p.romantic
+      ? `A couple fills the right half of the frame. ${recipient} Next to them, their partner: ${companion}. The partner holds ${gift} and offers it to them, with an arm around each other, close and affectionate.`
+      : `Two adults fill the right half of the frame. ${recipient} Next to them: ${companion}, who hands them ${gift}, held between them at chest height.`;
+  return `${scene} Everyone has a natural, warm, relaxed smile with open eyes, looking at each other or at the viewer, like a flattering photo; no grimaces, no exaggerated laughing, no closed eyes. Festive clothes instead of the clothes in the photos, nothing from the photos' backgrounds. Only adults, nobody else in the scene. The lettering never covers the faces, the hands or ${gift.split(",")[0]}.`;
 }

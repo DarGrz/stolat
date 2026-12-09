@@ -58,6 +58,7 @@ export default function PrivacyPage() {
               <tbody className="divide-y divide-[#efe3cf]">
                 <tr><td className="py-2 pr-4">Przygotowanie i dostarczenie piosenki, obsługa płatności, kontakt w sprawie Zamówienia</td><td className="py-2">art. 6 ust. 1 lit. b — wykonanie umowy</td></tr>
                 <tr><td className="py-2 pr-4">Publikacja teledysku na YouTube i Facebooku oraz fragmentów w mediach społecznościowych StoLatCi.pl</td><td className="py-2">art. 6 ust. 1 lit. a — zgoda (nieobowiązkowe pole w formularzu zamówienia; bez niej teledysk nie jest publikowany)</td></tr>
+                <tr><td className="py-2 pr-4">Opcja „Karta ze zdjęciem”: sprawdzenie zdjęć dodanych w formularzu (twarze, wiek, treści niedozwolone) i przygotowanie na ich podstawie karty oraz teledysku z wizerunkiem osób ze zdjęć. Zdjęć nie używamy do identyfikacji osób, a teledysku ze zdjęciem nie publikujemy</td><td className="py-2">art. 6 ust. 1 lit. b — wykonanie umowy (zamawiający oświadcza, że osoby ze zdjęć zgodziły się na użycie ich wizerunku); wobec osób ze zdjęć — art. 6 ust. 1 lit. f, prawnie uzasadniony interes polegający na wykonaniu zamówienia</td></tr>
                 <tr><td className="py-2 pr-4">Wystawienie i przechowywanie dokumentów sprzedaży</td><td className="py-2">art. 6 ust. 1 lit. c — obowiązek prawny (przepisy podatkowe)</td></tr>
                 <tr><td className="py-2 pr-4">Rozpatrywanie reklamacji, ustalenie i dochodzenie roszczeń, bezpieczeństwo Serwisu</td><td className="py-2">art. 6 ust. 1 lit. f — prawnie uzasadniony interes</td></tr>
                 <tr><td className="py-2 pr-4">Jedno przypomnienie e-mailem o niedokończonej płatności Zamówienia, z linkiem do jej dokończenia</td><td className="py-2">art. 6 ust. 1 lit. b — działania na żądanie osoby przed zawarciem umowy</td></tr>
@@ -76,8 +77,8 @@ export default function PrivacyPage() {
             <li><strong>Supabase Inc.</strong> — baza danych i przechowywanie plików,</li>
             <li><strong>Stripe Payments Europe Ltd.</strong> — obsługa płatności (jako odrębny administrator w zakresie danych płatniczych),</li>
             <li><strong>PayU S.A.</strong> (Poznań) — obsługa płatności przelewem i innymi metodami PayU (jako odrębny administrator w zakresie danych płatniczych),</li>
-            <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu,</li>
-            <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini) oraz publikacja na YouTube,</li>
+            <li><strong>OpenAI Ireland Ltd. / OpenAI, L.L.C.</strong> — przygotowanie tekstu piosenki, grafiki i opisu filmu, a przy opcji „Karta ze zdjęciem” — grafiki na podstawie zdjęć,</li>
+            <li><strong>Google LLC / Google Ireland Ltd.</strong> — animacja grafiki (Gemini), sprawdzenie zdjęć przy opcji „Karta ze zdjęciem” oraz publikacja na YouTube,</li>
             <li><strong>Meta Platforms</strong> — publikacja teledysku i jego fragmentów na Facebooku oraz fragmentów na Instagramie,</li>
             <li><strong>TikTok</strong> — publikacja fragmentów teledysku na profilu StoLatCi.pl w serwisie TikTok,</li>
             <li><strong>Post for Me</strong> — przekazanie fragmentów teledysku do publikacji w serwisie TikTok,</li>
@@ -89,7 +90,7 @@ export default function PrivacyPage() {
           </LegalBullets>
           <p>
             Do narzędzi AI przekazujemy wyłącznie dane potrzebne do stworzenia piosenki (imię, okazja, wiek,
-            zainteresowania) — bez Twojego adresu e-mail. Część dostawców ma siedzibę w USA. Przekazanie danych poza
+            zainteresowania), a jeśli wybierzesz opcję „Karta ze zdjęciem” — także zdjęcia dodane w formularzu; nigdy Twojego adresu e-mail. Część dostawców ma siedzibę w USA. Przekazanie danych poza
             Europejski Obszar Gospodarczy odbywa się na podstawie decyzji Komisji Europejskiej (EU-U.S. Data Privacy
             Framework) lub standardowych klauzul umownych. Kopię zabezpieczeń możesz otrzymać, pisząc na {mail}.
           </p>
@@ -99,6 +100,7 @@ export default function PrivacyPage() {
         <LegalSection title="5. Jak długo przechowujemy dane">
           <LegalBullets>
             <li>Pliki audio i wideo na naszych serwerach — do 10 dni od dostarczenia piosenki. Teledysk opublikowany za Twoją zgodą na naszym kanale YouTube przechowujemy dłużej, aby odtwarzać go w Koncercie Życzeń (transmisji na żywo na tym kanale) — do wycofania publikacji.</li>
+            <li>Zdjęcia dodane przy opcji „Karta ze zdjęciem” — zdjęcie niewykorzystane w Zamówieniu do 24 godzin; zdjęcia nieopłaconego Zamówienia do 48 godzin; pozostałe do 10 dni od dostarczenia piosenki (razem z plikami audio i wideo). Osoba ze zdjęcia może zażądać wcześniejszego usunięcia, pisząc na {mail}.</li>
             <li>Dane Zamówienia — przez czas realizacji umowy, a następnie do upływu terminu przedawnienia roszczeń.</li>
             <li>Dokumenty sprzedaży — 5 lat od końca roku podatkowego, w którym je wystawiono.</li>
             <li>Teledysk opublikowany na YouTube lub Facebooku oraz jego fragmenty w mediach społecznościowych — do czasu zgłoszenia prośby o ich usunięcie.</li>

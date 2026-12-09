@@ -9,7 +9,8 @@ import { uploadToStorage } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
 import { alternateTrack } from "@/lib/song-versions";
-import { lyricsAndMusic, musicReady, type Persist } from "./pipeline";
+import { addCost } from "@/lib/costs";
+import { lyricsAndMusic, musicReady, producePhotoCard, type Persist } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
 
@@ -138,6 +139,44 @@ async function advancePreview(order: OrderRecord): Promise<void> {
   await addAlternateClip(order);
 }
 
+/** Photo cards being drawn (about a minute each): one at a time per order, beside the songs. */
+const photoCardsInFlight = new Set<string>();
+const PHOTO_CARD_TRIES = 2;
+
+/**
+ * "Karta ze zdjęcia": the card with the recipient's face, made right away so the order page
+ * shows it next to the song (the strongest reason to pay). Runs beside the song, never waits
+ * for it; a failure leaves the page without it, and production makes the card after payment.
+ */
+function startPhotoCard(order: OrderRecord): void {
+  photoCardsInFlight.add(order.id);
+  void (async () => {
+    try {
+      const cfg = await aiConfigForOrder(order);
+      // Its own copy: the song's step saves the same order meanwhile.
+      const work: OrderRecord = { ...order, costs: undefined, graphicRejections: undefined };
+      const card = await producePhotoCard(work, cfg);
+      const photoCard = await uploadToStorage(`video/${order.id}/photo-card.png`, card, "image/png");
+      const fresh = (await orderStore.findByIdAsync(order.id)) ?? order;
+      if (fresh.paymentStatus !== "pending") return;
+      fresh.assets = { ...fresh.assets, photoCard };
+      for (const item of work.costs?.items ?? []) addCost(fresh, item);
+      await carefulPersist(fresh);
+      console.log(`[preview] ${order.id}: karta ze zdjęciem gotowa`);
+    } catch (e) {
+      if (e instanceof PaidMeanwhile) return;
+      console.error(`[preview] ${order.id}: karta ze zdjęciem:`, e instanceof Error ? e.message : e);
+      const fresh = await orderStore.findByIdAsync(order.id).catch(() => undefined);
+      if (fresh?.photo && fresh.paymentStatus === "pending") {
+        fresh.photo = { ...fresh.photo, cardAttempts: (fresh.photo.cardAttempts ?? 0) + 1 };
+        await carefulPersist(fresh).catch(() => undefined);
+      }
+    } finally {
+      photoCardsInFlight.delete(order.id);
+    }
+  })();
+}
+
 let busy = false;
 
 /** Called by the runner every half minute: unpaid orders of the last day that need a step. */
@@ -157,6 +196,12 @@ export async function runSongPreviews(now = Date.now()): Promise<void> {
     const orders = (await Promise.all(((data ?? []) as { id: string }[]).map((r) => orderStore.findByIdAsync(r.id))))
       .filter((o): o is OrderRecord => Boolean(o));
 
+    for (const order of orders) {
+      if (order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < PHOTO_CARD_TRIES
+        && !photoCardsInFlight.has(order.id) && !order.songPreview?.skipped && !previewSkipReason(order, orders, now)) {
+        startPhotoCard(order);
+      }
+    }
     for (const order of orders) {
       const p = order.songPreview;
       if (order.assets?.audioPreview || p?.skipped || (p?.attempts ?? 0) >= MAX_ATTEMPTS) continue;

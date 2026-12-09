@@ -36,7 +36,7 @@ interface OrderStatusClientProps {
 
 export function pollOrderStatus(
   token: string,
-  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean; previewSkipped?: boolean }) => void,
+  onStatus: (status: Pick<OrderRecord, "paymentStatus" | "fulfillmentStatus"> & { previewReady?: boolean; previewSkipped?: boolean; photoCardReady?: boolean }) => void,
   everyMs = 6000,
 ): () => void {
   let stopped = false;

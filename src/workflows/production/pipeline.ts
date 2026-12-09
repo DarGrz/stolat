@@ -11,13 +11,14 @@ import { promisify } from "util";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
-import { playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
+import { photoCardPeople, playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
 import { ALIGNED_PROVIDERS, getAlignedWords, getBackupMusicProviders, getMusicProvider, musicProviderFor, type AlignedProvider, type MusicJobResult, type MusicSubmitInput } from "@/services/music/music-service";
 import {
   animateGraphic,
+  ensureRatio,
   generateGraphic,
   generateSceneImage,
   verifySceneAnatomy,
@@ -33,6 +34,7 @@ import {
   generateYouTubeMetaWithOpenAI,
   inflectCardLinesWithOpenAI,
   pickLyricImagesWithOpenAI,
+  editImageWithOpenAI,
   getOpenAI,
 } from "@/services/openai/openai-service";
 import {
@@ -41,11 +43,13 @@ import {
   buildMusicStyle,
   buildScenePrompt,
   recipientProfile,
+  RECIPIENT_PROFILES,
   resolveRecipientType,
   SCENE_MAX_AGE,
   selectPerformance,
   type CardDedication,
 } from "@/workflows/production/profiles";
+import sharp from "sharp";
 import { PRICES, addCost } from "@/lib/costs";
 import { commentOnYouTubeVideo, uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
@@ -487,6 +491,8 @@ type Orientation = "horizontal" | "vertical";
 
 /** Performers shown on this orientation's graphic: none when they were dropped after failed checks. */
 function performanceFor(order: OrderRecord, orientation: Orientation): OrderRecord["performance"] {
+  // A photo card shows the recipient (and their companion), never singers or musicians.
+  if (order.photo) return undefined;
   const dropped = orientation === "vertical" ? order.assets?.withoutPerformers9x16 : order.assets?.withoutPerformers16x9;
   return dropped ? undefined : order.performance;
 }
@@ -496,6 +502,71 @@ export function cardStyleFor(cfg: AiConfig, mood: string | undefined): AiConfig 
   if (mood !== "uroczysta" && mood !== "wzruszajaca") return cfg;
   const { horizontal, ...classic } = cfg.cardClassic;
   return { ...cfg, card: { ...cfg.card, ...classic, horizontal: { ...cfg.card.horizontal, ...horizontal } } };
+}
+
+/** The lettering of the order's card. */
+function cardDedication(order: OrderRecord): CardDedication {
+  return order.freeSong ? {
+    recipient: order.freeSong.title,
+    cover: { title: order.freeSong.title, band: SONG_BAND },
+  } : {
+    recipient: order.recipientName.trim(),
+    // "z okazji imienin" — standard occasions in lowercase; a custom occasion stays as typed.
+    occasion: order.occasionType === "custom"
+      ? order.customOccasion || undefined
+      : occasionLabel(order).toLocaleLowerCase("pl"),
+    birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
+    sender: order.senderName?.trim() || undefined,
+    lines: order.cardLines,
+  };
+}
+
+const PHOTO_CARD_ATTEMPTS = 3;
+
+/** A couple's occasion, or the song is for a partner: the companion on a photo card is the partner. */
+export function romanticOrder(order: Pick<OrderRecord, "customOccasion" | "recipientType" | "occasionType">): boolean {
+  return ["zona", "maz", "partnerka", "partner"].includes(order.recipientType ?? "")
+    || (order.occasionType === "custom" && /rocznic|ślub|slub|walentyn|zaręczyn|zareczyn|wesel/i.test(order.customOccasion ?? ""));
+}
+
+/**
+ * "Karta ze zdjęcia": the playful party card with the recipient's face from the customer's photo
+ * (and the customer's, or an invented person, next to them), checked for its lettering like any
+ * card. Made before payment for the order page; production reuses it.
+ */
+export async function producePhotoCard(order: OrderRecord, baseCfg: AiConfig, orientation: Orientation = "horizontal"): Promise<Buffer> {
+  const photo = order.photo;
+  if (!photo?.recipient) throw new Error("Brak zdjęcia jubilata.");
+  const cfg = cardStyleFor(baseCfg, order.mood);
+  const toPng = (b: Buffer) => sharp(b).png().toBuffer();
+  const references = await Promise.all([photo.recipient, ...(photo.companion === "self" && photo.self ? [photo.self] : [])]
+    .map(async (path) => toPng(await downloadFromStorage(path))));
+  const dedication = cardDedication(order);
+  const who = photoCardPeople({
+    recipientName: order.recipientName,
+    recipientGender: RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)].recipientGender,
+    age: order.age,
+    companion: photo.companion === "self" && !photo.self ? "none" : photo.companion,
+    romantic: romanticOrder(order),
+    partyHat: order.occasionType === "urodziny" || order.occasionType === "imieniny",
+    motif: order.motif?.kind,
+  });
+  const prompt = playfulCardPrompt(cfg, { dedication, orientation, who });
+  const step = orientation === "vertical" ? "photo-card-9x16" : "photo-card";
+  let image: Buffer | undefined;
+  for (let attempt = 1; attempt <= PHOTO_CARD_ATTEMPTS; attempt++) {
+    const res = await editImageWithOpenAI(cfg, prompt, references, orientation);
+    logUsage(order, step, res.usage);
+    image = await ensureRatio(res.image, orientation === "vertical" ? 9 / 16 : 16 / 9);
+    const check = await verifyGraphicText(cfg, image, dedication, undefined, true);
+    logUsage(order, `${step}-check`, check.usage);
+    if (check.ok) return image;
+    const reason = (check.read || "").replace(/\s+/g, " ").slice(0, 400);
+    console.warn(`[pipeline] ${order.id} photo card rejected (${attempt}/${PHOTO_CARD_ATTEMPTS}): ${reason}`);
+    order.graphicRejections = [...(order.graphicRejections ?? []), { orientation, performers: false, attempt, reason, at: new Date().toISOString() }].slice(-20);
+  }
+  console.warn(`[pipeline] ${order.id}: photo card failed every text check — using the last one.`);
+  return image!;
 }
 
 /**
@@ -509,19 +580,7 @@ async function produceGraphic(
   baseCfg: AiConfig,
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
   const cfg = cardStyleFor(baseCfg, order.mood);
-  const dedication: CardDedication = order.freeSong ? {
-    recipient: order.freeSong.title,
-    cover: { title: order.freeSong.title, band: SONG_BAND },
-  } : {
-    recipient: order.recipientName.trim(),
-    // "z okazji imienin" — standard occasions in lowercase; a custom occasion stays as typed.
-    occasion: order.occasionType === "custom"
-      ? order.customOccasion || undefined
-      : occasionLabel(order).toLocaleLowerCase("pl"),
-    birthdayAge: order.occasionType === "urodziny" ? order.age ?? undefined : undefined,
-    sender: order.senderName?.trim() || undefined,
-    lines: order.cardLines,
-  };
+  const dedication = cardDedication(order);
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
   const customScene = order.customPrompts?.graphic
     ?? (order.freeSong ? `A scene that illustrates this song: ${JSON.stringify(order.freeSong.theme)}, in the mood of its music: ${JSON.stringify(order.customPrompts?.music ?? "")}.` : motifScene(order));
@@ -596,11 +655,14 @@ async function animateCardChecked(order: OrderRecord, cfg: AiConfig, graphic: Bu
   return clip!;
 }
 
+/** A photo card moves gently: the faces from the customer's photos must stay exactly the same. */
+const PHOTO_CARD_MOTION = "Gentle and warm: the people keep exactly the same faces and features in every frame, with natural warm smiles and open eyes; they smile at each other or at the viewer and nod softly to the music; no grimaces, no talking, no laughing with closed eyes. Candle flames flicker, balloons and bunting sway gently, the camera stays still.";
+
 function animationPromptFor(order: OrderRecord, seconds: number, orientation: Orientation, cfg: AiConfig): string {
   return buildAnimationPrompt(cfg, occasionLabel(order), seconds, performanceFor(order, orientation), {
-    motion: order.customPrompts?.animation,
+    motion: order.customPrompts?.animation ?? (order.photo ? PHOTO_CARD_MOTION : undefined),
     // The customer's own motif may include people (e.g. a couple dancing); keep them moving.
-    peopleAllowed: Boolean(order.customPrompts?.graphic || (order.motif?.kind === "wlasny" && order.motif.text) || playfulPerson(order)),
+    peopleAllowed: Boolean(order.customPrompts?.graphic || (order.motif?.kind === "wlasny" && order.motif.text) || playfulPerson(order) || order.photo),
   });
 }
 
@@ -638,7 +700,10 @@ async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
   const dir = `video/${order.id}`;
   let graphic: Buffer | undefined;
   if (!order.assets?.baseImage) {
-    const { image, withPerformers } = await produceGraphic(order, "horizontal", cfg);
+    // "Karta ze zdjęcia": the card the customer saw before paying (or a new one).
+    const { image, withPerformers } = order.photo?.recipient
+      ? { image: order.assets?.photoCard ? await downloadFromStorage(order.assets.photoCard) : await producePhotoCard(order, cfg), withPerformers: false }
+      : await produceGraphic(order, "horizontal", cfg);
     graphic = image;
     const [baseImage, thumbnail] = await Promise.all([
       uploadToStorage(`${dir}/graphic.png`, image, "image/png"),
@@ -663,7 +728,8 @@ async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
 
 /** 9:16: own graphic and a 5 s clip for the YouTube Short. Best effort — never blocks delivery. */
 async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
-  if (!cfg.production.shortsEnabled) return;
+  // The Short is for our channels: a film with the customer's photo is never published.
+  if (!cfg.production.shortsEnabled || order.photo) return;
   const dir = `video/${order.id}`;
   try {
     let graphic: Buffer | undefined;
@@ -757,8 +823,9 @@ async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntra
 /** One story scene; the performers scene uses the name card as a reference and an anatomy check. */
 async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation, cfg: AiConfig): Promise<Buffer> {
   const step = orientation === "vertical" ? "scene-9x16" : "scene";
-  // People switched off for scenes: places and objects only, no performers either.
-  if (!cfg.production.scenePeople) {
+  // People switched off for scenes: places and objects only, no performers either. A photo card's
+  // film too: an invented "recipient" in the scenes would not look like the real one.
+  if (!cfg.production.scenePeople || order.photo) {
     const res = await generateSceneImage(cfg, buildScenePrompt(cfg, {
       role,
       seed: `${order.id}:${orientation}:${role}`,

@@ -43,7 +43,7 @@ async function generateImageWithGemini(cfg: AiConfig, prompt: string, aspectRati
 }
 
 /** Center-crops to the exact target ratio without distortion, in case a model returns another one. */
-async function ensureRatio(image: Buffer, ratio: number): Promise<Buffer> {
+export async function ensureRatio(image: Buffer, ratio: number): Promise<Buffer> {
   const meta = await sharp(image).metadata();
   const w = meta.width ?? 0;
   const h = meta.height ?? 0;

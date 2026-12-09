@@ -10,7 +10,7 @@ import { ReviewRotator } from "@/components/order/ReviewRotator";
 import { PERK_VARIANTS, perksVariantFor } from "@/lib/perks-test";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
-import { formatPricePln, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
+import { formatPricePln, PHOTO_EXTRA_GROSZE, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
 import { embeddedStripeKey, payuAlongside } from "@/lib/payment-session";
@@ -122,6 +122,9 @@ export default async function OrderStatusPage({
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
         demoVideo: demoVideoFor(order.motif?.kind, order.mood),
+        // "Karta ze zdjęcia": the customer's own card instead of the demo film (being made: shown when ready).
+        photoCard: order.assets?.photoCard ? await signedStorageUrl(order.assets.photoCard, 60 * 60 * 24).catch(() => null) : null,
+        photoCardPending: Boolean(order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped),
         perks: PERK_VARIANTS[perksVariantFor(order.id)].perks,
         expired: order.fulfillmentStatus === "cancelled" || !placedWithin(order.createdAt, 48 * 60 * 60 * 1000),
         forWhom: order.nameForms ? `dla ${order.nameForms.genitive}` : `dla: ${order.recipientName}`,
@@ -129,6 +132,7 @@ export default async function OrderStatusPage({
           recipient: order.recipientName,
           occasion: order.occasionType === "urodziny" ? "Urodziny" : order.occasionType === "imieniny" ? "Imieniny" : order.customOccasion || "Bez okazji",
           mood: MOOD_LABELS[order.mood] ?? null,
+          photoExtra: order.photo ? formatPricePln(PHOTO_EXTRA_GROSZE) : null,
         },
       }
     : null;

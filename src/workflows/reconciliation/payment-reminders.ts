@@ -115,9 +115,11 @@ export async function expireUnpaidOrders(now = new Date()): Promise<number> {
   for (const row of (data ?? []) as Array<{ id: string }>) {
     const order = await orderStore.findByIdAsync(row.id);
     if (!order || order.paymentStatus !== "pending" || order.createdByAdmin) continue;
-    const clips = [order.assets?.audioPreview, order.assets?.audioPreviewAlt].filter((c): c is string => Boolean(c));
+    // The clips, and the customer's photos with the card made from them.
+    const clips = [order.assets?.audioPreview, order.assets?.audioPreviewAlt, order.assets?.photoCard, order.photo?.recipient, order.photo?.self]
+      .filter((c): c is string => Boolean(c));
     if (!(await orderStore.expireUnpaidAsync(order))) continue;
-    if (clips.length) await deleteFromStorage(clips).catch((e: unknown) => console.error("[expire] clip not deleted:", order.id, e));
+    if (clips.length) await deleteFromStorage(clips).catch((e: unknown) => console.error("[expire] files not deleted:", order.id, e));
     expired++;
   }
   return expired;

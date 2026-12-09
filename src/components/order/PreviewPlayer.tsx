@@ -14,10 +14,13 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  */
 /** `onListen`: the first play ("play"), then how far it got ("heard", every 5 s and on pause or end). */
 /** `autoPlay`: start at once (the customer switched to another version of the song). */
-export function PreviewPlayer({ src, video, title, labelledBy, onListen, autoPlay }: {
-  src: string; video?: { src: string; poster: string }; title: string; labelledBy?: string; autoPlay?: boolean;
+/** `card`: the customer's own card ("Karta ze zdjęcia", 16:9) instead of the demo film; it zooms in slowly while playing. */
+export function PreviewPlayer({ src, video: demo, card, title, labelledBy, onListen, autoPlay }: {
+  src: string; video?: { src: string; poster: string }; card?: string; title: string; labelledBy?: string; autoPlay?: boolean;
   onListen?: (event: "play" | "heard", seconds?: number) => void;
 }) {
+  const video = card ? undefined : demo;
+  const wide = Boolean(video || card);
   const audio = useRef<HTMLAudioElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   /** The song has ended and the film goes on with its ad part. */
@@ -109,24 +112,27 @@ export function PreviewPlayer({ src, video, title, labelledBy, onListen, autoPla
   const done = Math.min(100, (time / length) * 100);
 
   return (
-    <div className={`relative mx-auto ${video ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} aria-labelledby={labelledBy}>
-      {video ? (
+    <div className={`relative mx-auto ${wide ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} aria-labelledby={labelledBy}>
+      {card ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL
+        <img src={card} alt={title} className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[30000ms] ease-linear ${playing ? "scale-110" : "scale-100"}`} />
+      ) : video ? (
         <video ref={film} src={video.src} poster={video.poster} playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
       ) : (
         <Image src="/images/gift-music.webp" alt="" fill sizes="(max-width: 600px) 100vw, 560px" className="object-cover" priority />
       )}
       {/* With the film the picture stays clear while it plays; only the controls get a shade. */}
-      <div className={`pointer-events-none absolute inset-0 transition-opacity ${video ? "bg-gradient-to-b from-transparent via-transparent to-[#2a0712]/80" : "bg-gradient-to-b from-[#2a0712]/10 via-[#2a0712]/25 to-[#2a0712]/90"} ${video && playing ? "opacity-60" : ""}`} />
+      <div className={`pointer-events-none absolute inset-0 transition-opacity ${wide ? "bg-gradient-to-b from-transparent via-transparent to-[#2a0712]/80" : "bg-gradient-to-b from-[#2a0712]/10 via-[#2a0712]/25 to-[#2a0712]/90"} ${wide && playing ? "opacity-60" : ""}`} />
 
       <button type="button" onClick={toggle} aria-label={playing ? "Pauza" : "Odtwórz początek piosenki"}
-        className={`absolute left-1/2 top-[45%] grid sm:top-[40%] h-16 w-16 sm:h-20 sm:w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#fffaf3]/95 text-[#66102a] shadow-[0_8px_24px_#00000059] transition hover:scale-105 ${video && playing ? "opacity-0 hover:opacity-100 focus:opacity-100" : ""}`}>
+        className={`absolute left-1/2 top-[45%] grid sm:top-[40%] h-16 w-16 sm:h-20 sm:w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#fffaf3]/95 text-[#66102a] shadow-[0_8px_24px_#00000059] transition hover:scale-105 ${wide && playing ? "opacity-0 hover:opacity-100 focus:opacity-100" : ""}`}>
         {playing ? <PauseIcon className="h-8 w-8 sm:h-9 sm:w-9" /> : <PlayIcon className="ml-1 h-8 w-8 sm:h-9 sm:w-9" />}
         {!playing && time === 0 && <span className="absolute inset-0 animate-ping rounded-full bg-[#fffaf3]/40" aria-hidden="true" />}
       </button>
 
       <div className="absolute inset-x-0 bottom-0 space-y-2 p-4 text-[#fffaf3] sm:space-y-3 sm:p-5">
         {/* On a phone the card is low: the heading above already names the song. */}
-        <div className={video ? "hidden" : "hidden sm:block"}>
+        <div className={wide ? "hidden" : "hidden sm:block"}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#e8c98b]">Początek Twojej piosenki</p>
           <p className="mt-0.5 font-serif text-xl font-semibold leading-tight sm:text-2xl">{title}</p>
         </div>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { BoltIcon, ChevronDownIcon, RadioIcon, XMarkIcon, ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { BoltIcon, CameraIcon, ChevronDownIcon, RadioIcon, XMarkIcon, ArrowLeftIcon, CakeIcon, CalendarDaysIcon, GiftIcon, EllipsisHorizontalIcon, HandRaisedIcon, HeartIcon, MusicalNoteIcon, SparklesIcon, StarIcon, UserGroupIcon, UserIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { CONCERT_EXTRA_GROSZE, FACEBOOK_CONSENT_VERSION, formatPricePln, isChristmasSeason, singerExtraGrosze } from "@/lib/config";
 import { capitalizeFirst, capitalizeName } from "@/lib/validation/names";
 import { genderOf, genderOfName, lookupName } from "@/lib/names";
@@ -16,6 +16,8 @@ import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
 import { CHRISTMAS_MOTIFS, type Ensemble, type OrderMotif, type RecipientType } from "@/types/order";
 import { RECIPIENT_GENITIVE, wizardArt } from "@/components/generator/wizard-art";
+import { NO_PHOTO, PhotoStep, photoComplete, photoPayload, type PhotoChoice } from "@/components/generator/PhotoStep";
+import { PHOTO_EXTRA_GROSZE } from "@/lib/config";
 
 /** Fired by the wizard host when an occasion tile outside the form opens it (detail: the label). */
 export const WIZARD_OCCASION_EVENT = "slc:wizard-occasion";
@@ -123,19 +125,31 @@ const isMusician = (motif: string) => musicians.some((m) => m.value === motif);
 const ERA_MOTIFS: readonly string[] = ["lata60", "lata80"];
 const styles: MotifChoice[] = ERA_MOTIFS.map((era) => musicians.find((m) => m.value === era)!);
 const isStyle = (motif: string) => ERA_MOTIFS.includes(motif);
-/** "Postacie": Santa and the Three Kings (free, December only), the singers, then the musicians. */
+/** "Postacie": Santa and the Three Kings (free, December only), the singers, then the musicians
+ *  (the bands of the 80s and 60s too: the "Styl" card is hidden for now). */
 const allCharacters: MotifChoice[] = [
   ...musicians.filter((m) => isChristmasMotif(m.value)),
   ...singers,
-  ...musicians.filter((m) => !isChristmasMotif(m.value) && !isStyle(m.value)),
+  ...musicians.filter((m) => !isChristmasMotif(m.value)),
 ];
+/** The "Styl" card (the era bands on their own) is hidden; they are under "Postacie". */
+const SHOW_STYLES = false;
 const isCharacter = (motif: string) => isSinger(motif) || isMusician(motif);
 /** The extra card of the gift step a motif belongs to. */
-const subCardOf = (motif: string): SubCard => (isStyle(motif) ? "styles" : allCharacters.some((m) => m.value === motif) ? "characters" : "");
-type SubCard = "" | "characters" | "styles";
+const subCardOf = (motif: string): SubCard => (SHOW_STYLES && isStyle(motif) ? "styles" : allCharacters.some((m) => m.value === motif) ? "characters" : "");
+type SubCard = "" | "characters" | "styles" | "photo";
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
+
+/**
+ * "Teledysk z Twoich zdjęć" (photo card): the gift on the card comes with the occasion — a cake for
+ * a birthday, a name day or an anniversary; a wrapped gift otherwise.
+ */
+function photoMotif(occasion: string, customOccasion: string): OrderMotif {
+  const name = (occasion === "Inna okazja" ? customOccasion : occasion).toLowerCase();
+  return /urodzin|imienin|rocznic|ślub|wesel|jubileusz/.test(name) ? "tort" : "niespodzianka";
+}
 
 /** "rok", "lata" or "lat" after an age. */
 function yearsWord(n: number): string {
@@ -202,6 +216,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   /** Paid extra "Koncert Życzeń"; the panel can make it grey (too many songs waiting) or hide it,
    *  and it is hidden while the live stream is off. Asked again on reaching the summary. */
   const [concert, setConcert] = useState(false);
+  const [photo, setPhoto] = useState<PhotoChoice>(NO_PHOTO);
   const [concertMode, setConcertMode] = useState<"open" | "paused" | "hidden">("hidden");
   const atSummary = step === SUMMARY;
   useEffect(() => {
@@ -213,7 +228,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     return () => { live = false; };
   }, [admin, atSummary]);
   // The live concert plays the film on our YouTube channel: only with the consent to publish it.
-  const concertOn = concert && concertMode === "open" && social;
+  // A film with the customer's photo is never published (so no concert either).
+  const concertOn = concert && concertMode === "open" && social && !photo.recipient;
   /** No cookie choice yet (the banner was ignored): the summary asks once more, unticked. */
   const cookiesUndecided = useSyncExternalStore(onConsentChange, () => readConsent() === null, () => false);
   const [adsConsent, setAdsConsent] = useState(false);
@@ -225,6 +241,9 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const female = gender === "female";
   const known = recipientType && name.trim().length >= 2 ? lookupName(name, gender) : null;
   const shownName = known?.nominative ?? name.trim();
+  /** The photo step is offered to customers, for adults only. */
+  const photoOffered = !admin && !(age && Number(age) < 18);
+  const withPhoto = photoOffered && photoComplete(photo);
 
   const panelRef = useRef<HTMLDivElement>(null);
   /** Sheet: more of the question below the fold (a small arrow says so). */
@@ -300,6 +319,10 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   };
   /** "Postacie" lit while it opens its card. */
   const [openingCharacters, setOpeningCharacters] = useState(false);
+  /** "Teledysk z Twoich zdjęć" lit while it opens its card. */
+  const [openingPhoto, setOpeningPhoto] = useState(false);
+  /** A gift, singers or musicians replace the photo card (one or the other). */
+  const chooseMotif = (value: OrderMotif) => { setMotif(value); setPhoto(NO_PHOTO); };
   /** "Styl" lit while it opens its card. */
   const [openingStyles, setOpeningStyles] = useState(false);
   const pick = (apply: () => void, advance = true) => {
@@ -316,7 +339,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   };
   const edit = (to: number) => {
     setEditing(true);
-    if (to === 5) setSubCard(subCardOf(motif));
+    if (to === 5) setSubCard(withPhoto ? "photo" : subCardOf(motif));
     go(to);
   };
 
@@ -325,6 +348,13 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     if (step < SUMMARY) {
       // "Ali", "krzyska" → the name as it is written ("Ala", "Krzysiek").
       if (step === 2 && known) setName(known.nominative);
+      if (step === 5 && subCard === "photo") {
+        if (!photoComplete(photo)) {
+          setError("Dodaj zdjęcie, wskaż twarz i potwierdź zgodę osób ze zdjęć.");
+          return;
+        }
+        setMotif(photoMotif(occasion, customOccasion));
+      }
       return next();
     }
     // A likely typo in the e-mail: ask about it before the payment, once.
@@ -359,8 +389,9 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           body: JSON.stringify({
             ...details, email: email.trim(),
             acceptTerms: terms, acceptImmediateDelivery: terms,
-            facebookConsentVersion: social ? FACEBOOK_CONSENT_VERSION : undefined,
-            allowPublicDistribution: social, wantsInvoice: false, concert: concertOn,
+            facebookConsentVersion: social && !withPhoto ? FACEBOOK_CONSENT_VERSION : undefined,
+            allowPublicDistribution: social && !withPhoto, wantsInvoice: false, concert: concertOn && !withPhoto,
+            photo: withPhoto ? photoPayload(photo) : undefined,
             entry: window.__slcEntry,
             formId: formProgressId(),
             marketing: readConsent()?.marketing === true,
@@ -480,11 +511,22 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       {step === 5 && !subCard && <fieldset>
         <legend>Wybierz prezent w teledysku</legend>
         <div className="occasions motifs">
-          {shownMotifs.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
-            onClick={() => pick(() => setMotif(value))}>
-            <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Oferta świąteczna</small>}</span>
-          </button>)}
-          <button type="button" aria-pressed={subCardOf(motif) === "characters" || openingCharacters} className="wide"
+          {shownMotifs.map(({ value, label, Icon, wide }) => <Fragment key={value}>
+            {/* "Teledysk z Twoich zdjęć" above "Niespodzianka": the recipient's face on the card (its own card). */}
+            {value === "niespodzianka" && photoOffered && <button type="button" aria-pressed={withPhoto || openingPhoto} className="wide photo-motif"
+              onClick={() => {
+                if (picking) return;
+                setOpeningPhoto(true);
+                pickThen(() => { setOpeningPhoto(false); setDir("from-right"); setSubCard("photo"); });
+              }}>
+              <span><CameraIcon />Teledysk z Twoich zdjęć<small className="motif-extra">Nowość</small></span>
+            </button>}
+            <button type="button" aria-pressed={motif === value && !withPhoto} className={wide ? "wide" : undefined}
+              onClick={() => pick(() => chooseMotif(value))}>
+              <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Oferta świąteczna</small>}</span>
+            </button>
+          </Fragment>)}
+          <button type="button" aria-pressed={(!withPhoto && subCardOf(motif) === "characters") || openingCharacters} className="wide"
             onClick={() => {
               if (picking) return;
               setOpeningCharacters(true);
@@ -492,14 +534,14 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             }}>
             <span><UserGroupIcon />Postacie</span>
           </button>
-          <button type="button" aria-pressed={subCardOf(motif) === "styles" || openingStyles} className="wide"
+          {SHOW_STYLES && <button type="button" aria-pressed={subCardOf(motif) === "styles" || openingStyles} className="wide"
             onClick={() => {
               if (picking) return;
               setOpeningStyles(true);
               pickThen(() => { setOpeningStyles(false); setDir("from-right"); setSubCard("styles"); });
             }}>
             <span><RadioIcon />Styl</span>
-          </button>
+          </button>}
         </div>
         {motif && <NextButton />}
       </fieldset>}
@@ -509,7 +551,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         {!admin && <p className="motif-extra-note">Wokaliści śpiewają w refrenie z ruchem ust, muzycy grają i nadają piosence swoje brzmienie.</p>}
         <div className="occasions motifs">
           {characters.map(({ value, label, Icon, wide }) => <button type="button" key={value} aria-pressed={motif === value} className={wide ? "wide" : undefined}
-            onClick={() => pick(() => setMotif(value))}>
+            onClick={() => pick(() => chooseMotif(value))}>
             {/* Characters are included in the price: no badges (an extra, if ever priced again, still shows). */}
             <span><Icon />{label}{!admin && singerExtraGrosze(value) > 0 && <small className="motif-extra">+{formatPricePln(singerExtraGrosze(value))}</small>}</span>
           </button>)}
@@ -522,12 +564,17 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         {!admin && <p className="motif-extra-note">Cała piosenka zabrzmi jak z tamtych lat, a w teledysku zagra zespół z epoki.</p>}
         <div className="occasions motifs">
           {styles.map(({ value, label, Icon }) => <button type="button" key={value} aria-pressed={motif === value}
-            onClick={() => pick(() => setMotif(value))}>
+            onClick={() => pick(() => chooseMotif(value))}>
             <span><Icon />{label}</span>
           </button>)}
         </div>
         {subCardOf(motif) === "styles" && <NextButton />}
       </fieldset>}
+
+      {step === 5 && subCard === "photo" && <PhotoStep value={photo} onChange={(v) => { setPhoto(v); setError(""); }}
+        name={shownName} genitive={known?.genitive ?? shownName} female={female}
+        onSkip={() => { setPhoto(NO_PHOTO); setDir("from-left"); setSubCard(""); }} />}
+      {step === 5 && subCard === "photo" && error && <p role="alert">{error}</p>}
 
       {step === SUMMARY && <>
         <p className="wizard-title">Sprawdź, czy wszystko się zgadza</p>
@@ -539,7 +586,9 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(4)} />
-          <Row label="Prezent" value={isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+          <Row label="Prezent" value={withPhoto
+            ? <>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>
+            : isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
         </dl>
         {admin && audioOnly ? <p className="order-note">Powstanie sama piosenka (tekst i muzyka w zapisanym stylu), bez kartki i teledysku. MP3 pobierzesz z listy poniżej, nic nie jest publikowane ani wysyłane.</p>
         : admin ? <><label>E-mail do wysyłki filmu
@@ -553,6 +602,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <p><b>Klip premium z dedykacją</b>: elegancki teledysk z piosenką, której tekst, muzykę i wokal tworzymy {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
           <p className="order-note">Najpierw posłuchasz początku swojej piosenki, a pod nim zobaczysz cenę i płatność (BLIK, szybki przelew, karta, Google Pay lub Apple Pay). Bez subskrypcji i ukrytych opłat.</p>
         </div>
+        {withPhoto ? <p className="order-note">Teledysk ze zdjęciem otrzymasz tylko Ty – nie publikujemy go w mediach społecznościowych.</p> : <>
         <label className="consent social-consent"><input type="checkbox" checked={social} onChange={(e) => setSocial(e.target.checked)} /><span><b>Chcę, żeby mój teledysk był udostępniony w mediach społecznościowych StoLatCi.pl</b> (nieobowiązkowe): cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Bez tej zgody teledysk otrzymasz tylko Ty.</span></label>
         {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" || !social ? " unavailable" : ""}`}>
           <input type="checkbox" checked={concertOn} disabled={concertMode !== "open" || !social} onChange={(e) => setConcert(e.target.checked)} />
@@ -564,6 +614,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
                 : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń.</small>}
           </span>
         </label>}
+        </>}
         <label>Twój adres e-mail *
           <input id="order-email" type="email" autoComplete="email" required maxLength={160} value={email}
             onChange={(e) => { setEmail(e.target.value); setEmailLeft(false); }} onBlur={() => setEmailLeft(true)}

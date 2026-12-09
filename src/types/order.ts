@@ -83,6 +83,28 @@ export type PublicationStatus =
 
 export type JobStatus = "pending" | "running" | "retrying" | "completed" | "failed" | "cancelled";
 
+/** Who stands next to the recipient on a photo card. */
+export const PHOTO_COMPANIONS = ["none", "self", "woman", "man"] as const;
+export type PhotoCompanion = (typeof PHOTO_COMPANIONS)[number];
+/** Who stands next to the recipient, as the admin panel says it. */
+export const COMPANION_LABELS: Record<PhotoCompanion, string> = { none: "nikt (tylko jubilat)", self: "zamawiający (własne zdjęcie)", woman: "piękna kobieta (AI)", man: "przystojny mężczyzna (AI)" };
+
+/** "Karta ze zdjęcia": the faces cut from the customer's photos (private storage, deleted later). */
+export interface OrderPhoto {
+  /** Storage path of the recipient's face. */
+  recipient?: string;
+  /** Next to the recipient: the customer (their own photo), an invented woman or man, or nobody. */
+  companion: PhotoCompanion;
+  /** Storage path of the customer's face (companion "self"). */
+  self?: string;
+  /** The customer confirmed the people in the photos agreed to it (and that there are no children). */
+  consentAt: string;
+  /** Card attempts before payment (the order page), so a failing card is not retried forever. */
+  cardAttempts?: number;
+  /** The photos were deleted (10 days after delivery, or with an unpaid order). */
+  deletedAt?: string;
+}
+
 export interface OrderRecord {
   id: string;
   tokenHash: string;
@@ -150,6 +172,8 @@ export interface OrderRecord {
   createdByAdmin?: boolean;
   /** Paid "Koncert Życzeń" extra: the film goes into the live stream's queue. */
   concert?: boolean;
+  /** Paid "Karta ze zdjęcia" extra (lib/photo-card): the recipient's face on the card; never published. */
+  photo?: OrderPhoto;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */
   subscribeButton?: boolean;
   /** Admin "Sama piosenka": only the song is made (lyrics and music), delivered as an MP3; no card, film or e-mail. */
@@ -251,6 +275,8 @@ export interface OrderRecord {
     audioPreview?: string;
     /** The 30 s clip of the song's second variant (songPreview.versions). */
     audioPreviewAlt?: string;
+    /** "Karta ze zdjęcia": the 16:9 card with the recipient's face, made before payment (shown on the order page). */
+    photoCard?: string;
     /** false when the graphic is text-free and the worker must draw the name (older orders). */
     textInGraphic?: boolean;
     /** The card failed text checks with performers and was made without them. */

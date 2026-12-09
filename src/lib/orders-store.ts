@@ -56,6 +56,7 @@ type DbProductionRow = {
     performance?: OrderRecord["performance"];
     createdByAdmin?: boolean;
     concert?: boolean;
+    photo?: OrderRecord["photo"];
     subscribeButton?: boolean;
     audioOnly?: boolean;
     aiConfig?: OrderRecord["aiConfig"];
@@ -116,6 +117,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     performance: extra.performance,
     createdByAdmin: extra.createdByAdmin,
     concert: extra.concert,
+    photo: extra.photo,
     subscribeButton: extra.subscribeButton,
     audioOnly: extra.audioOnly,
     aiConfig: extra.aiConfig,
@@ -172,6 +174,7 @@ function productionRow(order: OrderRecord) {
       performance: order.performance,
       createdByAdmin: order.createdByAdmin,
       concert: order.concert,
+      photo: order.photo,
       subscribeButton: order.subscribeButton,
       audioOnly: order.audioOnly,
       aiConfig: order.aiConfig,
@@ -316,7 +319,8 @@ export const orderStore = {
     const expired: OrderRecord = {
       ...order,
       musicJob: undefined,
-      assets: order.assets ? { ...order.assets, audioPreview: undefined, audioPreviewAlt: undefined } : undefined,
+      assets: order.assets ? { ...order.assets, audioPreview: undefined, audioPreviewAlt: undefined, photoCard: undefined } : undefined,
+      photo: order.photo ? { ...order.photo, recipient: undefined, self: undefined, deletedAt: new Date().toISOString() } : undefined,
       expiredAt: new Date().toISOString(),
       fulfillmentStatus: "cancelled",
       productionState: "cancelled",

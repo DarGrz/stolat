@@ -353,16 +353,19 @@ export async function generateImageWithOpenAI(
 export async function editImageWithOpenAI(
   cfg: AiConfig,
   prompt: string,
-  reference: Buffer,
+  /** One picture, or several (in the order the prompt names them). */
+  reference: Buffer | Buffer[],
   orientation: "horizontal" | "vertical" = "horizontal"
 ): Promise<{ image: Buffer; usage: Usage }> {
   const client = getOpenAI();
   if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
   const model = cfg.models.image;
+  const pictures = await Promise.all((Array.isArray(reference) ? reference : [reference])
+    .map((b, i) => toFile(b, `reference-${i + 1}.png`, { type: "image/png" })));
   const res = await client.images.edit({
     model,
     prompt,
-    image: await toFile(reference, "reference.png", { type: "image/png" }),
+    image: pictures.length === 1 ? pictures[0]! : pictures,
     n: 1,
     size: (orientation === "vertical" ? cfg.models.imageSize9x16 : cfg.models.imageSize16x9) as "1536x1024",
     quality: cfg.models.imageQuality,

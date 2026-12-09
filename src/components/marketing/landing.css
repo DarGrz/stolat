@@ -412,3 +412,39 @@ html.slc-wizard-lock, html.slc-wizard-lock body { overflow: hidden; overscroll-b
 @keyframes sw-bob { 50% { transform: translateY(4px); } }
 @media (min-width: 900px) { .sheet-form > .sw-more { grid-column: 2; grid-row: 2; left: 50%; } }
 @media (prefers-reduced-motion: reduce) { .sw-more { animation: none; } }
+
+/* "Zdjęcie" step ("Karta ze zdjęcia"): the main selling point of the form. */
+.photo-step { display: grid; gap: 14px; }
+.photo-step .photo-lead { margin: -4px 0 2px; text-align: center; font-size: 15px; line-height: 1.45; color: #4a3a3d; }
+.photo-step .photo-question { margin: 4px 0 0; text-align: center; font-size: 15px; font-weight: 700; color: var(--wine); }
+.photo-step .photo-hint { margin: 0; text-align: center; font-size: 13px; color: #736267; }
+.photo-upload { display: grid; gap: 10px; }
+.photo-add { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; padding: 16px; border-radius: 18px; border: 2px dashed #d4a65a; background: linear-gradient(160deg,#fff4df,#f6dcb4); color: var(--wine); font-size: 18px; font-weight: 800; cursor: pointer; transition: transform .15s, border-color .15s; }
+.photo-add:hover { transform: translateY(-1px); border-color: var(--wine); }
+.photo-add svg { width: 1.8em; height: 1.8em; flex: none; }
+.photo-busy { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; margin: 0; border-radius: 18px; background: #fffaf1; border: 1.5px solid #ecd6bf; color: var(--wine); font-weight: 700; }
+.photo-spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #ecd6bf; border-top-color: var(--wine); animation: photo-spin .8s linear infinite; }
+@keyframes photo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .photo-spinner { animation-duration: 2.4s; } }
+.photo-error { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fbeee9; border: 1px solid #ead2c4; color: #66102a; font-size: 14px; line-height: 1.4; }
+.photo-faces { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #2a0712; }
+.photo-faces img { display: block; width: 100%; height: auto; }
+.photo-faces button { position: absolute; border: 3px solid #fffaf3; border-radius: 12px; background: #fffaf31a; box-shadow: 0 0 0 2px #66102a, 0 4px 12px #0006; cursor: pointer; transition: background .15s, transform .15s; }
+.photo-faces button:hover, .photo-faces button:focus-visible { background: #fffaf34d; transform: scale(1.06); outline: none; }
+.photo-faces button:disabled { border-style: dashed; opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+.photo-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid #d4a65a; background: #fffaf1; }
+.photo-chosen > span:not(.photo-thumb) { flex: 1; display: grid; gap: 2px; color: var(--wine); }
+.photo-chosen small { color: #4f7a3a; font-size: 12px; font-weight: 700; }
+.photo-thumb { position: relative; flex: none; overflow: hidden; border-radius: 50%; border: 2px solid #d4a65a; background: #2a0712; }
+.photo-thumb img { position: absolute; max-width: none; }
+.photo-link { border: 0; background: none; padding: 4px; color: var(--wine); font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; justify-self: center; }
+.photo-remove { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #6a5459; cursor: pointer; }
+.photo-remove svg { width: 20px; height: 20px; }
+.photo-step .photo-companions { grid-template-columns: 1fr 1fr; }
+.photo-step .photo-companions button span { min-height: 64px; font-size: 14px; }
+.photo-step .photo-consent { font-size: 12px; }
+.photo-skip { justify-self: center; border: 0; background: none; padding: 8px; color: #6a5459; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.photo-step .step-button:disabled { opacity: .5; cursor: not-allowed; }
+/* "Teledysk z Twoich zdjęć" among the gifts: the main selling point, so it stands out. */
+.wizard .motifs .wide.photo-motif span { min-height: 96px; background: linear-gradient(150deg,#fde3ec,#f7c6d6 55%,#efb0c4); border-color: #c9637f; color: var(--wine); font-size: 18px; }
+.wizard .motifs .wide.photo-motif[aria-pressed="true"] span { background: var(--wine); color: #fffaf3; border-color: var(--wine); }

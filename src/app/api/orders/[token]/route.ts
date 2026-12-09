@@ -42,6 +42,8 @@ export async function GET(
     previewReady: Boolean(order.assets?.audioPreview),
     // No clip will come (over the per-IP limit, or it failed 3 times): the page shows the offer at once.
     previewSkipped: Boolean(order.songPreview?.skipped) || (order.songPreview?.attempts ?? 0) >= 3,
+    // "Karta ze zdjęcia": the card with the recipient's face is ready (the page shows it).
+    photoCardReady: Boolean(order.assets?.photoCard),
     allowPublicDistribution: order.allowPublicDistribution,
     amountGrosze: order.amountGrosze,
     currency: order.currency,

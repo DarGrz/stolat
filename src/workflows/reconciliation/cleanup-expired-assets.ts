@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { orderStore } from "@/lib/orders-store";
 import { isConcertEligible, listConcertExcluded } from "@/lib/concert";
+import { UPLOAD_TTL_MS } from "@/lib/photo-card";
 
 /**
  * Deletes an order's media files (buckets "video" and "audio", folder = order id) 10 days
@@ -64,11 +65,14 @@ export async function cleanupExpiredOrderAssets(now = new Date(), limit = 50): P
 
     // The order page then shows no download links instead of broken ones.
     order.assets = keep ? { video16x9: keep } : {};
+    // The customer's photos lived in the same folder ("Karta ze zdjęcia").
+    if (order.photo) order.photo = { ...order.photo, recipient: undefined, self: undefined, deletedAt: checkedAt };
     order.assetsPurgedAt = checkedAt;
     await orderStore.saveAsync(order);
     eligibleOrders++;
   }
   deletedObjects += await dropConcertFilms(concertExcluded);
+  deletedObjects += await dropOldPhotoUploads(now);
   return { retentionDays: RETENTION_DAYS, checkedAt, eligibleOrders, deletedObjects, mode: "supabase" };
 }
 
@@ -96,4 +100,18 @@ async function dropConcertFilms(excluded: Set<string> | null): Promise<number> {
     deleted++;
   }
   return deleted;
+}
+
+/** Photos uploaded in the form but not used by an order within a day ("Karta ze zdjęcia"). */
+async function dropOldPhotoUploads(now: Date): Promise<number> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return 0;
+  const { data, error } = await supabase.storage.from("video").list("photo-uploads", { limit: 1000, sortBy: { column: "created_at", order: "asc" } });
+  if (error) throw new Error(`Nie udało się wylistować zdjęć: ${error.message}`);
+  const old = (data ?? []).filter((f) => f.id && f.created_at && now.getTime() - Date.parse(f.created_at) > UPLOAD_TTL_MS)
+    .map((f) => `photo-uploads/${f.name}`);
+  if (!old.length) return 0;
+  const { error: removeError } = await supabase.storage.from("video").remove(old);
+  if (removeError) throw new Error(`Nie udało się usunąć starych zdjęć: ${removeError.message}`);
+  return old.length;
 }

@@ -38,7 +38,7 @@ export const APP_CONFIG = {
   productName: "Personalizowana piosenka z animowanym teledyskiem",
   priceGrosze: Number(process.env.NEXT_PUBLIC_PRODUCT_PRICE_GROSZE || 9900),
   currency: "PLN" as const,
-  termsVersion: "2026-12-08",
+  termsVersion: "2026-12-09",
   musicProvider: process.env.MUSIC_PROVIDER || "mock",
 };
 
@@ -65,9 +65,12 @@ export function isChristmasSeason(now = new Date()): boolean {
 /** "Koncert Życzeń": the song also plays on our YouTube live stream. */
 export const CONCERT_EXTRA_GROSZE = 2999;
 
-/** What an order costs: the song, plus the singers when chosen, plus the concert when chosen. */
-export function orderPriceGrosze(motif?: string, concert = false): number {
-  return APP_CONFIG.priceGrosze + singerExtraGrosze(motif) + (concert ? CONCERT_EXTRA_GROSZE : 0);
+/** "Karta ze zdjęcia": the recipient's face from the customer's photo on the card and in the film. */
+export const PHOTO_EXTRA_GROSZE = 1999;
+
+/** What an order costs: the song, plus the singers, the concert and the photo card when chosen. */
+export function orderPriceGrosze(motif?: string, concert = false, photo = false): number {
+  return APP_CONFIG.priceGrosze + singerExtraGrosze(motif) + (concert ? CONCERT_EXTRA_GROSZE : 0) + (photo ? PHOTO_EXTRA_GROSZE : 0);
 }
 
 /** "39,99 zł", with a no-break space: the price never splits between two lines. */

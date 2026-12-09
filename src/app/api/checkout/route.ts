@@ -16,6 +16,8 @@ import { performanceForMotif } from "@/lib/motif-performance";
 import { getOfferedConcertMode } from "@/lib/concert-option";
 import { emailDomainAcceptsMail } from "@/lib/email/domain-check";
 import { suggestEmail } from "@/lib/email/typos";
+import { deleteUploads, takeFace } from "@/lib/photo-card";
+import type { OrderPhoto } from "@/types/order";
 
 function cookie(request: Request, name: string): string | undefined {
   const match = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -70,12 +72,29 @@ export async function POST(request: Request) {
       );
     }
     // "Koncert Życzeń" paused from the panel (too many songs waiting) or the live stream is off.
-    if (input.concert && (await getOfferedConcertMode().catch(() => "hidden")) !== "open") {
+    if (input.concert && !input.photo && (await getOfferedConcertMode().catch(() => "hidden")) !== "open") {
       return NextResponse.json({ error: "Koncert Życzeń chwilowo nie przyjmuje zgłoszeń (transmisja jest wyłączona) — odśwież stronę i zamów piosenkę bez tej opcji." }, { status: 409 });
     }
     // The customer clicks who the song is for; the names table gives the right forms of the name.
     const known = lookupName(input.recipientName, input.recipientType ? genderOf(input.recipientType) : genderOfName(input.recipientName));
     const orderId = randomUUID();
+    // "Karta ze zdjęcia": the chosen faces are cut out and kept with the order (uploads deleted).
+    let photo: OrderPhoto | undefined;
+    if (input.photo) {
+      try {
+        const [recipient, self] = await Promise.all([
+          takeFace(input.photo.recipient.id, input.photo.recipient.face, `video/${orderId}/photo-recipient.jpg`),
+          input.photo.companion === "self" && input.photo.self
+            ? takeFace(input.photo.self.id, input.photo.self.face, `video/${orderId}/photo-self.jpg`) : Promise.resolve(undefined),
+        ]);
+        photo = { recipient, self, companion: input.photo.companion, consentAt: new Date().toISOString() };
+      } catch (err) {
+        return NextResponse.json({ error: err instanceof Error ? err.message : "Nie udało się użyć zdjęcia.", field: "photo" }, { status: 400 });
+      }
+      void deleteUploads([input.photo.recipient.id, ...(input.photo.self ? [input.photo.self.id] : [])]);
+    }
+    // A film with a photo is never published (only the customer gets it), so no concert either.
+    const publish = input.allowPublicDistribution && !photo;
     const rawToken = generateOrderToken();
     const tokenHash = hashToken(rawToken);
     const now = new Date().toISOString();
@@ -102,15 +121,16 @@ export async function POST(request: Request) {
       invoiceType: input.invoiceType,
       companyName: input.companyName,
       nip: input.nip || undefined,
-      amountGrosze: orderPriceGrosze(input.motif, input.concert),
-      concert: input.concert || undefined,
+      amountGrosze: orderPriceGrosze(input.motif, input.concert && publish, Boolean(photo)),
+      concert: (input.concert && publish) || undefined,
+      photo,
       currency: APP_CONFIG.currency,
       paymentStatus: "pending",
       fulfillmentStatus: "awaiting_payment",
       invoiceStatus: "pending",
-      allowPublicDistribution: input.allowPublicDistribution,
+      allowPublicDistribution: publish,
       termsVersion: APP_CONFIG.termsVersion,
-      facebookConsentVersion: input.allowPublicDistribution ? input.facebookConsentVersion : undefined,
+      facebookConsentVersion: publish ? input.facebookConsentVersion : undefined,
       accessTokenEnc: encryptSecret(rawToken),
       // Shown only in the admin panel: to see where buyers come from and spot repeat buyers.
       visitor: {
