@@ -36,6 +36,13 @@ describe("music by mood", () => {
     expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, undefined, false, "zabawna").style).toContain("playful");
   });
 
+  it("a moving song drops the default groove (its tempo would fight the ballad); other moods keep it", () => {
+    const moving = buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, undefined, false, "wzruszajaca").style;
+    expect(moving).toContain(cfg.music.base);
+    expect(moving).not.toContain(cfg.music.groove);
+    expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, undefined, false, "zabawna").style).toContain(cfg.music.groove);
+  });
+
   it("an admin's own style gets no mood text", () => {
     expect(buildMusicStyle(cfg, RECIPIENT_PROFILES.mama, false, undefined, "jazz trio", false, "wzruszajaca").style).not.toContain("ballad");
   });

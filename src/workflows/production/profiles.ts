@@ -153,7 +153,8 @@ export function buildMusicStyle(
     ?? (performance.kind === "orchestra" ? m.orchestra : "");
   const genre = customStyle?.trim()
     ? customStyle.trim()
-    : era || (christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${m.groove}`);
+    // A moving song is a slow ballad (MOOD_MUSIC): the default groove and its tempo would fight it.
+    : era || (christmas ? CHRISTMAS_GENRE : `${general ? m.baseGeneral : m.base} ${mood === "wzruszajaca" ? "" : m.groove}`);
   return {
     style: `${m.vocalsStart} ${genre} ${customStyle?.trim() ? "" : MOOD_MUSIC[mood ?? ""] ?? ""} ${voice} ${accompaniment}`.replace(/\s+/g, " ").trim(),
     exclude: [
