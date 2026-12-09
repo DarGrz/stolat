@@ -26,11 +26,11 @@ describe("song recording progress", () => {
     expect(formatSongProgress(99.99)).toBe("99,99%");
   });
 
-  it("changes the heading every 7 s and keeps the last one", () => {
+  it("changes the heading every 9 s and keeps the last one", () => {
     expect(recordingHeadline(0)).toBe("Nagrywamy Twoją piosenkę…");
-    expect(recordingHeadline(6_999)).toBe("Nagrywamy Twoją piosenkę…");
-    expect(recordingHeadline(7_000)).toBe("Szukamy idealnej melodii…");
-    expect(recordingHeadline(12 * 7_000)).toBe("Szlifujemy ostatnie dźwięki…");
+    expect(recordingHeadline(8_999)).toBe("Nagrywamy Twoją piosenkę…");
+    expect(recordingHeadline(9_000)).toBe("Szukamy idealnej melodii…");
+    expect(recordingHeadline(12 * 9_000)).toBe("Szlifujemy ostatnie dźwięki…");
     expect(recordingHeadline(10 * 60_000)).toBe("Szlifujemy ostatnie dźwięki…");
     expect(RECORDING_HEADLINES).toHaveLength(13);
   });

@@ -33,7 +33,7 @@ export function formatSongProgress(progress: number): string {
   return `${(Math.floor(progress * 100) / 100).toFixed(2).replace(".", ",")}%`;
 }
 
-/** The heading above the bar while the song is recorded: the next one every 7 s, the last one stays. */
+/** The heading above the bar while the song is recorded: the next one every 9 s, the last one stays. */
 export const RECORDING_HEADLINES = [
   "Nagrywamy Twoją piosenkę…",
   "Szukamy idealnej melodii…",
@@ -49,7 +49,7 @@ export const RECORDING_HEADLINES = [
   "Jeszcze chwila i zabrzmi Twoja piosenka…",
   "Szlifujemy ostatnie dźwięki…",
 ];
-export const HEADLINE_EVERY_MS = 7_000;
+export const HEADLINE_EVERY_MS = 9_000;
 
 export function recordingHeadline(elapsed: number): string {
   const i = Math.min(RECORDING_HEADLINES.length - 1, Math.floor(Math.max(0, elapsed) / HEADLINE_EVERY_MS));
