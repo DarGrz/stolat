@@ -44,6 +44,7 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
       delete assets.video16x9;
       delete assets.mp3;
       delete assets.audioPreview;
+      delete assets.audioPreviewAlt;
       order.assets = assets;
       return "paid";
     case "graphic":

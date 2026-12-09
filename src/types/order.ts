@@ -120,6 +120,13 @@ export interface OrderRecord {
     startedAt?: string; skipped?: string; failedAt?: string; error?: string; attempts?: number;
     /** What the customer did with the clip (for the funnel): first play, most seconds heard, first tap on the pay button. */
     playedAt?: string; heardSeconds?: number; payClickedAt?: string;
+    /**
+     * Both variants of the song as clips: "Wersja 1" is musicJob.tracks[versions[0]] (the one picked
+     * automatically, clip in assets.audioPreview), "Wersja 2" tracks[versions[1]] (assets.audioPreviewAlt).
+     */
+    versions?: [number, number];
+    /** First play of the second version, and the version the customer chose last (its track goes into the film). */
+    altPlayedAt?: string; chosenVersion?: 1 | 2;
   };
   /**
    * The name from the names table at checkout: "dla kogo" for the card and the form the song
@@ -242,6 +249,8 @@ export interface OrderRecord {
     verticalClip?: string;
     short9x16?: string;
     audioPreview?: string;
+    /** The 30 s clip of the song's second variant (songPreview.versions). */
+    audioPreviewAlt?: string;
     /** false when the graphic is text-free and the worker must draw the name (older orders). */
     textInGraphic?: boolean;
     /** The card failed text checks with performers and was made without them. */

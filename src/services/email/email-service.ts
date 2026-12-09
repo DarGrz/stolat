@@ -481,6 +481,8 @@ export async function sendPaymentReminderEmail(params: {
   priceLabel: string;
   /** Order page with the first 30 s of the song, when it was made before payment. */
   listenUrl?: string;
+  /** The order page with the song's second version (A/B test): offered in place of the first clip. */
+  altListenUrl?: string;
   /** Which reminder: 1 (an hour after the order), 2 (about a day later), 3 (last chance before 48 h). */
   stage?: 1 | 2 | 3;
 }): Promise<EmailSendResult> {
@@ -494,7 +496,11 @@ export async function sendPaymentReminderEmail(params: {
     const url = escapeHtml(params.resumeUrl);
     const price = escapeHtml(params.priceLabel);
     const listen = params.listenUrl ? escapeHtml(params.listenUrl) : null;
-    const intro = listen
+    const alt = listen && params.altListenUrl ? escapeHtml(params.altListenUrl) : null;
+    const intro = alt
+      ? `Nagraliśmy dla Ciebie także <strong style="color:#66102a;">drugą wersję piosenki ${forWhom}</strong>! Posłuchaj obu
+            i wybierz tę, która bardziej Ci się podoba &ndash; to ją dostaniesz z teledyskiem e-mailem, zwykle w kilka minut.`
+      : listen
       ? `Piosenka <strong style="color:#66102a;">${forWhom}</strong> już powstała! Posłuchaj jej początku &ndash; to pierwsze 30 sekund.
             Po opłaceniu dostaniesz całą piosenkę z teledyskiem e-mailem, zwykle w kilka minut.`
       : `Twoje zamówienie <strong style="color:#66102a;">piosenki z teledyskiem ${forWhom}</strong> czeka na płatność.
@@ -503,8 +509,8 @@ export async function sendPaymentReminderEmail(params: {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
         <tr>
           <td align="center">
-            <a href="${listen}" style="display:inline-block;padding:15px 34px;border-radius:9999px;background-color:#b66a19;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">
-              &#9654;&nbsp; Posłuchaj fragmentu piosenki
+            <a href="${alt ?? listen}" style="display:inline-block;padding:15px 34px;border-radius:9999px;background-color:#b66a19;color:#fffaf3;font-size:16px;font-weight:700;text-decoration:none;">
+              &#9654;&nbsp; ${alt ? "Posłuchaj drugiej wersji" : "Posłuchaj fragmentu piosenki"}
             </a>
           </td>
         </tr>
@@ -542,9 +548,10 @@ export async function sendPaymentReminderEmail(params: {
         ? `Ostatnia szansa: piosenka ${params.forWhom} zniknie dziś`
         : stage === 2
           ? `Piosenka ${params.forWhom} wciąż czeka 🎵`
+          : params.altListenUrl ? `Mamy drugą wersję piosenki ${params.forWhom} 🎵`
           : params.listenUrl ? `Posłuchaj piosenki ${params.forWhom} 🎵` : `Twoja piosenka ${params.forWhom} czeka 🎵`,
       attachments: [await brandLogoAttachment()],
-      text: `Dzień dobry!\n\n${params.listenUrl ? `Piosenka ${params.forWhom} już powstała! Posłuchaj jej początku (30 sekund): ${params.listenUrl}\n\n` : ""}Twoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. ${last ? "To ostatnie przypomnienie – za kilka godzin zamówienie wygaśnie, a piosenka zostanie usunięta." : "Jeśli zmieniłeś zdanie, nie musisz nic robić – zamówienie wygaśnie samo po 48 godzinach."}\n\nStoLatCi.pl`,
+      text: `Dzień dobry!\n\n${params.altListenUrl ? `Nagraliśmy dla Ciebie także drugą wersję piosenki ${params.forWhom}! Posłuchaj obu i wybierz ulubioną: ${params.altListenUrl}\n\n` : params.listenUrl ? `Piosenka ${params.forWhom} już powstała! Posłuchaj jej początku (30 sekund): ${params.listenUrl}\n\n` : ""}Twoje zamówienie piosenki z teledyskiem ${params.forWhom} czeka na płatność. Gdy tylko zapłacisz, zaczniemy ją tworzyć – gotowy teledysk dostaniesz e-mailem zwykle w kilka minut.\n\nDokończ zamówienie (${params.priceLabel}): ${params.resumeUrl}\n\nJeśli płatność się nie udała albo masz pytanie, odpowiedz na tę wiadomość. ${last ? "To ostatnie przypomnienie – za kilka godzin zamówienie wygaśnie, a piosenka zostanie usunięta." : "Jeśli zmieniłeś zdanie, nie musisz nic robić – zamówienie wygaśnie samo po 48 godzinach."}\n\nStoLatCi.pl`,
       html: wrapBrandHtml({
         preheader: `Zamówienie piosenki ${params.forWhom} czeka na płatność – wystarczy jedno kliknięcie.`,
         heading: last ? "Ostatnia szansa na tę piosenkę" : "Twoja piosenka czeka &#127925;",

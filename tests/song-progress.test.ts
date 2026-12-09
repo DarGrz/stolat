@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSongProgress, songProgress } from "@/components/order/SongPreviewOffer";
+import { formatSongProgress, recordingHeadline, RECORDING_HEADLINES, songProgress } from "@/components/order/SongPreviewOffer";
 
 describe("song recording progress", () => {
   it("is fast at first, near 90% at about two minutes", () => {
@@ -19,9 +19,19 @@ describe("song recording progress", () => {
     }
   });
 
-  it("shows whole numbers, then two decimals past 90%", () => {
-    expect(formatSongProgress(42.7)).toBe("42%");
+  it("always shows two decimals", () => {
+    expect(formatSongProgress(4)).toBe("4,00%");
+    expect(formatSongProgress(42.719)).toBe("42,71%");
     expect(formatSongProgress(97.128)).toBe("97,12%");
     expect(formatSongProgress(99.99)).toBe("99,99%");
+  });
+
+  it("changes the heading every 7 s and keeps the last one", () => {
+    expect(recordingHeadline(0)).toBe("Nagrywamy Twoją piosenkę…");
+    expect(recordingHeadline(6_999)).toBe("Nagrywamy Twoją piosenkę…");
+    expect(recordingHeadline(7_000)).toBe("Szukamy idealnej melodii…");
+    expect(recordingHeadline(12 * 7_000)).toBe("Szlifujemy ostatnie dźwięki…");
+    expect(recordingHeadline(10 * 60_000)).toBe("Szlifujemy ostatnie dźwięki…");
+    expect(RECORDING_HEADLINES).toHaveLength(13);
   });
 });

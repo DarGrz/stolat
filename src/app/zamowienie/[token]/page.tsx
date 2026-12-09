@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { offersSecondVersion } from "@/lib/song-versions";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -67,10 +68,10 @@ export default async function OrderStatusPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ session_id?: string; zaplac?: string }>;
+  searchParams: Promise<{ session_id?: string; zaplac?: string; wersja?: string }>;
 }) {
   const { token } = await params;
-  const { session_id: sessionId, zaplac } = await searchParams;
+  const { session_id: sessionId, zaplac, wersja } = await searchParams;
   let order = await orderStore.findByTokenHashAsync(hashToken(token));
   if (order && sessionId && /^cs_[A-Za-z0-9_]+$/.test(sessionId)
     && (await cookies()).has(pendingCookieName(sessionId))) {
@@ -111,6 +112,11 @@ export default async function OrderStatusPage({
   const pendingPreview = order && order.paymentStatus === "pending" && !order.createdByAdmin
     ? {
         previewUrl: order.assets?.audioPreview ? await signedStorageUrl(order.assets.audioPreview, 60 * 60 * 24).catch(() => null) : null,
+        // "Wersja 2" only from the payment reminder (the link with ?wersja=2), or once opened that way.
+        previewAltUrl: order.assets?.audioPreviewAlt && order.songPreview?.versions && offersSecondVersion(order.id)
+          && (wersja === "2" || Boolean(order.songPreview.chosenVersion)) ? await signedStorageUrl(order.assets.audioPreviewAlt, 60 * 60 * 24).catch(() => null) : null,
+        chosenVersion: order.songPreview?.chosenVersion ?? 1,
+        fromReminder: wersja === "2",
         preparing: process.env.SONG_PREVIEW !== "false" && !order.songPreview?.skipped && (order.songPreview?.attempts ?? 0) < 3
           && (Boolean(order.musicJob || order.songPreview?.startedAt) || placedWithin(order.createdAt, 10 * 60 * 1000)),
         startedAt: new Date(order.createdAt).getTime(),

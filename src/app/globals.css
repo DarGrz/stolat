@@ -96,3 +96,14 @@ body {
 .celebration-mask {
   mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
 }
+
+/* The order page's heading while the song is recorded: each new text fades in. */
+@keyframes headline-in {
+  from { opacity: 0; }
+}
+.headline-in {
+  animation: headline-in 0.6s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .headline-in { animation: none; }
+}

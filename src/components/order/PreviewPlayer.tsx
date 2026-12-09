@@ -13,8 +13,9 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  * the song, and when the song ends it goes on with its own ad part and sound.
  */
 /** `onListen`: the first play ("play"), then how far it got ("heard", every 5 s and on pause or end). */
-export function PreviewPlayer({ src, video, title, labelledBy, onListen }: {
-  src: string; video?: { src: string; poster: string }; title: string; labelledBy?: string;
+/** `autoPlay`: start at once (the customer switched to another version of the song). */
+export function PreviewPlayer({ src, video, title, labelledBy, onListen, autoPlay }: {
+  src: string; video?: { src: string; poster: string }; title: string; labelledBy?: string; autoPlay?: boolean;
   onListen?: (event: "play" | "heard", seconds?: number) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -62,6 +63,10 @@ export function PreviewPlayer({ src, video, title, labelledBy, onListen }: {
     a.addEventListener("pause", onStop);
     a.addEventListener("ended", onStop);
     v?.addEventListener("ended", onFilmEnd);
+    if (autoPlay) {
+      if (v) { v.currentTime = 0; void v.play().catch(() => {}); }
+      void a.play().catch(() => {});
+    }
     return () => {
       a.removeEventListener("timeupdate", onTime);
       a.removeEventListener("loadedmetadata", onMeta);
@@ -70,6 +75,7 @@ export function PreviewPlayer({ src, video, title, labelledBy, onListen }: {
       a.removeEventListener("ended", onStop);
       v?.removeEventListener("ended", onFilmEnd);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per player (a new version mounts a new one)
   }, []);
 
   const toggle = () => {

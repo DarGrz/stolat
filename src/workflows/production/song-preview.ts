@@ -8,6 +8,7 @@ import { orderStore } from "@/lib/orders-store";
 import { uploadToStorage } from "@/lib/storage";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
+import { alternateTrack } from "@/lib/song-versions";
 import { lyricsAndMusic, musicReady, type Persist } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
@@ -73,6 +74,35 @@ async function cutPreview(audio: Buffer): Promise<Buffer> {
   }
 }
 
+async function download(url: string): Promise<Buffer> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`Nie udało się pobrać piosenki (HTTP ${res.status}).`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * After the first clip: the clip of the second version, so the customer can pick the one they
+ * like. Never stops the order: without it the page simply offers one version.
+ */
+async function addAlternateClip(order: OrderRecord): Promise<void> {
+  const alt = alternateTrack(order.musicJob);
+  if (alt === null) return;
+  try {
+    const clip = await cutPreview(await download(order.musicJob!.tracks![alt].audioUrl));
+    const audioPreviewAlt = await uploadToStorage(`audio/${order.id}/preview-2.mp3`, clip, "audio/mpeg");
+    // Fresh copy: the page may have saved the customer's listening meanwhile.
+    const fresh = (await orderStore.findByIdAsync(order.id)) ?? order;
+    if (!fresh.assets?.audioPreview || fresh.paymentStatus !== "pending") return;
+    fresh.assets = { ...fresh.assets, audioPreviewAlt };
+    fresh.songPreview = { ...fresh.songPreview, versions: [order.musicJob!.selectedTrackIndex ?? 0, alt] };
+    await carefulPersist(fresh);
+    console.log(`[preview] ${order.id}: druga wersja gotowa`);
+  } catch (e) {
+    if (e instanceof PaidMeanwhile) return;
+    console.error(`[preview] ${order.id}: druga wersja:`, e instanceof Error ? e.message : e);
+  }
+}
+
 /** One order, one step: start the song, or (when the music is ready) make the clip. */
 async function advancePreview(order: OrderRecord): Promise<void> {
   if (!order.musicJob) {
@@ -94,9 +124,7 @@ async function advancePreview(order: OrderRecord): Promise<void> {
   if (!ready) return;
   const url = order.musicJob.audioUrl;
   if (!url) throw new Error("Brak pliku piosenki.");
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`Nie udało się pobrać piosenki (HTTP ${res.status}).`);
-  const song = Buffer.from(await res.arrayBuffer());
+  const song = await download(url);
   const clip = await cutPreview(song);
   // The provider's file is temporary: keep the whole song for the admin (the same path the
   // pipeline copies it to after payment), and the clip where the renderer later writes its own.
@@ -107,6 +135,7 @@ async function advancePreview(order: OrderRecord): Promise<void> {
   order.assets = { ...order.assets, sourceAudio, audioPreview };
   await carefulPersist(order);
   console.log(`[preview] ${order.id}: fragment gotowy`);
+  await addAlternateClip(order);
 }
 
 let busy = false;

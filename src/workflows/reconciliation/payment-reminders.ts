@@ -1,4 +1,5 @@
 import { APP_CONFIG, formatPricePln } from "@/lib/config";
+import { offersSecondVersion } from "@/lib/song-versions";
 import { orderStore } from "@/lib/orders-store";
 import { decryptSecret } from "@/lib/security/crypto";
 import { deleteFromStorage } from "@/lib/storage";
@@ -83,6 +84,9 @@ export async function sendPaymentReminders(now = new Date()): Promise<{ sent: nu
       resumeUrl: `${site}/api/checkout/resume?t=${encodeURIComponent(token)}`,
       // The song made before payment: its first 30 s on the order page.
       listenUrl: order.assets?.audioPreview ? `${site}/zamowienie/${encodeURIComponent(token)}#odsluch` : undefined,
+      // A/B test: half the customers hear about the song's second version here (lib/song-versions).
+      altListenUrl: order.assets?.audioPreview && order.assets.audioPreviewAlt && order.songPreview?.versions && offersSecondVersion(order.id)
+        ? `${site}/zamowienie/${encodeURIComponent(token)}?wersja=2#odsluch` : undefined,
       priceLabel: formatPricePln(order.amountGrosze),
       stage,
     });
@@ -111,9 +115,9 @@ export async function expireUnpaidOrders(now = new Date()): Promise<number> {
   for (const row of (data ?? []) as Array<{ id: string }>) {
     const order = await orderStore.findByIdAsync(row.id);
     if (!order || order.paymentStatus !== "pending" || order.createdByAdmin) continue;
-    const clip = order.assets?.audioPreview;
+    const clips = [order.assets?.audioPreview, order.assets?.audioPreviewAlt].filter((c): c is string => Boolean(c));
     if (!(await orderStore.expireUnpaidAsync(order))) continue;
-    if (clip) await deleteFromStorage([clip]).catch((e: unknown) => console.error("[expire] clip not deleted:", order.id, e));
+    if (clips.length) await deleteFromStorage(clips).catch((e: unknown) => console.error("[expire] clip not deleted:", order.id, e));
     expired++;
   }
   return expired;

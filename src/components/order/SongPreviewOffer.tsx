@@ -28,9 +28,32 @@ export function songProgress(elapsed: number): number {
   return Math.min(99.99, Math.max(4, p));
 }
 
-/** The percent shown next to the bar: whole numbers, then two decimals past 90% so it keeps moving. */
+/** The percent shown next to the bar, always with two decimals so it keeps moving: "12,37%". */
 export function formatSongProgress(progress: number): string {
-  return progress < 90 ? `${Math.floor(progress)}%` : `${(Math.floor(progress * 100) / 100).toFixed(2).replace(".", ",")}%`;
+  return `${(Math.floor(progress * 100) / 100).toFixed(2).replace(".", ",")}%`;
+}
+
+/** The heading above the bar while the song is recorded: the next one every 7 s, the last one stays. */
+export const RECORDING_HEADLINES = [
+  "Nagrywamy Twoją piosenkę…",
+  "Szukamy idealnej melodii…",
+  "Dobieramy instrumenty do nastroju…",
+  "Nadajemy piosence charakter…",
+  "Dopasowujemy barwę głosu…",
+  "Łączymy słowa z muzyką…",
+  "Twoja piosenka nabiera życia…",
+  "Dopracowujemy brzmienie…",
+  "Miksujemy wokal z muzyką…",
+  "Dodajemy ostatnie muzyczne akcenty…",
+  "Dopieszczamy każdą nutę…",
+  "Jeszcze chwila i zabrzmi Twoja piosenka…",
+  "Szlifujemy ostatnie dźwięki…",
+];
+export const HEADLINE_EVERY_MS = 7_000;
+
+export function recordingHeadline(elapsed: number): string {
+  const i = Math.min(RECORDING_HEADLINES.length - 1, Math.floor(Math.max(0, elapsed) / HEADLINE_EVERY_MS));
+  return RECORDING_HEADLINES[i];
 }
 /** The price and the button wait for the first 30 s of the song, but never longer than this. */
 const PRICE_AFTER_MS = 180_000;
@@ -40,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, demoVideo, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -53,6 +76,15 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   /** What was ordered, shown above the payment button. */
   summary: { recipient: string; occasion: string; mood: string | null };
   previewUrl: string | null;
+  /**
+   * The clip of the song's second variant ("Wersja 2"): offered only in the payment reminder
+   * (it opens this page with ?wersja=2), so a customer who liked the first one decides at once.
+   */
+  previewAltUrl?: string | null;
+  /** The version the customer listened to last (its variant goes into the film). */
+  chosenVersion?: 1 | 2;
+  /** Opened from the reminder's "Posłuchaj drugiej wersji": the second version is ready to play. */
+  fromReminder?: boolean;
   /** Our demo film behind the sample (from 7.12.2026); null: the gift picture. */
   demoVideo?: { src: string; poster: string } | null;
   /** The song is being made (or about to be). */
@@ -80,6 +112,23 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, seconds }), keepalive: true,
     }).catch(() => {});
   }, [token]);
+  const [version, setVersion] = useState<1 | 2>(previewAltUrl && (fromReminder || chosenVersion === 2) ? 2 : 1);
+  /** Switched by the customer: the new version starts playing at once. */
+  const [switched, setSwitched] = useState(false);
+  const chooseVersion = (v: 1 | 2) => {
+    if (v === version) return;
+    setVersion(v);
+    setSwitched(true);
+  };
+  // The version the customer plays goes into the film: the one heard last wins.
+  const listen = useCallback((event: "play" | "heard", seconds?: number) => {
+    tell(event, seconds);
+    if (event === "play" && previewAltUrl) {
+      void fetch(`/api/orders/${token}/preview-event`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "version", version }), keepalive: true,
+      }).catch(() => {});
+    }
+  }, [tell, previewAltUrl, token, version]);
   const startPayment = () => {
     tell("pay");
     setPayError(null);
@@ -118,7 +167,10 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
   const showOffer = !waiting || paying || Boolean(openPayment) || now - startedAt >= PRICE_AFTER_MS;
   const progress = songProgress(now - startedAt);
+  const headline = recordingHeadline(now - startedAt);
   const payLabel = `Odbierz piosenkę za ${price}`;
+  // Outlined only: the filled "Odbierz piosenkę" stays the one main button.
+  const versionClass = (active: boolean) => `inline-flex items-center justify-center rounded-full border-2 px-5 py-2 text-sm font-bold transition-colors ${active ? "border-[#66102a] bg-[#fbeee9] text-[#66102a]" : "border-[#d6a35c] bg-transparent text-[#66102a] hover:border-[#66102a]"}`;
   const payClass = "w-full items-center justify-center rounded-full bg-[#66102a] px-6 py-4 text-center text-base font-bold leading-tight text-[#fffaf3] no-underline shadow-md hover:bg-[#7d1734] sm:w-auto sm:px-7 sm:text-lg";
 
   // The customer's own order, right above the price: they see their song, not an offer.
@@ -168,9 +220,23 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
         <>
           <div>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
-            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">Posłuchaj początku swojej piosenki</h2>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">
+              {previewAltUrl && version === 2 ? "Posłuchaj drugiej wersji swojej piosenki" : "Posłuchaj początku swojej piosenki"}
+            </h2>
           </div>
-          <PreviewPlayer src={previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={tell} />
+          {previewAltUrl && (
+            <div className="space-y-2 text-center">
+              <p className="text-[15px] leading-snug text-[#38282a]">Nagraliśmy dla Ciebie dwie wersje. Posłuchaj obu i wybierz ulubioną – <strong className="text-[#66102a]">dostaniesz tę, której słuchasz.</strong></p>
+              <div role="group" aria-label="Wersja piosenki" className="flex justify-center gap-2">
+                {([1, 2] as const).map((v) => (
+                  <button key={v} type="button" onClick={() => chooseVersion(v)} aria-pressed={version === v} className={versionClass(version === v)}>
+                    {version === v ? "♪ " : ""}Wersja {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={demoVideo ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
           {demoVideo && (
             <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
               <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
@@ -186,13 +252,16 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
         <>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#9a5922]">Zamówienie przyjęte</p>
-            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]"><MusicalNoteIcon className="mr-1.5 inline-block h-5 w-5 -translate-y-0.5 sm:h-6 sm:w-6 text-[#b66a19]" aria-hidden="true" />Nagrywamy Twoją piosenkę…</h2>
+            <h2 id="odsluch-title" className="mt-2 font-serif text-xl font-semibold sm:text-2xl text-[#66102a]">
+              <MusicalNoteIcon className="mr-1.5 inline-block h-5 w-5 -translate-y-0.5 sm:h-6 sm:w-6 text-[#b66a19]" aria-hidden="true" />
+              <span key={headline} className="headline-in">{headline}</span>
+            </h2>
           </div>
           <div className="flex items-center gap-3">
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0e0d2]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-label="Nagrywanie piosenki">
               <div className="h-full rounded-full bg-[#b66a19] transition-[width] duration-500 ease-linear" style={{ width: `${progress}%` }} />
             </div>
-            <span className="min-w-[4.25rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
+            <span className="min-w-[4.75rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
           </div>
           <p className="text-[15px] leading-snug text-[#38282a]">
             Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
