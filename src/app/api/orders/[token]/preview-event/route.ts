@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
 import { chosenTrack, offersSecondVersion } from "@/lib/song-versions";
+import { FACEBOOK_CONSENT_VERSION } from "@/lib/config";
 
 /**
  * What the customer does with the clip before paying, for the funnel report (scripts/preview-funnel.ts):
  * "play" (first play), "heard" with the most seconds listened, "pay" (first tap on the pay button).
  * "version" (1 or 2): the customer switched to that version of the song; its variant goes into
  * the film (musicJob.selectedTrackIndex), and the first switch to "Wersja 2" is noted.
+ * "publish" (allow true or false): the consent to publish the film, asked under the clip (never for
+ * a film with photos; with the concert it was given in the form and stays).
  * Only unpaid orders with a clip; never touches the payment.
  */
 /** The clip is 30 s (song-preview PREVIEW_SECONDS). */
@@ -15,11 +18,18 @@ const PREVIEW_SECONDS = 30;
 
 export async function POST(request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
-  const body = (await request.json().catch(() => null)) as { event?: string; seconds?: number; version?: number } | null;
+  const body = (await request.json().catch(() => null)) as { event?: string; seconds?: number; version?: number; allow?: boolean } | null;
   if (!token || token.length < 16 || !body) return new NextResponse(null, { status: 204 });
 
   const order = await orderStore.findByTokenHashAsync(hashToken(token));
   if (!order || order.paymentStatus !== "pending" || !order.assets?.audioPreview) return new NextResponse(null, { status: 204 });
+
+  if (body.event === "publish" && typeof body.allow === "boolean") {
+    if (order.photo || order.concert) return new NextResponse(null, { status: 204 });
+    const saved = await orderStore.setPublicConsentAsync(order, body.allow, FACEBOOK_CONSENT_VERSION)
+      .catch((e) => { console.error("[preview-event] consent", e); return false; });
+    return NextResponse.json({ saved }, { status: saved ? 200 : 409 });
+  }
 
   const p = { ...order.songPreview };
   const now = new Date().toISOString();

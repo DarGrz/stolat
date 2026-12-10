@@ -94,6 +94,8 @@ export const createOrderSchema = z
     allowPublicDistribution: z.boolean().default(false),
     /** Paid extra: the song also plays on the "Koncert Życzeń" live stream. */
     concert: z.boolean().default(false),
+    /** Optional consent to e-mails about news and offers (not the payment reminders). */
+    marketingEmails: z.boolean().default(false),
     /** Paid extra "Karta ze zdjęcia": the recipient's face (and the customer's, or an invented person) on the card. */
     photo: photoChoiceSchema.optional(),
   })

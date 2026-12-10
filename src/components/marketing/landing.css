@@ -448,3 +448,6 @@ html.slc-wizard-lock, html.slc-wizard-lock body { overflow: hidden; overscroll-b
 /* "Teledysk z Twoich zdjęć" among the gifts: the main selling point, so it stands out. */
 .wizard .motifs .wide.photo-motif span { min-height: 96px; background: linear-gradient(150deg,#fde3ec,#f7c6d6 55%,#efb0c4); border-color: #c9637f; color: var(--wine); font-size: 18px; }
 .wizard .motifs .wide.photo-motif[aria-pressed="true"] span { background: var(--wine); color: #fffaf3; border-color: var(--wine); }
+
+/* Consents in the wizard: small print, not body text. */
+.song-form.sheet-form .consent, .song-form.sheet-form .consent span { font-size: 12.5px; line-height: 1.4; }

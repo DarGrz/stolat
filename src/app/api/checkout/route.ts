@@ -131,6 +131,7 @@ export async function POST(request: Request) {
       allowPublicDistribution: publish,
       termsVersion: APP_CONFIG.termsVersion,
       facebookConsentVersion: publish ? input.facebookConsentVersion : undefined,
+      marketingEmailsAt: input.marketingEmails ? now : undefined,
       accessTokenEnc: encryptSecret(rawToken),
       // Shown only in the admin panel: to see where buyers come from and spot repeat buyers.
       visitor: {

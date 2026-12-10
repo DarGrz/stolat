@@ -78,6 +78,7 @@ type DbProductionRow = {
     redo?: OrderRecord["redo"];
     paymentReminderAt?: string;
     paymentReminders?: number;
+    marketingEmailsAt?: string;
     expiredAt?: string;
     songPreview?: OrderRecord["songPreview"];
     motif?: OrderRecord["motif"];
@@ -138,6 +139,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     nameForms: extra.nameForms,
     redo: extra.redo,
     paymentReminderAt: extra.paymentReminderAt,
+    marketingEmailsAt: extra.marketingEmailsAt,
     paymentReminders: extra.paymentReminders,
     expiredAt: extra.expiredAt,
     songPreview: extra.songPreview,
@@ -196,6 +198,7 @@ function productionRow(order: OrderRecord) {
       redo: order.redo,
       paymentReminderAt: order.paymentReminderAt,
       paymentReminders: order.paymentReminders,
+      marketingEmailsAt: order.marketingEmailsAt,
       expiredAt: order.expiredAt,
       songPreview: order.songPreview,
       motif: order.motif,
@@ -307,6 +310,27 @@ export const orderStore = {
       .eq("state", "queued")
       .select("order_id");
     if (error) throw new Error(`Nie udało się zapisać fragmentu piosenki: ${error.message}`);
+    return (data ?? []).length > 0;
+  },
+
+  /**
+   * The consent to publish the film, given or taken back on the order page under the clip: only
+   * while the order is unpaid (after payment the production already knows whether to publish).
+   * Returns false when nothing was written.
+   */
+  async setPublicConsentAsync(order: OrderRecord, allow: boolean, version: string): Promise<boolean> {
+    const updated: OrderRecord = { ...order, allowPublicDistribution: allow, facebookConsentVersion: allow ? version : undefined, updatedAt: new Date().toISOString() };
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      if (order.paymentStatus !== "pending") return false;
+      ordersMap.set(order.tokenHash, updated);
+      return true;
+    }
+    const { data, error } = await supabase.from("orders")
+      .update({ allow_public_distribution: allow, facebook_consent_version: updated.facebookConsentVersion ?? null, updated_at: updated.updatedAt })
+      .eq("id", order.id).eq("payment_status", "pending").select("id");
+    if (error) throw new Error(`Nie udało się zapisać zgody: ${error.message}`);
+    if ((data ?? []).length) ordersMap.set(order.tokenHash, updated);
     return (data ?? []).length > 0;
   },
 

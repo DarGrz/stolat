@@ -461,6 +461,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                     <div className={`${more} ${order.allowPublicDistribution ? "text-emerald-800" : "text-amber-900"}`}>
                       {order.allowPublicDistribution ? "Zgoda YT: TAK" : "Zgoda YT: BRAK"}
                     </div>
+                    {order.marketingEmailsAt && <div className={`${more} text-emerald-800`}>Zgoda mark.: TAK</div>}
                   </td>
                   <td className="md:py-3 md:pr-4 md:align-top">
                     <span className="admin-stage inline-block rounded-full px-2.5 py-0.5 font-semibold">

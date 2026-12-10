@@ -130,6 +130,8 @@ export interface OrderRecord {
   allowPublicDistribution: boolean;
   termsVersion: string;
   facebookConsentVersion?: string;
+  /** When the customer agreed to e-mails about news and offers (checkbox in the form); none: no consent. */
+  marketingEmailsAt?: string;
   performance?: Performance;
   /** Who placed the order: IP and device at checkout, and where they came from (admin panel only). */
   visitor?: import("@/lib/attribution").Visitor;

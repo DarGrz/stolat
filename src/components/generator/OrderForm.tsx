@@ -209,8 +209,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   /** "jan@gmial.com" → "jan@gmail.com": asked once, never blocks. */
   const emailTypo = !admin && emailLeft && email.trim() !== emailKept ? suggestEmail(email) : null;
   const [terms, setTerms] = useState(false);
-  /** Optional: the film on our YouTube and Facebook and its fragments on social media. */
-  const [social, setSocial] = useState(false);
+  /** Optional: e-mails about news and offers (asked here; the consent to publish the film is asked under the clip). */
+  const [newsletter, setNewsletter] = useState(false);
   /** Panel only: publish the film on YouTube and Facebook, as a customer's with consent. */
   const [publish, setPublish] = useState(true);
   /** Panel only: a film with photos is published only when ticked (off by default). */
@@ -229,9 +229,9 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       .catch(() => undefined);
     return () => { live = false; };
   }, [admin, atSummary]);
-  // The live concert plays the film on our YouTube channel: only with the consent to publish it.
+  // The live concert plays the film on our YouTube channel: choosing it is the consent to publish it.
   // A film with the customer's photo is never published (so no concert either).
-  const concertOn = concert && concertMode === "open" && social && !photo.recipient;
+  const concertOn = concert && concertMode === "open" && !photo.recipient;
   /** No cookie choice yet (the banner was ignored): the summary asks once more, unticked. */
   const cookiesUndecided = useSyncExternalStore(onConsentChange, () => readConsent() === null, () => false);
   const [adsConsent, setAdsConsent] = useState(false);
@@ -392,8 +392,10 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           body: JSON.stringify({
             ...details, email: email.trim(),
             acceptTerms: terms, acceptImmediateDelivery: terms,
-            facebookConsentVersion: social && !withPhoto ? FACEBOOK_CONSENT_VERSION : undefined,
-            allowPublicDistribution: social && !withPhoto, wantsInvoice: false, concert: concertOn && !withPhoto,
+            // The consent to publish is asked on the order page, under the clip; only the concert asks it here.
+            facebookConsentVersion: concertOn && !withPhoto ? FACEBOOK_CONSENT_VERSION : undefined,
+            allowPublicDistribution: concertOn && !withPhoto, wantsInvoice: false, concert: concertOn && !withPhoto,
+            marketingEmails: newsletter,
             photo: withPhoto ? photoPayload(photo) : undefined,
             entry: window.__slcEntry,
             formId: formProgressId(),
@@ -607,15 +609,12 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <p className="order-note">Najpierw posłuchasz początku swojej piosenki, a pod nim zobaczysz cenę i płatność (BLIK, szybki przelew, karta, Google Pay lub Apple Pay). Bez subskrypcji i ukrytych opłat.</p>
         </div>
         {withPhoto ? <p className="order-note">Teledysk ze zdjęciem otrzymasz tylko Ty – nie publikujemy go w mediach społecznościowych.</p> : <>
-        <label className="consent social-consent"><input type="checkbox" checked={social} onChange={(e) => setSocial(e.target.checked)} /><span><b>Chcę, żeby mój teledysk był udostępniony w mediach społecznościowych StoLatCi.pl</b> (nieobowiązkowe): cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Bez tej zgody teledysk otrzymasz tylko Ty.</span></label>
-        {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" || !social ? " unavailable" : ""}`}>
-          <input type="checkbox" checked={concertOn} disabled={concertMode !== "open" || !social} onChange={(e) => setConcert(e.target.checked)} />
+        {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" ? " unavailable" : ""}`}>
+          <input type="checkbox" checked={concertOn} disabled={concertMode !== "open"} onChange={(e) => setConcert(e.target.checked)} />
           <span><b>Dodaj do Koncertu Życzeń · +{formatPricePln(CONCERT_EXTRA_GROSZE)}</b>
             {concertMode === "paused"
               ? <small>Chwilowo za dużo zgłoszeń — opcja niedostępna. Piosenkę możesz zamówić normalnie.</small>
-              : !social
-                ? <small>Wymaga zgody na udostępnienie teledysku (powyżej), bo piosenka zagra na żywo na naszym kanale YouTube.</small>
-                : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń.</small>}
+              : <small>Piosenka zagra też na żywo w naszej transmisji na YouTube, z dedykacją na ekranie — gdy teledysk będzie gotowy, w kolejności zgłoszeń. Zaznaczając, zgadzasz się na udostępnienie teledysku w mediach społecznościowych StoLatCi.pl (cały na YouTube i Facebooku, fragmenty na YouTube, Instagramie, Facebooku i TikToku).</small>}
           </span>
         </label>}
         </>}
@@ -624,14 +623,15 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
             onChange={(e) => { setEmail(e.target.value); setEmailLeft(false); }} onBlur={() => setEmailLeft(true)}
             aria-describedby={emailTypo ? "email-typo" : undefined}
             placeholder="Tu wyślemy link do teledysku" />
-          <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy jedno przypomnienie z linkiem do płatności.</small>
+          <small className="font-normal">Jeśli płatność się nie dokończy, wyślemy do trzech przypomnień z linkiem do płatności (w ciągu 48 godzin, nie w nocy).</small>
         </label>
         {emailTypo && <div id="email-typo" className="email-typo" role="alert">
           <span>Czy chodziło Ci o <b>{emailTypo}</b>?</span>
           <button type="button" onClick={() => { setEmail(emailTypo); setEmailKept(emailTypo); setError(""); }}>Tak, popraw</button>
           <button type="button" className="keep" onClick={() => setEmailKept(email.trim())}>Nie, adres jest dobry</button>
         </div>}
-        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o rozpoczęcie realizacji od razu po płatności i przyjmuję do wiadomości utratę prawa odstąpienia po spełnieniu świadczenia. Nie podawaj nazwisk, danych kontaktowych ani danych wrażliwych. *</span></label>
+        <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o realizację od razu po płatności i przyjmuję do wiadomości, że tracę wtedy prawo odstąpienia. *</span></label>
+        <label className="consent"><input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} /><span>Chcę dostawać e-mailem nowości i okazje StoLatCi.pl (nieobowiązkowe).</span></label>
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}
