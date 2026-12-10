@@ -8,19 +8,49 @@ import { sendPaymentReminderEmail } from "@/services/email/email-service";
 import type { OrderRecord } from "@/types/order";
 
 /**
- * Up to three e-mails to customers who filled the form but did not pay: 1 hour after the order
- * (with the first 30 s of the song when ready), about a day later, and a "last chance" before
- * the order is switched off 48 hours after it was placed (expireUnpaidOrders). Never at night
- * (22:00–8:00 Warsaw time: sent in the morning instead), at least 6 hours apart. Skipped when the
- * same e-mail has since paid or placed a newer order.
+ * Up to three e-mails to customers who filled the form but did not pay: 30 minutes after the order
+ * (with the first 30 s of the song when ready), the next day at 10:00 and the next day at 20:30
+ * ("last chance"; Warsaw time), all before the order is switched off 48 hours after it was placed
+ * (expireUnpaidOrders). Never at night (22:00–8:00 Warsaw time: sent in the morning instead), at
+ * least 6 hours apart; when the first one went out the morning of the next day (a night order), the
+ * 10:00 one is skipped, so nobody gets three in one day. Skipped when the same e-mail has since paid
+ * or placed a newer order.
  */
-export const REMINDER_AFTER_MS = [1, 20, 36].map((h) => h * 60 * 60 * 1000);
+export const FIRST_REMINDER_MS = 30 * 60 * 1000;
 export const EXPIRE_AFTER_MS = 48 * 60 * 60 * 1000;
 const MIN_GAP_MS = 6 * 60 * 60 * 1000;
+const ZONE = "Europe/Warsaw";
 
 export function isQuietHour(now: Date): boolean {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "numeric", hourCycle: "h23" }).format(now));
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "numeric", hourCycle: "h23" }).format(now));
   return hour >= 22 || hour < 8;
+}
+
+/** The calendar day in Warsaw, e.g. "2026-12-10". */
+const warsawDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+/** The moment a Warsaw wall-clock time happens, `days` after the Warsaw day of `from`. */
+export function warsawTime(from: Date, days: number, hour: number, minute: number): Date {
+  const [y, m, d] = warsawDay(from).split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d + days, hour, minute);
+  // Warsaw is UTC+1 or +2: the offset at that moment, read back from the clock.
+  const shown = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "numeric", minute: "numeric", hourCycle: "h23" }).format(new Date(guess));
+  const [sh, sm] = shown.split(":").map(Number);
+  let offset = (sh * 60 + sm - (hour * 60 + minute)) * 60 * 1000;
+  if (offset < -12 * 3600e3) offset += 24 * 3600e3;
+  return new Date(guess - offset);
+}
+
+/** When each reminder is due for an order placed at `created`. */
+export function reminderTimes(created: Date): [Date, Date, Date] {
+  return [new Date(created.getTime() + FIRST_REMINDER_MS), warsawTime(created, 1, 10, 0), warsawTime(created, 1, 20, 30)];
+}
+
+/** When the order is switched off, in words for the last reminder: "dziś o 21:30" or "jutro o 9:15". */
+export function expiryLabel(createdAt: string, now: Date): { day: "dziś" | "jutro"; time: string } {
+  const at = new Date(new Date(createdAt).getTime() + EXPIRE_AFTER_MS);
+  const time = new Intl.DateTimeFormat("pl-PL", { timeZone: ZONE, hour: "numeric", minute: "2-digit" }).format(at);
+  return { day: warsawDay(at) === warsawDay(now) ? "dziś" : "jutro", time };
 }
 
 /** Reminders already sent (orders from before the count: one, if any). */
@@ -31,10 +61,14 @@ export function reminderDue(order: Pick<OrderRecord, "paymentStatus" | "fulfillm
   later: Array<Pick<OrderRecord, "paymentStatus">>, now: Date): 1 | 2 | 3 | null {
   if (order.paymentStatus !== "pending" || order.fulfillmentStatus === "cancelled" || order.createdByAdmin || !order.accessTokenEnc) return null;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email) || /@example\.(com|org|net)$/i.test(order.email)) return null;
-  const sent = remindersSent(order);
-  if (sent >= REMINDER_AFTER_MS.length) return null;
-  const age = now.getTime() - new Date(order.createdAt).getTime();
-  if (age < REMINDER_AFTER_MS[sent] || age >= EXPIRE_AFTER_MS) return null;
+  const created = new Date(order.createdAt);
+  if (now.getTime() - created.getTime() >= EXPIRE_AFTER_MS) return null;
+  const times = reminderTimes(created);
+  let sent = remindersSent(order);
+  // A night order: the first reminder went out the next morning, so the 10:00 one is left out.
+  if (sent === 1 && order.paymentReminderAt && warsawDay(new Date(order.paymentReminderAt)) === warsawDay(times[1])) sent = 2;
+  if (sent >= times.length) return null;
+  if (now < times[sent]) return null;
   if (order.paymentReminderAt && now.getTime() - new Date(order.paymentReminderAt).getTime() < MIN_GAP_MS) return null;
   // Paid or ordered again since: the newest order is the one to remind about (or none).
   if (later.length) return null;
@@ -53,7 +87,7 @@ export async function sendPaymentReminders(now = new Date()): Promise<{ sent: nu
     .eq("payment_status", "pending")
     .eq("fulfillment_status", "awaiting_payment")
     .gte("created_at", new Date(now.getTime() - EXPIRE_AFTER_MS).toISOString())
-    .lte("created_at", new Date(now.getTime() - REMINDER_AFTER_MS[0]).toISOString())
+    .lte("created_at", new Date(now.getTime() - FIRST_REMINDER_MS).toISOString())
     .limit(50);
   if (error) throw new Error(`Nie udało się pobrać nieopłaconych zamówień: ${error.message}`);
 
@@ -84,11 +118,13 @@ export async function sendPaymentReminders(now = new Date()): Promise<{ sent: nu
       resumeUrl: `${site}/api/checkout/resume?t=${encodeURIComponent(token)}`,
       // The song made before payment: its first 30 s on the order page.
       listenUrl: order.assets?.audioPreview ? `${site}/zamowienie/${encodeURIComponent(token)}#odsluch` : undefined,
-      // A/B test: half the customers hear about the song's second version here (lib/song-versions).
-      altListenUrl: order.assets?.audioPreview && order.assets.audioPreviewAlt && order.songPreview?.versions && offersSecondVersion(order.id)
+      // A/B test: half the customers hear about the song's second version (lib/song-versions), never in
+      // the first, gentle reminder: only from the second one on.
+      altListenUrl: stage >= 2 && order.assets?.audioPreview && order.assets.audioPreviewAlt && order.songPreview?.versions && offersSecondVersion(order.id)
         ? `${site}/zamowienie/${encodeURIComponent(token)}?wersja=2#odsluch` : undefined,
       priceLabel: formatPricePln(order.amountGrosze),
       stage,
+      expires: stage === 3 ? expiryLabel(order.createdAt, now) : undefined,
     });
     if (result.sent) sent++;
     else console.error("[reminder] not sent:", order.id, result.error);
