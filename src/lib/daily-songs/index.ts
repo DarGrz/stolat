@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { slotMinutes, warsawNow } from "@/lib/nameday-posts";
 
 /**
- * "Piosenki dnia": three short, uplifting songs a day (Suno), each a film of its own — a warm
+ * "Piosenki dnia": uplifting songs (one a day now, in the morning) (Suno), each a film of its own — a warm
  * picture with a big heading (the topic) and karaoke, with a gentle movement (no Gemini). The full
  * song goes to YouTube and the Facebook Page, the Short to YouTube Shorts, Facebook/Instagram Reels
  * and TikTok, each pointing to the full song. Topics are written by the admin in the panel and used
@@ -11,8 +11,8 @@ import { slotMinutes, warsawNow } from "@/lib/nameday-posts";
  * State lives in site_settings: the settings (with the topics) and one entry per day.
  */
 
-/** Peak hours (Warsaw): morning commute, lunch break, evening. */
-export const DEFAULT_SLOTS = ["07:30", "12:30", "20:30"];
+/** One song a day, in the morning (Warsaw); the other slots went to name-day films (film-series.ts). */
+export const DEFAULT_SLOTS = ["07:30"];
 /** A song is started this many minutes before its time (lyrics, music, picture and montage take ~15–30 min). */
 export const LEAD_MIN = 120;
 /** A slot not started by this many minutes after its time is skipped (the runner was down). */

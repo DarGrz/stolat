@@ -8,6 +8,7 @@ import { createHash } from "crypto";
 import { APP_CONFIG } from "@/lib/config";
 import { createAdminFilm } from "@/lib/admin-film";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { namedayPicks } from "@/lib/namedays";
 import { capitalizeName } from "@/lib/validation/names";
 import type { AdminOrderInput } from "@/lib/validation/admin-order";
 import type { OrderMotif } from "@/types/order";
@@ -205,4 +206,49 @@ export async function startDueSeriesFilm(now = new Date()): Promise<SeriesItem |
     await db().from("film_series_items").update({ error: message.slice(0, 500) }).eq("id", item.id);
     throw err;
   }
+}
+
+/**
+ * Name-day films, planned automatically: every day the most popular names celebrating that day
+ * (namedays: up to two men and two women, the most common of them) get a series film — the full
+ * film on YouTube and Facebook and its Short. They are made early in the morning, before the
+ * morning daily song (started at 5:30), so they are out on the name day itself.
+ * Each day is planned once (a site_settings marker): a film removed in the panel is not added back.
+ */
+export const NAMEDAY_FILMS_PER_DAY = 2;
+export const NAMEDAY_FILM_TIMES = ["03:00", "03:30"];
+const NAMEDAY_PLANNED_KEY = (date: string) => `nameday_films_planned:${date}`;
+
+/** The day's names for films ("MM-DD"): the most common of its name-day picks, both genders. */
+export function namedayFilmNames(dayKey: string, count = NAMEDAY_FILMS_PER_DAY): string[] {
+  const picks = namedayPicks(dayKey);
+  return [...picks.female, ...picks.male].sort((a, b) => b.count - a.count).slice(0, count).map((n) => n.name);
+}
+
+/** Plans today's (if its times are still ahead) and tomorrow's name-day films. Returns the films planned. */
+export async function planNamedayFilms(now = new Date()): Promise<SeriesItem[]> {
+  const today = warsawToday(now);
+  const tomorrow = warsawToday(new Date(now.getTime() + 24 * 3600 * 1000));
+  const out: SeriesItem[] = [];
+  for (const date of [today, tomorrow]) {
+    const key = NAMEDAY_PLANNED_KEY(date);
+    const { data: marker, error: markerError } = await db().from("site_settings").select("key").eq("key", key).maybeSingle();
+    if (markerError) throw new Error(`Nie udało się sprawdzić planu imienin: ${markerError.message}`);
+    if (marker) continue;
+    const plan = namedayFilmNames(date.slice(5))
+      .map((name, i) => ({ name, at: warsawTime(date, NAMEDAY_FILM_TIMES[i] ?? NAMEDAY_FILM_TIMES[NAMEDAY_FILM_TIMES.length - 1]) }))
+      .filter((p) => p.at.getTime() > now.getTime());
+    // Today's times already past: nothing for today (mark it, so it is not checked again).
+    if (plan.length) {
+      const { data, error } = await db().from("film_series_items")
+        .insert(plan.map((p) => ({ recipient_name: p.name, occasion: "imieniny", scheduled_for: p.at.toISOString() })))
+        .select("*");
+      if (error) throw new Error(`Nie udało się zaplanować filmów imieninowych: ${error.message}`);
+      out.push(...(data as Row[]).map(toItem));
+    }
+    const { error: writeError } = await db().from("site_settings")
+      .upsert({ key, value: { names: plan.map((p) => p.name), at: now.toISOString() }, updated_at: now.toISOString() });
+    if (writeError) throw new Error(`Nie udało się zapisać planu imienin: ${writeError.message}`);
+  }
+  return out;
 }

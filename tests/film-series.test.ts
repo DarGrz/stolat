@@ -35,3 +35,12 @@ describe("film series", () => {
     expect(motifs.size).toBeGreaterThan(3);
   });
 });
+
+describe("name-day films", () => {
+  it("takes the two most common names of the day, both genders", async () => {
+    const { namedayFilmNames } = await import("@/lib/film-series");
+    expect(namedayFilmNames("12-04")).toContain("Barbara");
+    expect(namedayFilmNames("12-24")).toEqual(["Ewa", "Adam"]);
+    expect(namedayFilmNames("12-12")).toHaveLength(2);
+  });
+});

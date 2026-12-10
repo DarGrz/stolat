@@ -1,6 +1,6 @@
 import { orderStore } from "@/lib/orders-store";
 import { cleanupExpiredOrderAssets } from "@/workflows/reconciliation/cleanup-expired-assets";
-import { startDueSeriesFilm } from "@/lib/film-series";
+import { planNamedayFilms, startDueSeriesFilm } from "@/lib/film-series";
 import {
   STALE_MS,
   isInProgressState,
@@ -136,6 +136,9 @@ export function startRunner(options: RunnerOptions): { stop: () => Promise<void>
       }
       if (!seriesMissing && Date.now() - lastSeries > SERIES_EVERY_MS) {
         lastSeries = Date.now();
+        track(planNamedayFilms()
+          .then((items) => { for (const i of items) console.log(`[runner] name-day film planned: ${i.recipientName} ${i.scheduledFor}`); })
+          .catch((err: unknown) => console.error("[runner] name-day films planning failed:", err)));
         track(startDueSeriesFilm()
           .then((item) => { if (item) console.log(`[runner] series film started: ${item.recipientName} (${item.orderId})`); })
           .catch((err: unknown) => {
