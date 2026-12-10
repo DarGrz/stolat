@@ -15,6 +15,12 @@ const songEmail = () => process.env.ADMIN_EMAILS?.split(",").map((e) => e.trim()
 let busy = false;
 
 /** Starts the slot's song now (also used by the panel's "Zrób teraz"). */
+/** The songs are full-length now: a saved style that still asks for a short song is corrected. */
+export function fullLengthStyle(style: string): string {
+  const cleaned = style.replace(/,?\s*short song of about[^,.]*/i, "").trim();
+  return /full-length song/i.test(cleaned) ? cleaned : `${cleaned.replace(/[.,\s]+$/, "")}, full-length song of about 2 to 2.5 minutes.`;
+}
+
 export async function startDailySong(date: string, slot: string, publishAt: Date, day: DailySongsDay, images?: number): Promise<DailySong> {
   let settings = await getDailySongsSettings();
   const taken = takeTopic(settings);
@@ -33,7 +39,7 @@ export async function startDailySong(date: string, slot: string, publishAt: Date
       title: taken.topic.title,
       theme: taken.topic.description || taken.topic.title,
       voice,
-      musicStyle: settings.musicStyle,
+      musicStyle: fullLengthStyle(settings.musicStyle),
       daily: { date, slot, publishAt: publishAt.toISOString(), topicId: taken.topic.id, images: images ?? settings.images ?? 1 },
     }, songEmail());
     song.orderId = order.id;

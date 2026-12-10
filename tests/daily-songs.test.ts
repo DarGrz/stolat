@@ -74,11 +74,20 @@ describe("texts", () => {
     expect(wrapTitle("Na miłość nigdy nie jest za późno", 24)).toEqual(["Na miłość nigdy", "nie jest za późno"]);
   });
 
-  it("a short song is chorus, verse, chorus", () => {
+  it("a full song: chorus, two verses, bridge, the chorus four times", () => {
     const four = "a\nb\nc\nd";
-    const lyrics = `[Chorus]\n${four}\n[Verse 1]\n${four}\n[Chorus]\n${four}`;
-    expect(validateOpenAILyrics(lyrics, "", [], undefined, true, false, DAILY_SONG_SECTIONS)).toEqual([]);
-    expect(validateOpenAILyrics(lyrics, "", [], undefined, true, false)).not.toEqual([]);
+    const full = ["Chorus", "Verse 1", "Chorus", "Verse 2", "Chorus", "Bridge", "Chorus"].map((t) => `[${t}]\n${four}`).join("\n");
+    expect(validateOpenAILyrics(full, "", [], undefined, true, false, DAILY_SONG_SECTIONS)).toEqual([]);
+    const short = `[Chorus]\n${four}\n[Verse 1]\n${four}\n[Chorus]\n${four}`;
+    expect(validateOpenAILyrics(short, "", [], undefined, true, false, DAILY_SONG_SECTIONS)).not.toEqual([]);
+  });
+
+  it("a saved style asking for a short song becomes a full-length one", async () => {
+    const { fullLengthStyle } = await import("@/lib/daily-songs/runner");
+    const fixed = fullLengthStyle("Melodic acoustic pop, catchy sing-along chorus, short song of about 30–40 seconds, intimate warm production.");
+    expect(fixed).not.toMatch(/short song/);
+    expect(fixed).toMatch(/full-length song of about 2 to 2.5 minutes/);
+    expect(fullLengthStyle(fixed)).toBe(fixed);
   });
 });
 

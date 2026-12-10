@@ -944,15 +944,16 @@ export function setDailyCards(cards: DailyCards | null) {
   dailyCards = cards;
 }
 
+const DAILY_FILM_IMAGES = 8;
+
 /**
- * "Piosenki dnia": one warm picture per format with the big heading (no Gemini, no checks), and a
- * few seconds of gentle movement made with FFmpeg here in the runner. Reused on retry.
+ * "Piosenki dnia": warm pictures with the big heading (no Gemini, no checks), 8 for the full film
+ * and 3 for the Short, each with gentle movement made with FFmpeg here in the runner. Reused on retry.
  */
 async function ensureDailyVisuals(order: OrderRecord) {
   const daily = order.freeSong!;
   if (!dailyCards) throw new Error("Obraz piosenki dnia robi tylko runner produkcji (Railway).");
   const { backgroundPrompt, renderDailyCard, stillsToClip } = dailyCards;
-  const count = Math.min(4, Math.max(1, daily.daily!.images ?? 1));
   // The hour it goes out sets the colours (a held test song: the hour it is made).
   const publishAt = new Date(daily.daily!.publishAt);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(publishAt.getFullYear() >= 2100 ? new Date() : publishAt));
@@ -962,6 +963,8 @@ async function ensureDailyVisuals(order: OrderRecord) {
   for (const orientation of ["horizontal", "vertical"] as const) {
     const done = orientation === "horizontal" ? order.assets?.scenes?.length : order.assets?.verticalClip;
     if (done) continue;
+    // The full song (about 2–2.5 min) gets 8 pictures, about 18 s each; the Short keeps 3.
+    const count = orientation === "horizontal" ? DAILY_FILM_IMAGES : Math.min(4, Math.max(1, daily.daily!.images ?? 3));
     // Several pictures: each from its own stretch of the lyrics, in its own setting.
     const cards = await Promise.all(Array.from({ length: count }, async (_, index) => {
       const background = await generateBackground(backgroundPrompt({
@@ -972,7 +975,7 @@ async function ensureDailyVisuals(order: OrderRecord) {
       return renderDailyCard(background, daily.title, orientation);
     }));
     const card = cards[0];
-    const clip = await stillsToClip(cards, orientation);
+    const clip = await stillsToClip(cards, orientation, orientation === "horizontal" ? 18 : undefined);
     if (orientation === "horizontal") {
       const [baseImage, card16x9, clipPath] = await Promise.all([
         uploadToStorage(`${dir}/graphic.png`, card, "image/png"),
@@ -1332,7 +1335,7 @@ export function dailySongMeta(order: OrderRecord, short = false): { title: strin
   return {
     title: `${title} 🎶 Piosenka na dobry dzień${short ? " #Shorts" : ""}`.slice(0, 100),
     description: [
-      `„${title}” – krótka piosenka na poprawę nastroju. Trzy nowe piosenki codziennie: rano, w południe i wieczorem.`,
+      `„${title}” – piosenka na poprawę nastroju. Trzy nowe piosenki codziennie: rano, w południe i wieczorem.`,
       tip ? `💡 Rada na dziś: ${tip}` : "",
       full,
       !short && lyrics ? `Tekst:\n${lyrics}` : "",

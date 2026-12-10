@@ -244,20 +244,26 @@ export async function generateFreeSongLyricsWithOpenAI(cfg: AiConfig, input: {
 }
 
 /** A short uplifting "song of the day": chorus, one verse, chorus (about 30–45 s), sung to the listener. */
-export const DAILY_SONG_SECTIONS = ["chorus", "verse 1", "chorus"] as const;
-export const DAILY_SONG_SYSTEM = `Jesteś doświadczonym polskim tekściarzem. Piszesz krótkie, pogodne piosenki na poprawę nastroju dla zespołu „Sto Lat Ci”, publikowane jako krótkie filmiki (YouTube Shorts, TikTok, Reels).
+export const DAILY_SONG_SECTIONS = ["chorus", "verse 1", "chorus", "verse 2", "chorus", "bridge", "chorus"] as const;
+export const DAILY_SONG_SYSTEM = `Jesteś doświadczonym polskim tekściarzem. Piszesz pełne, pogodne piosenki na poprawę nastroju dla zespołu „Sto Lat Ci”, publikowane jako teledyski na YouTube i Facebooku (ich początek z refrenem idzie też jako krótki filmik do YouTube Shorts, TikToka i Reels).
 To NIE jest piosenka z życzeniami: nie pisz o urodzinach, imieninach, „sto lat”, prezentach ani dedykacjach i nie zwracaj się do nikogo po imieniu.
 
 Struktura (dokładnie w tej kolejności, nic więcej):
 [Chorus]
 [Verse 1]
 [Chorus]
-Piosenka zaczyna się od refrenu, bez wstępu instrumentalnego. Cała piosenka trwa około 30–40 sekund.
+[Verse 2]
+[Chorus]
+[Bridge]
+[Chorus]
+Piosenka zaczyna się od refrenu, bez wstępu instrumentalnego. Cała piosenka trwa około 2–2,5 minuty.
 
 Zasady pisania:
 - Każda sekcja ma dokładnie 4 wersy.
 - Refren: 4 wersy po około 7 sylab, rymy AABB, bardzo chwytliwy; pierwszy wers refrenu to podany tytuł (albo jego naturalna, śpiewna wersja) — ten wers ludzie mają zanucić po jednym przesłuchaniu.
-- Zwrotka: 4 wersy po około 8 sylab, rymy ABAB, z jedną prostą, życiową radą wplecioną w tekst (np. wyjdź na chwilę na słońce, zadzwoń do kogoś bliskiego, odpuść sobie dziś jedną rzecz).
+- Refren za każdym razem jest taki sam (te same 4 wersy).
+- Zwrotki: 4 wersy po około 8 sylab, rymy ABAB; pierwsza z jedną prostą, życiową radą wplecioną w tekst (np. wyjdź na chwilę na słońce, zadzwoń do kogoś bliskiego, odpuść sobie dziś jedną rzecz), druga rozwija temat nową, konkretną sytuacją, bez powtarzania pierwszej.
+- Mostek (bridge): 4 krótsze, spokojniejsze wersy, zwrot albo puenta tematu przed ostatnim refrenem.
 - Tekst mówi bezpośrednio do słuchacza („Ty”, „Ciebie”), ciepło i z otuchą, bez patosu i bez moralizowania.
 - Pogodny ton nawet przy wzruszającym temacie: na końcu słuchacz ma się uśmiechnąć.
 - Konkretne, codzienne obrazy zamiast ogólników, naturalny akcent, tekst dobrze się śpiewa, bez wymuszonych rymów.

@@ -21,7 +21,7 @@ export const LATE_LIMIT_MIN = 60;
 /** A test song (or one the admin held) waits for "Publikuj teraz" until this date. */
 export const HELD_UNTIL = "2100-01-01T00:00:00.000Z";
 
-export const DEFAULT_MUSIC_STYLE = "Melodic acoustic pop, warm and cheerful even when the lyrics are touching, acoustic guitar, piano and gentle drums, catchy sing-along chorus, short song of about 30–40 seconds, intimate warm production.";
+export const DEFAULT_MUSIC_STYLE = "Melodic acoustic pop, warm and cheerful even when the lyrics are touching, acoustic guitar, piano and gentle drums, catchy sing-along chorus, full-length song of about 2 to 2.5 minutes, intimate warm production.";
 
 export interface DailyTopic {
   id: string;
