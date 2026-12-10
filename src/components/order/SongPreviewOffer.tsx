@@ -264,12 +264,6 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
               <span><strong>To film demo.</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
             </p>
           )}
-          {canPublish && (
-            <label className="flex items-start gap-2.5 rounded-xl border border-[#ead2c4] bg-[#fffaf5] px-3.5 py-3 text-sm leading-snug text-[#38282a]">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none accent-[#66102a]" checked={publish} onChange={(e) => togglePublish(e.target.checked)} />
-              <span><b className="text-[#66102a]">Chcę, żeby mój teledysk był udostępniony w mediach społecznościowych StoLatCi.pl</b> (nieobowiązkowe): cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu. Bez tej zgody teledysk otrzymasz tylko Ty.</span>
-            </label>
-          )}
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
             To pierwsze 30 sekund – wyszło świetnie! <strong className="text-[#66102a]">Odbierz piosenkę i teledysk, jeśli też Ci się podoba.</strong>
           </p>
@@ -316,6 +310,13 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       {/* The summary stands right above the button that places the order with an obligation to pay:
           above "Zapłać" in our form, or above the button to the payment site when there is no form. */}
       {showOffer && (paying || !stripeKey) && orderSummary}
+      {/* The consent to publish: right above the button, once the customer has heard the clip. */}
+      {showOffer && canPublish && previewUrl && (
+        <label className="flex items-start gap-2.5 rounded-xl border border-[#ead2c4] bg-[#fffaf5] px-3.5 py-3 text-sm leading-snug text-[#38282a]">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none accent-[#66102a]" checked={publish} onChange={(e) => togglePublish(e.target.checked)} />
+          <span><b className="text-[#66102a]">Chcę, żeby mój teledysk był dodatkowo udostępniony w mediach społecznościowych StoLatCi.pl (nieobowiązkowe)</b>: cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu.</span>
+        </label>
+      )}
       {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
         <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} extraOption={payuOption} />
