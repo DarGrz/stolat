@@ -448,16 +448,66 @@ export const orderStore = {
     return (rows as DbOrderRow[]).map((r) => mapRowToOrder(r, prodMap.get(r.id) ?? null));
   },
 
+  /**
+   * Orders waiting for payment placed since the given time, newest first, in two queries
+   * (orders, then their productions). The runner reads these every few seconds, so they are
+   * not loaded one by one: that was three queries per order and choked the small database.
+   */
+  async listAwaitingPaymentSinceAsync(since: string, limit = 60): Promise<OrderRecord[]> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      return Array.from(ordersMap.values())
+        .filter((o) => o.paymentStatus === "pending" && o.fulfillmentStatus === "awaiting_payment" && o.createdAt >= since)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, limit);
+    }
+    const { data: rows, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("payment_status", "pending")
+      .eq("fulfillment_status", "awaiting_payment")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    if (!rows?.length) return [];
+    const { data: prods, error: prodError } = await supabase
+      .from("productions")
+      .select("order_id, state, title, lyrics, youtube_video_id, youtube_url, last_error, parameters_json")
+      .in("order_id", (rows as DbOrderRow[]).map((r) => r.id));
+    if (prodError) throw new Error(prodError.message);
+    const prodMap = new Map((prods as DbProductionRow[] | null ?? []).map((p) => [p.order_id, p]));
+    return (rows as DbOrderRow[]).map((r) => {
+      const mapped = mapRowToOrder(r, prodMap.get(r.id) ?? null);
+      ordersMap.set(mapped.tokenHash, mapped);
+      return mapped;
+    });
+  },
+
   async findByIdAsync(orderId: string): Promise<OrderRecord | null> {
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const { data: row, error } = await supabase
-        .from("orders")
-        .select("token_hash")
-        .eq("id", orderId)
-        .maybeSingle();
-      if (error) console.error("[orderStore] findById error:", error.message);
-      if (row) return this.findByTokenHashAsync((row as { token_hash: string }).token_hash);
+      try {
+        // The whole row at once (it used to read token_hash first, then the row again).
+        const { data: row, error } = await supabase
+          .from("orders")
+          .select("*")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (error) console.error("[orderStore] findById error:", error.message);
+        if (row) {
+          const { data: prod } = await supabase
+            .from("productions")
+            .select("order_id, state, title, lyrics, youtube_video_id, youtube_url, last_error, parameters_json")
+            .eq("order_id", orderId)
+            .maybeSingle();
+          const mapped = mapRowToOrder(row as DbOrderRow, prod as DbProductionRow | null);
+          ordersMap.set(mapped.tokenHash, mapped);
+          return mapped;
+        }
+      } catch (err) {
+        console.warn("[orderStore] Supabase findById fallback:", err);
+      }
     }
     for (const o of ordersMap.values()) if (o.id === orderId) return o;
     return null;

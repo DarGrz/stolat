@@ -179,22 +179,15 @@ function startPhotoCard(order: OrderRecord): void {
 
 let busy = false;
 
-/** Called by the runner every half minute: unpaid orders of the last day that need a step. */
+/** Called by the runner every 10 s: unpaid orders of the last day that need a step. */
 export async function runSongPreviews(now = Date.now()): Promise<void> {
   if (busy || process.env.SONG_PREVIEW === "false") return;
   busy = true;
   try {
-    const supabase = getSupabaseAdmin();
-    if (!supabase) return;
-    const { data, error } = await supabase.from("orders").select("id")
-      .eq("payment_status", "pending")
-      .eq("fulfillment_status", "awaiting_payment")
-      .gte("created_at", new Date(now - WITHIN_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(60);
-    if (error) throw new Error(error.message);
-    const orders = (await Promise.all(((data ?? []) as { id: string }[]).map((r) => orderStore.findByIdAsync(r.id))))
-      .filter((o): o is OrderRecord => Boolean(o));
+    if (!getSupabaseAdmin()) return;
+    // One read for all of them: loading each order on its own (three queries apiece, every
+    // 10 s) choked the database on 2026-12-10.
+    const orders = await orderStore.listAwaitingPaymentSinceAsync(new Date(now - WITHIN_MS).toISOString(), 60);
 
     for (const order of orders) {
       if (order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < PHOTO_CARD_TRIES

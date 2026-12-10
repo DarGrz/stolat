@@ -19,7 +19,8 @@ setDailyCards(await import("@/lib/daily-songs/card"));
 
 const runner = startRunner({
   concurrency: Number(process.env.RUNNER_CONCURRENCY || 4),
-  pollMs: Number(process.env.RUNNER_POLL_MS || 3000),
+  // 10 s: reading the queue every 3 s, all day, choked the small database (2026-12-10).
+  pollMs: Number(process.env.RUNNER_POLL_MS || 10000),
   musicPollMs: Number(process.env.RUNNER_MUSIC_POLL_MS || 15000),
 });
 console.log(`[runner] started (concurrency ${process.env.RUNNER_CONCURRENCY || 4})`);
