@@ -967,8 +967,8 @@ async function ensureDailyVisuals(order: OrderRecord) {
       const background = await generateBackground(backgroundPrompt({
         title: daily.title, description: daily.theme, lyrics: order.lyricsResult?.lyrics, orientation, season: mood,
         seed: count > 1 ? `${order.id}:${index}` : order.id, part: { index, of: count }, hour,
-      }), orientation === "vertical" ? "1024x1536" : "1536x1024");
-      addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.25 });
+      }), orientation === "vertical" ? "1024x1536" : "1536x1024", "medium");
+      addCost(order, { step: orientation === "vertical" ? "graphic-9x16" : "graphic", provider: "openai", model: "image", usd: 0.06 });
       return renderDailyCard(background, daily.title, orientation);
     }));
     const card = cards[0];

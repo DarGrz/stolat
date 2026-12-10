@@ -68,14 +68,17 @@ export function weatherMood(w: DayWeather | null): string {
 
 const MODELS = [process.env.NAMEDAY_IMAGE_MODEL, "gpt-image-2.6-sunburst", "gpt-image-2"].filter(Boolean) as string[];
 
-/** One background (PNG, 1024x1536 or 1536x1024). Tries the configured model, then the standard one. */
-export async function generateBackground(prompt: string, size: "1024x1536" | "1536x1024" = "1024x1536"): Promise<Buffer> {
+/**
+ * One background (PNG, 1024x1536 or 1536x1024). Tries the configured model, then the standard one.
+ * "medium" costs about a quarter of "high" (the daily songs' backgrounds sit dimmed under the title).
+ */
+export async function generateBackground(prompt: string, size: "1024x1536" | "1536x1024" = "1024x1536", quality: "high" | "medium" = "high"): Promise<Buffer> {
   const client = getOpenAI();
   if (!client) throw new Error("Brak klucza OpenAI (OPENAI_API_KEY lub CHAT_GPT_API_KEY).");
   let last: unknown;
   for (const model of [...new Set(MODELS)]) {
     try {
-      const res = await client.images.generate({ model, prompt, size, quality: "high", n: 1 });
+      const res = await client.images.generate({ model, prompt, size, quality, n: 1 });
       const b64 = res.data?.[0]?.b64_json;
       if (!b64) throw new Error("Model nie zwrócił obrazu.");
       return Buffer.from(b64, "base64");
