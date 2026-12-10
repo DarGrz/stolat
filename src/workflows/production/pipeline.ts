@@ -730,8 +730,9 @@ async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
 
 /** 9:16: own graphic and a 5 s clip for the YouTube Short. Best effort — never blocks delivery. */
 async function ensureVerticalVisuals(order: OrderRecord, cfg: AiConfig) {
-  // The Short is for our channels: a film with the customer's photo is never published.
-  if (!cfg.production.shortsEnabled || order.photo) return;
+  // The Short is only for our channels (YouTube Shorts, reels, TikTok), never sent to the customer:
+  // none without the consent to publish, and a film with the customer's photo is never published.
+  if (!cfg.production.shortsEnabled || order.photo || !order.allowPublicDistribution) return;
   const dir = `video/${order.id}`;
   try {
     let graphic: Buffer | undefined;
