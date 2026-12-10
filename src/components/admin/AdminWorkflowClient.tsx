@@ -120,13 +120,15 @@ function stateLabel(order: OrderRecord, state: string | undefined) {
 /**
  * Listen to or download the song (also before payment) and the 30 s clip. With both of the
  * provider's variants: each version, which one goes into the film ("w filmie") and which one
- * the customer chose on the order page, plus the second version's clip.
+ * the customer chose on the order page, plus the second version's clip, and the finished films.
  */
 function SongLinks({ order }: { order: OrderRecord }) {
   const full = Boolean(order.assets?.mp3 || order.assets?.sourceAudio || order.musicJob?.audioUrl);
   const clip = Boolean(order.assets?.audioPreview);
   const tracks = order.musicJob?.tracks ?? [];
-  if (!full && !clip && !tracks.length) return null;
+  const film = order.assets?.video16x9;
+  const short = order.assets?.short9x16;
+  if (!full && !clip && !tracks.length && !film && !short) return null;
   const href = (part: string, download = false, extra = "") =>
     `/api/admin/orders/${encodeURIComponent(order.tokenHash)}/song?part=${part}${extra}${download ? "&download=1" : ""}`;
   const selected = order.musicJob?.selectedTrackIndex ?? 0;
@@ -134,6 +136,18 @@ function SongLinks({ order }: { order: OrderRecord }) {
   const versions = order.songPreview?.versions;
   return (
     <div className="mt-1 space-y-0.5 text-xs">
+      {(film || short) && (
+        <div className="flex flex-wrap gap-x-2">
+          {film && <>
+            <a href={href("film")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Teledysk</a>
+            <a href={href("film", true)} className="admin-accent underline">pobierz</a>
+          </>}
+          {short && <>
+            <a href={href("short")} target="_blank" rel="noreferrer" className="admin-accent underline">▶ Short 9:16</a>
+            <a href={href("short", true)} className="admin-accent underline">pobierz</a>
+          </>}
+        </div>
+      )}
       {/* Numbered as the customer sees them: "Wersja 1" is the automatic pick. */}
       {tracks.length > 1 ? (versions ?? [selected, ...tracks.map((_, i) => i).filter((i) => i !== selected)]).map((i, n) => {
         const t = tracks[i];
