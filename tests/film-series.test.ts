@@ -44,3 +44,11 @@ describe("name-day films", () => {
     expect(namedayFilmNames("12-12")).toHaveLength(2);
   });
 });
+
+describe("series card styles in turn", () => {
+  it("alternates the thumbnail look and the classic card", async () => {
+    const { seriesFilmInput } = await import("@/lib/film-series");
+    const item = { id: "00000000-0000-0000-0000-000000000002", recipientName: "Ewa", occasion: "imieniny" as const };
+    expect([0, 1, 2, 3, 4].map((i) => seriesFilmInput(item, i).mood)).toEqual(["wesola", "uroczysta", "zabawna", "wzruszajaca", "wesola"]);
+  });
+});

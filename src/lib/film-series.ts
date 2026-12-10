@@ -27,7 +27,8 @@ export interface SeriesItem {
 
 /** Gifts drawn for series films: no singers (their lip-sync costs about 2 $ more a film). */
 export const SERIES_MOTIFS: OrderMotif[] = ["tort", "balony", "niespodzianka", "orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot"];
-const MOODS: AdminOrderInput["mood"][] = ["wesola", "zabawna", "wzruszajaca", "uroczysta"];
+/** In turn, so the card style alternates: the thumbnail look (wesoła, zabawna) and the classic card (uroczysta, wzruszająca). */
+export const SERIES_MOODS: AdminOrderInput["mood"][] = ["wesola", "uroczysta", "zabawna", "wzruszajaca"];
 /** Production states in which nothing is being made any more. */
 const IDLE_STATES = ["queued", "completed", "failed", "cancelled", "consent_required", "email_failed", "email_sending", "published"];
 const ZONE = "Europe/Warsaw";
@@ -107,12 +108,12 @@ export function planSeries(names: string[], times: string[], startDay: string, t
 const draw = <T>(list: T[], seed: string, salt: string): T =>
   list[createHash("sha256").update(`${seed}:${salt}`).digest().readUInt32BE(0) % list.length];
 
-/** What a series film is made of: the name, the occasion, and a drawn mood and gift. */
-export function seriesFilmInput(item: Pick<SeriesItem, "id" | "recipientName" | "occasion">): AdminOrderInput {
+/** What a series film is made of: the name, the occasion, the mood (in turn: the `index`-th series film) and a drawn gift. */
+export function seriesFilmInput(item: Pick<SeriesItem, "id" | "recipientName" | "occasion">, index?: number): AdminOrderInput {
   return {
     occasionType: item.occasion,
     recipientName: item.recipientName,
-    mood: draw(MOODS, item.id, "mood"),
+    mood: index === undefined ? draw(SERIES_MOODS, item.id, "mood") : SERIES_MOODS[index % SERIES_MOODS.length],
     motif: draw(SERIES_MOTIFS, item.id, "motif"),
     musicStyle: "biesiadna",
     performers: "none",
@@ -198,7 +199,9 @@ export async function startDueSeriesFilm(now = new Date()): Promise<SeriesItem |
 
   const item = toItem({ ...due, started_at: startedAt });
   try {
-    const { order } = await createAdminFilm(seriesFilmInput(item), filmEmail());
+    // The mood (and with it the card style) goes in turn: how many series films were started before.
+    const { count } = await db().from("film_series_items").select("id", { count: "exact", head: true }).not("started_at", "is", null);
+    const { order } = await createAdminFilm(seriesFilmInput(item, Math.max(0, (count ?? 1) - 1)), filmEmail());
     await db().from("film_series_items").update({ order_id: order.id }).eq("id", item.id);
     return { ...item, orderId: order.id };
   } catch (err) {
@@ -210,9 +213,9 @@ export async function startDueSeriesFilm(now = new Date()): Promise<SeriesItem |
 
 /**
  * Name-day films, planned automatically: every day the most popular names celebrating that day
- * (namedays: up to two men and two women, the most common of them) get a series film — the full
- * film on YouTube and Facebook and its Short. They are made early in the morning, before the
- * morning daily song (started at 5:30), so they are out on the name day itself.
+ * (namedays: up to two men and two women, the most common of them) get a series film: the full
+ * film and its Short with the end ad (YouTube, Facebook, Instagram, TikTok); the card style goes in turn.
+ * They are made early in the morning, before the morning daily song (started at 5:30), so they are out on the name day itself.
  * Each day is planned once (a site_settings marker): a film removed in the panel is not added back.
  */
 export const NAMEDAY_FILMS_PER_DAY = 2;
