@@ -106,6 +106,24 @@ export function tenderCardPrompt(cfg: AiConfig, p: Omit<PlayfulCardParams, "pers
   ].filter(Boolean).join(" ");
 }
 
+/**
+ * "wzruszajaca" with "Teledysk z Twoich zdjęć": the people from the photos on a calm, cosy evening at
+ * home (fairy lights, candles, a small cake) with elegant gold lettering instead of the party
+ * stickers. Picked by the owner from a sample on 2026-12-10.
+ */
+export function tenderPhotoCardPrompt(cfg: AiConfig, p: { dedication: CardDedication; orientation: "horizontal" | "vertical"; who: string }): string {
+  const frame = p.orientation === "vertical" ? "9:16 portrait" : "16:9 widescreen";
+  return [
+    `A touching, heartfelt title frame for a song gift, ${frame}, like the opening shot of an intimate film. A photorealistic, cosy, elegant evening at home: a warm living room in soft golden light, warm fairy lights and lit candles, a bookshelf, a cushion and a knitted throw on the sofa, a large window with soft evening lights outside; a few candles in glass holders and a small vase of white flowers on the low table in front. Natural, flattering light, gentle depth of field, not glossy, no party decorations: no balloons, no bunting, no confetti, no party hats.`,
+    p.who.replace("sitting at the festive table behind", "sitting close together on the sofa behind the low table with").replace("Festive clothes", "Elegant, cosy evening clothes"),
+    layoutLine(p.orientation),
+    dedicationInstructions(cfg, p.dedication),
+    "Lettering like a classy, quiet film title, set directly on the scene with a soft dark vignette behind it, no badge, no stickers, no ribbons, all in soft antique champagne gold (never bright yellow), with thin, delicate strokes, never bold: \"Piosenka\" in a light, elegant high-contrast serif with wide letter spacing; the little word \"dla\" alone on its own small line between two thin gold ornamental dashes; only the name itself enormous, by far the largest, in a refined, thin, flowing calligraphic script with a long graceful swash; the occasion small, in the same light serif, between two thin gold lines; a tiny gold ornament; the sender in the light serif; the wish, if any, small in a light serif italic. Every line readable at thumbnail size. No other writing.",
+    cfg.card.captionArea,
+    cfg.card.noLogos,
+  ].filter(Boolean).join(" ");
+}
+
 /** "Karta ze zdjęcia": who stands next to the recipient and what is handed over. */
 export interface PhotoCardPeople {
   recipientName: string;

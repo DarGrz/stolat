@@ -11,7 +11,7 @@ import { promisify } from "util";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
-import { photoCardPeople, playfulCardPrompt, playfulPerson, tenderCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
+import { photoCardPeople, playfulCardPrompt, playfulPerson, tenderCardPrompt, tenderPhotoCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
@@ -530,9 +530,9 @@ export function romanticOrder(order: Pick<OrderRecord, "customOccasion" | "recip
 }
 
 /**
- * "Karta ze zdjęcia": the playful party card with the recipient's face from the customer's photo
- * (and the customer's, or an invented person, next to them), checked for its lettering like any
- * card. Made before payment for the order page; production reuses it.
+ * "Karta ze zdjęcia": the playful party card (a moving song: a calm evening at home) with the
+ * recipient's face from the customer's photo (and the customer's, or an invented person, next to
+ * them), checked for its lettering like any card. Made before payment for the order page; production reuses it.
  */
 export async function producePhotoCard(order: OrderRecord, baseCfg: AiConfig, orientation: Orientation = "horizontal"): Promise<Buffer> {
   const photo = order.photo;
@@ -542,16 +542,18 @@ export async function producePhotoCard(order: OrderRecord, baseCfg: AiConfig, or
   const references = await Promise.all([photo.recipient, ...(photo.companion === "self" && photo.self ? [photo.self] : [])]
     .map(async (path) => toPng(await downloadFromStorage(path))));
   const dedication = cardDedication(order);
+  // A moving song: a calm evening at home with gold lettering, no party hat and no balloons.
+  const tender = order.mood === "wzruszajaca";
   const who = photoCardPeople({
     recipientName: order.recipientName,
     recipientGender: RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)].recipientGender,
     age: order.age,
     companion: photo.companion === "self" && !photo.self ? "none" : photo.companion,
     romantic: romanticOrder(order),
-    partyHat: order.occasionType === "urodziny" || order.occasionType === "imieniny",
-    motif: order.motif?.kind,
+    partyHat: !tender && (order.occasionType === "urodziny" || order.occasionType === "imieniny"),
+    motif: tender && order.motif?.kind === "balony" ? undefined : order.motif?.kind,
   });
-  const prompt = playfulCardPrompt(cfg, { dedication, orientation, who });
+  const prompt = tender ? tenderPhotoCardPrompt(cfg, { dedication, orientation, who }) : playfulCardPrompt(cfg, { dedication, orientation, who });
   const step = orientation === "vertical" ? "photo-card-9x16" : "photo-card";
   let image: Buffer | undefined;
   for (let attempt = 1; attempt <= PHOTO_CARD_ATTEMPTS; attempt++) {
