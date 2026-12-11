@@ -46,23 +46,27 @@ const OWN_DEMO_FILMS: Record<string, string> = {
 };
 
 /** The demo film of the order's choice; null when none fits (then the form's picture is shown, demoCardFor). */
-function demoFilmFor(motif: string | undefined, christmas: boolean): string | null {
+function demoFilmFor(motif: string | undefined, christmas: boolean, occasionType?: string): string | null {
   if (motif && OWN_DEMO_FILMS[motif]) return OWN_DEMO_FILMS[motif];
   if (motif && ["mezczyzna", "kobieta", "duet", "zespol"].includes(motif)) return "postacie";
   if (motif && (ENSEMBLE_MOTIFS as readonly string[]).includes(motif)) return "muzycy";
   // The Christmas tree film only for Christmas: the Święta tile (or a typed Wigilia…) or the tree gift.
-  return christmas || motif === "choinka" ? "choinka" : null;
+  if (christmas || motif === "choinka") return "choinka";
+  // Birthdays: the cake card; name days: champagne and balloons (both with scenes without people, 2026-12-11).
+  if (occasionType === "imieniny") return "imieniny";
+  if (occasionType === "urodziny" || motif === "tort") return "tort";
+  return null;
 }
 
-/** Without a fitting demo film: the same picture the order form showed (tort, balony, imieniny…), still. */
+/** Without a fitting demo film (anniversaries, apologies, other occasions): the order form's picture, still. */
 function demoCardFor(order: { occasionType: string; customOccasion?: string; motif?: { kind?: string } }): string {
   const occasion = order.occasionType === "urodziny" ? "Urodziny" : order.occasionType === "imieniny" ? "Imieniny" : "Inna okazja";
   return wizardArt({ step: 1, motifStep: 0, occasion, customOccasion: order.customOccasion ?? "", motif: order.motif?.kind ?? "", christmasPick: false, characters: false });
 }
 
-function demoVideoFor(motif: string | undefined, mood: string | undefined, christmas: boolean): { src: string; poster: string } | null {
+function demoVideoFor(motif: string | undefined, mood: string | undefined, christmas: boolean, occasionType?: string): { src: string; poster: string } | null {
   if (Date.now() < DEMO_VIDEO_FROM) return null;
-  const base = demoFilmFor(motif, christmas);
+  const base = demoFilmFor(motif, christmas, occasionType);
   if (!base) return null;
   const classic = mood === "uroczysta" || mood === "wzruszajaca";
   const film = `${base}${classic ? "-klasyczna" : ""}`;
@@ -134,7 +138,7 @@ export default async function OrderStatusPage({
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
         canPublish: !order.photo && !order.concert,
-        demoVideo: demoVideoFor(order.motif?.kind, order.mood, isChristmasSong(order)),
+        demoVideo: demoVideoFor(order.motif?.kind, order.mood, isChristmasSong(order), order.occasionType),
         demoCard: demoCardFor(order),
         // "Karta ze zdjęcia": the customer's own card instead of the demo film (being made: shown when ready).
         photoCard: order.assets?.photoCard ? await signedStorageUrl(order.assets.photoCard, 60 * 60 * 24).catch(() => null) : null,
