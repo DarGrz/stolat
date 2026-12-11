@@ -97,6 +97,31 @@ export interface PayUOrder {
   totalAmount: string;
   currencyCode: string;
   status: PayUStatus;
+  /** How the customer paid ("PBL" pay-by-link, "CARD_TOKEN", "INSTALLMENTS"…), when PayU says. */
+  payMethod?: { type?: string };
+}
+
+/**
+ * One payment attempt of a PayU order, as /transactions returns it. Only the fields we read:
+ * the method ("blik", "c" for cards, bank codes…) and, for cards, the issuing country.
+ * Card numbers are never read or kept.
+ */
+export interface PayUTransaction {
+  payMethod?: { value?: string };
+  paymentFlow?: string;
+  card?: { cardData?: { cardBinCountry?: string; cardScheme?: string } };
+}
+
+/** The payment attempts of a PayU order (empty when PayU has none or does not answer). */
+export async function retrievePayUTransactions(cfg: PayUConfig, orderId: string): Promise<PayUTransaction[]> {
+  const token = await accessToken(cfg);
+  const res = await fetch(`${cfg.baseUrl}/api/v2_1/orders/${encodeURIComponent(orderId)}/transactions`, {
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => ({}))) as { transactions?: PayUTransaction[] };
+  return Array.isArray(data.transactions) ? data.transactions : [];
 }
 
 export async function retrievePayUOrder(cfg: PayUConfig, orderId: string): Promise<PayUOrder | null> {

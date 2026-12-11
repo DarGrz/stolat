@@ -29,6 +29,8 @@ export interface Visitor {
   /** Meta click id ("fb.1.<ms>.<fbclid>") and browser id (_fbp), to match the purchase to the ad. */
   fbc?: string;
   fbp?: string;
+  /** UTM tags of the entry page as they were ("campaign": "stolatci_de_pl"…). */
+  utm?: Record<string, string>;
   /** Google Ads click ids of the entry page, to upload the purchase as a conversion when the browser lost it. */
   gclid?: string;
   gbraid?: string;

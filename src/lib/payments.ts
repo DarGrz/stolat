@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { after } from "next/server";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
 import { sendAdminPurchaseEmail, sendOrderConfirmationEmail } from "@/services/email/email-service";
@@ -6,6 +7,7 @@ import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
 import { capturePayUOrder, payuConfig, retrievePayUOrder, type PayUOrder } from "@/services/payments/payu";
 import { startProduction } from "@/workflows/production/pipeline";
 import { sendMetaPurchase } from "@/services/meta/conversions-api";
+import { recordPaymentMarket, type PaymentRef } from "@/lib/market/store";
 import type { OrderRecord } from "@/types/order";
 
 export function getStripe(): Stripe | null {
@@ -17,7 +19,7 @@ export function getStripe(): Stripe | null {
  * Marks an order as paid (idempotent) and sends the contract confirmation e-mail.
  * Used by the Stripe webhook and by the post-checkout return page.
  */
-export async function markOrderPaid(order: OrderRecord, rawToken?: string): Promise<OrderRecord> {
+export async function markOrderPaid(order: OrderRecord, rawToken?: string, payment?: PaymentRef): Promise<OrderRecord> {
   if (order.paymentStatus === "paid") return order;
 
   order.paymentStatus = "paid";
@@ -58,6 +60,15 @@ export async function markOrderPaid(order: OrderRecord, rawToken?: string): Prom
   }).catch((err: unknown) => ({ sent: false, error: err instanceof Error ? err.message : String(err) }));
   if (!notice.sent) console.error("[payments] admin purchase notice not sent:", order.id, notice.error);
 
+  // Country of the customer from the payment, and VAT if a mode is on: best effort, only the
+  // market columns (never throws, never changes the payment above). After the response, so the
+  // customer's redirect never waits for it; outside a request (scripts, tests) right away.
+  try {
+    after(() => recordPaymentMarket(order, payment));
+  } catch {
+    await recordPaymentMarket(order, payment);
+  }
+
   return order;
 }
 
@@ -81,7 +92,7 @@ export async function confirmCheckoutSession(
     const belongsToOrder =
       session.metadata?.tokenHash === order.tokenHash && session.client_reference_id === order.id;
     if (belongsToOrder && session.payment_status === "paid") {
-      return await markOrderPaid(order, rawToken);
+      return await markOrderPaid(order, rawToken, { provider: "stripe", sessionId });
     }
   } catch (err) {
     console.error("[payments] Checkout session verification failed:", err);
@@ -116,5 +127,5 @@ export async function confirmPayUPayment(order: OrderRecord, payment?: PayUOrder
   }
   if (current?.status !== "COMPLETED") return order;
   const rawToken = order.accessTokenEnc ? decryptSecret(order.accessTokenEnc) : undefined;
-  return markOrderPaid(order, rawToken);
+  return markOrderPaid(order, rawToken, { provider: "payu", payuOrderId: current.orderId, payment: payment?.payMethod ? payment : current });
 }

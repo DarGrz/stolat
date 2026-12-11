@@ -5,6 +5,7 @@ import { getAuthenticatedAdminUser } from "@/lib/admin-auth";
 import { sourceLabel } from "@/lib/attribution";
 import { listVisits } from "@/lib/visits";
 import { FORM_STEPS, formFunnel, listFormProgress } from "@/lib/form-progress";
+import { inMarket, MARKET_LABELS, MARKETS, parseMarket } from "@/lib/market/country";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Odwiedziny", robots: { index: false, follow: false } };
@@ -22,12 +23,15 @@ function device(ua?: string): string {
 const time = (iso: string) => new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Every visit to the site with where it came from, like the source data of an order. */
-export default async function AdminVisitsPage({ searchParams }: { searchParams: Promise<{ dni?: string }> }) {
+export default async function AdminVisitsPage({ searchParams }: { searchParams: Promise<{ dni?: string; rynek?: string }> }) {
   const admin = await getAuthenticatedAdminUser();
   if (!admin) redirect("/admin/login");
-  const asked = Number((await searchParams).dni);
-  const days = RANGES.find((d) => d === asked) ?? 7;
-  const [{ visits, error }, forms] = await Promise.all([listVisits(days), listFormProgress(days)]);
+  const params = await searchParams;
+  const days = RANGES.find((d) => d === Number(params.dni)) ?? 7;
+  const market = parseMarket(params.rynek);
+  const [{ visits: allVisits, error }, forms] = await Promise.all([listVisits(days), listFormProgress(days)]);
+  // Country filter: by the country of the visit's IP (forms below are not split by country).
+  const visits = allVisits.filter((v) => inMarket(v.ipCountry, market));
   const funnel = formFunnel(forms.rows);
   // The same funnel per source: where people give up.
   const formSources = [...Map.groupBy(forms.rows, (r) => sourceLabel(r)).entries()]
@@ -59,13 +63,19 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {RANGES.map((d) => (
-              <Link key={d} href={`/admin/odwiedziny?dni=${d}`} className={`${d === days ? "admin-primary" : "admin-secondary"} px-3 py-2 text-sm`}>
+              <Link key={d} href={`/admin/odwiedziny?dni=${d}&rynek=${market}`} className={`${d === days ? "admin-primary" : "admin-secondary"} px-3 py-2 text-sm`}>
                 {d === 1 ? "24 h" : `${d} dni`}
               </Link>
             ))}
             <Link href="/admin" className="admin-secondary px-4 py-2 text-sm">← Zamówienia</Link>
           </div>
         </header>
+
+        <nav className="flex flex-wrap gap-2" aria-label="Filtr kraju">
+          {MARKETS.map((m) => (
+            <Link key={m} href={`/admin/odwiedziny?dni=${days}&rynek=${m}`} className={`${m === market ? "admin-primary" : "admin-secondary"} px-3 py-1.5 text-sm`}>{MARKET_LABELS[m]}</Link>
+          ))}
+        </nav>
 
         {error && <p className="admin-card rounded-xl p-4 text-sm text-red-700">{error}</p>}
 
@@ -142,6 +152,7 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
                     <summary className="flex cursor-pointer list-none items-center gap-3 py-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden">
                       <span className="admin-muted w-3 text-xs transition-transform group-open:rotate-90">▸</span>
                       <span className="w-24 shrink-0 tabular-nums">{time(v.createdAt)}</span>
+                      <span className="w-8 shrink-0 text-xs font-semibold" title="Kraj IP">{v.ipCountry ?? "?"}</span>
                       <span className="w-40 shrink-0 truncate font-semibold">{sourceLabel(v)}</span>
                       <span className="min-w-0 flex-1 truncate">{v.landing ?? "/"}</span>
                       <span className="hidden w-40 shrink-0 truncate sm:inline" title={v.userAgent}>{device(v.userAgent)}</span>
@@ -152,6 +163,7 @@ export default async function AdminVisitsPage({ searchParams }: { searchParams: 
                       <dt className="admin-muted">Wejście</dt><dd className="break-all">{v.landing ?? "/"}</dd>
                       <dt className="admin-muted">Urządzenie</dt><dd>{device(v.userAgent)}</dd>
                       <dt className="admin-muted">IP</dt><dd>{v.ip ?? "—"}</dd>
+                      <dt className="admin-muted">Kraj IP</dt><dd>{v.ipCountry ?? "nieustalony"}{v.campaignCountry ? ` · kampania ${v.campaignCountry}` : ""}</dd>
                       <dt className="admin-muted">Zamówił</dt><dd>{v.orders ? `tak, ${v.orders}` : "nie"}</dd>
                       <dt className="admin-muted">Parametry</dt><dd className="break-all">{v.search || "—"}</dd>
                       <dt className="admin-muted">Przeglądarka</dt><dd className="admin-muted break-all">{v.userAgent ?? "—"}</dd>

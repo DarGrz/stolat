@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import type { OrderRecord } from "@/types/order";
+import type { OrderMarket, OrderRecord } from "@/types/order";
 
 const globalForStore = globalThis as unknown as {
   __stolatciOrders?: Map<string, OrderRecord>;
@@ -36,7 +36,59 @@ type DbOrderRow = {
   facebook_consent_version: string | null;
   created_at: string;
   updated_at: string;
+} & MarketColumns;
+
+/** Country and VAT columns of `orders` (migration 0020); absent on databases without it. */
+type MarketColumns = {
+  ip_country?: string | null;
+  ip_country_source?: string | null;
+  campaign_country?: string | null;
+  card_country?: string | null;
+  billing_country?: string | null;
+  payment_country?: string | null;
+  payment_provider?: OrderMarket["paymentProvider"];
+  payment_method?: string | null;
+  paid_at?: string | null;
+  customer_country?: string | null;
+  country_verification_status?: OrderMarket["verificationStatus"];
+  country_evidence?: Record<string, unknown> | null;
+  country_detected_at?: string | null;
+  vat_country?: string | null;
+  vat_rate?: number | string | null;
+  vat_amount?: number | null;
+  net_amount?: number | null;
+  gross_amount?: number | null;
+  tax_scheme?: OrderMarket["taxScheme"];
+  vat_recorded_at?: string | null;
 };
+
+/** The order's market from its row; undefined for old rows and databases without 0020. */
+export function marketFromRow(row: MarketColumns): OrderMarket | undefined {
+  if (!("customer_country" in row) && !("ip_country" in row)) return undefined;
+  return {
+    ipCountry: row.ip_country ?? null,
+    ipCountrySource: row.ip_country_source ?? null,
+    campaignCountry: row.campaign_country ?? null,
+    cardCountry: row.card_country ?? null,
+    billingCountry: row.billing_country ?? null,
+    paymentCountry: row.payment_country ?? null,
+    paymentProvider: row.payment_provider ?? null,
+    paymentMethod: row.payment_method ?? null,
+    paidAt: row.paid_at ?? null,
+    customerCountry: row.customer_country ?? null,
+    verificationStatus: row.country_verification_status ?? null,
+    evidence: row.country_evidence ?? null,
+    detectedAt: row.country_detected_at ?? null,
+    vatCountry: row.vat_country ?? null,
+    // numeric comes back as a string from PostgREST.
+    vatRate: row.vat_rate == null ? null : Number(row.vat_rate),
+    vatAmount: row.vat_amount ?? null,
+    netAmount: row.net_amount ?? null,
+    grossAmount: row.gross_amount ?? null,
+    taxScheme: row.tax_scheme ?? null,
+    vatRecordedAt: row.vat_recorded_at ?? null,
+  };
+}
 
 type DbProductionRow = {
   order_id: string;
@@ -144,6 +196,7 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     expiredAt: extra.expiredAt,
     songPreview: extra.songPreview,
     motif: extra.motif,
+    market: marketFromRow(row),
     lastError: prod?.last_error ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

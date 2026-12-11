@@ -8,6 +8,7 @@ import { formatPricePln } from "@/lib/config";
 import { eligibleForFacebook } from "@/lib/facebook-publication";
 import { COMPANION_LABELS, type OrderRecord } from "@/types/order";
 import { sourceLabel } from "@/lib/attribution";
+import { inMarket, MARKET_LABELS, MARKETS, STATUS_LABELS, type Market } from "@/lib/market/country";
 import { redirectIfSessionExpired } from "@/lib/admin/session-expired";
 import type { FacebookPublication } from "@/workflows/production/facebook";
 import { ENSEMBLES } from "@/lib/ensembles";
@@ -65,6 +66,27 @@ function deviceName(ua?: string): string | undefined {
   return os + app;
 }
 
+/** Country of the customer and where it comes from (IP, campaign, card, billing address, bank). */
+function CountryInfo({ order }: { order: OrderRecord }) {
+  const m = order.market;
+  if (!m) return null;
+  const sources = [
+    m.ipCountry && `IP ${m.ipCountry}`,
+    m.billingCountry && `adres ${m.billingCountry}`,
+    m.cardCountry && `karta ${m.cardCountry}`,
+    m.paymentCountry && `rachunek ${m.paymentCountry}`,
+    m.campaignCountry && `kampania ${m.campaignCountry}`,
+  ].filter(Boolean).join(", ");
+  return (
+    <div className={m.verificationStatus === "do_weryfikacji" ? "font-semibold text-amber-900" : ""}>
+      Kraj: <span className="font-semibold">{m.customerCountry ?? "nieustalony"}</span>
+      <span className="admin-muted"> · {m.verificationStatus ? STATUS_LABELS[m.verificationStatus] : "nieustalony"}{sources ? ` · ${sources}` : ""}</span>
+      {(m.paymentProvider || m.paymentMethod) && <span className="admin-muted"> · {[m.paymentProvider, m.paymentMethod].filter(Boolean).join(" ")}</span>}
+      {typeof m.vatAmount === "number" && <span className="admin-muted"> · VAT {m.vatCountry} {m.vatRate}% ({m.taxScheme})</span>}
+    </div>
+  );
+}
+
 /** E-mail, IP, device and source of the buyer, and how many other orders share the e-mail or IP. */
 function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[] }) {
   if (order.createdByAdmin) return null;
@@ -80,6 +102,7 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
         {v?.ip ? ` · IP ${v.ip}` : ""}
         {deviceName(v?.userAgent) ? ` · ${deviceName(v?.userAgent)}` : ""}
       </div>
+      <CountryInfo order={order} />
       <div>
         Źródło: <span className="font-semibold">{v ? sourceLabel(v) : "brak danych"}</span>
         {v?.referrer && v.referrer !== v.source ? <span className="admin-muted"> (z {v.referrer})</span> : null}
@@ -276,23 +299,26 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
 
   const [stageByOrder, setStageByOrder] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
+  const [market, setMarket] = useState<Market>("all");
   /** Phones: orders shown as short cards; "Więcej" opens buyer info, publications and actions. */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   // Live search: every word must appear somewhere in the order (Polish letters optional).
   const shown = useMemo(() => {
     const words = nameKey(query).split(/\s+/).filter(Boolean);
-    if (!words.length) return orders;
-    return orders.filter((o) => {
+    // Country filter: admin films have no country and show only under "Wszystkie".
+    const inCountry = market === "all" ? orders : orders.filter((o) => !o.createdByAdmin && inMarket(o.market?.customerCountry, market));
+    if (!words.length) return inCountry;
+    return inCountry.filter((o) => {
       const text = nameKey([
         o.recipientName, o.senderName, o.email, o.lyricsResult?.title, o.id, o.tokenHash.slice(0, 12),
         o.occasionType, o.customOccasion, o.paymentStatus, o.productionState, o.fulfillmentStatus,
         o.recipientType, o.visitor?.ip, o.visitor ? sourceLabel(o.visitor) : "", o.visitor?.referrer,
         new Date(o.createdAt).toLocaleDateString("pl-PL"), o.createdByAdmin ? "admin" : "klient",
-        o.jobIds?.payu ? "payu" : "", o.youtubeResult?.videoId,
+        o.jobIds?.payu ? "payu" : "", o.youtubeResult?.videoId, o.market?.customerCountry,
       ].filter(Boolean).join(" "));
       return words.every((w) => text.includes(w));
     });
-  }, [orders, query]);
+  }, [orders, query, market]);
 
   async function retryFacebook(order: OrderRecord, kind: FacebookPublication["kind"]) {
     setBusyToken(order.tokenHash);
@@ -425,8 +451,16 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
           aria-label="Szukaj zamówień"
           className="admin-field w-full max-w-xl px-3 py-2 text-sm"
         />
+        <select
+          value={market}
+          onChange={(e) => setMarket(e.target.value as Market)}
+          aria-label="Kraj klienta"
+          className="admin-field px-3 py-2 text-sm"
+        >
+          {MARKETS.map((m) => <option key={m} value={m}>Kraj: {MARKET_LABELS[m]}</option>)}
+        </select>
         <span className="admin-muted text-sm">
-          {query.trim() ? `Znaleziono ${shown.length} z ${orders.length}` : `${orders.length} zamówień`}
+          {query.trim() || market !== "all" ? `Znaleziono ${shown.length} z ${orders.length}` : `${orders.length} zamówień`}
         </span>
       </div>
 

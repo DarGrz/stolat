@@ -3,6 +3,7 @@ import { z } from "zod";
 import { APP_CONFIG } from "@/lib/config";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
 import { recordVisit } from "@/lib/visits";
+import { requestCountry } from "@/lib/market/country";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,6 @@ export async function POST(request: Request) {
   if (!rateLimit(`visit:${ip}`, 20, 60_000).ok) return new NextResponse(null, { status: 204 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new NextResponse(null, { status: 204 });
-  await recordVisit(parsed.data, ip === "unknown" ? undefined : ip, request.headers.get("user-agent") ?? undefined, new URL(APP_CONFIG.siteUrl).hostname);
+  await recordVisit(parsed.data, ip === "unknown" ? undefined : ip, request.headers.get("user-agent") ?? undefined, new URL(APP_CONFIG.siteUrl).hostname, requestCountry(request));
   return new NextResponse(null, { status: 204 });
 }

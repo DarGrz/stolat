@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     if (isPaid && tokenHash) {
       const order = await orderStore.findByTokenHashAsync(tokenHash);
       if (order) {
-        await markOrderPaid(order, rawToken);
+        await markOrderPaid(order, rawToken, { provider: "stripe", sessionId: session.id });
       }
     }
   } else if (event.type === "checkout.session.async_payment_failed") {

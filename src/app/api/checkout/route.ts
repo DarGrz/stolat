@@ -1,5 +1,5 @@
 import { genderOf, genderOfName, lookupName } from "@/lib/names";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createOrderSchema } from "@/lib/validation/order";
 import { findProfanity } from "@/lib/moderation/profanity";
@@ -17,6 +17,8 @@ import { getOfferedConcertMode } from "@/lib/concert-option";
 import { emailDomainAcceptsMail } from "@/lib/email/domain-check";
 import { suggestEmail } from "@/lib/email/typos";
 import { deleteUploads, takeFace } from "@/lib/photo-card";
+import { campaignCountry, requestCountry, utmTags } from "@/lib/market/country";
+import { recordOrderOrigin } from "@/lib/market/store";
 import type { OrderPhoto } from "@/types/order";
 
 function cookie(request: Request, name: string): string | undefined {
@@ -138,6 +140,8 @@ export async function POST(request: Request) {
         ip: getClientIp(request) === "unknown" ? undefined : getClientIp(request).slice(0, 64),
         userAgent: request.headers.get("user-agent")?.slice(0, 300) || undefined,
         ...parseEntry(input.entry, new URL(APP_CONFIG.siteUrl).hostname),
+        // The UTM tags as they were (e.g. utm_campaign=stolatci_de_pl), for the market reports.
+        utm: utmTags(input.entry?.search),
         // Only with marketing consent: what Meta needs to match the purchase to the ad.
         ...(input.marketing ? {
           marketing: true,
@@ -149,6 +153,9 @@ export async function POST(request: Request) {
       updatedAt: now,
     });
     await markFormSent(input.formId, order.id);
+    // Country of the IP (Vercel) and of the campaign, in the order's own columns (best effort).
+    const origin = { ipCountry: requestCountry(request), campaignCountry: campaignCountry(input.entry?.search) };
+    after(() => recordOrderOrigin(order.id, origin));
 
     // First the order page ("Nagrywamy piosenkę…" with the payment button and, a minute or
     // two later, the first 30 s of the song); the payment opens from there (/api/checkout/resume).

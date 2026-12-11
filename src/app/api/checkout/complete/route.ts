@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
       response.headers.set("Cache-Control", "no-store");
       return response;
     }
-    await markOrderPaid(order, token);
+    await markOrderPaid(order, token, { provider: "stripe", sessionId });
     if (!session.amount_total || session.currency?.toUpperCase() !== "PLN") {
       throw new Error("Stripe nie zwrócił prawidłowej kwoty i waluty.");
     }

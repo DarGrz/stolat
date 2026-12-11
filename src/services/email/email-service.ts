@@ -469,6 +469,30 @@ export async function sendAdminPurchaseEmail(params: {
   }
 }
 
+/** Short internal note for the shop owner (ADMIN_EMAILS), e.g. the OSS threshold alert. */
+export async function sendAdminNoticeEmail(params: { subject: string; lines: string[]; link?: string }): Promise<EmailSendResult> {
+  const transporter = getTransporter();
+  const to = adminRecipients();
+  if (!transporter || to.length === 0) {
+    return { sent: false, provider: "mock", error: !transporter ? "Brak konfiguracji SMTP." : "Brak ADMIN_EMAILS." };
+  }
+  try {
+    const fromAddr = process.env.RESEND_FROM_EMAIL || `StoLatCi.pl <${APP_CONFIG.supportEmail}>`;
+    const link = params.link ? `${APP_CONFIG.siteUrl.replace(/\/$/, "")}${params.link}` : undefined;
+    const info = await transporter.sendMail({
+      from: fromAddr,
+      to,
+      subject: params.subject,
+      text: `${params.lines.join("\n")}${link ? `\n\n${link}` : ""}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#38282a">${params.lines
+        .map((line) => `<p>${escapeHtml(line)}</p>`).join("")}${link ? `<p><a href="${escapeHtml(link)}" style="color:#66102a;font-weight:bold">Otwórz panel</a></p>` : ""}</div>`,
+    });
+    return { sent: true, provider: "smtp", messageId: info.messageId };
+  } catch (err) {
+    return { sent: false, provider: "smtp", error: err instanceof Error ? err.message : "SMTP send error" };
+  }
+}
+
 /**
  * One reminder for an order whose payment was not finished: the button opens a new
  * payment page for the same order (no need to fill the form again).

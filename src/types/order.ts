@@ -105,6 +105,30 @@ export interface OrderPhoto {
   deletedAt?: string;
 }
 
+/** Country evidence and VAT of an order (see src/lib/market). Null = unknown, never PL by default. */
+export interface OrderMarket {
+  ipCountry?: string | null;
+  ipCountrySource?: string | null;
+  campaignCountry?: string | null;
+  cardCountry?: string | null;
+  billingCountry?: string | null;
+  paymentCountry?: string | null;
+  paymentProvider?: "stripe" | "payu" | null;
+  paymentMethod?: string | null;
+  paidAt?: string | null;
+  customerCountry?: string | null;
+  verificationStatus?: import("@/lib/market/country").VerificationStatus | null;
+  evidence?: Record<string, unknown> | null;
+  detectedAt?: string | null;
+  vatCountry?: string | null;
+  vatRate?: number | null;
+  vatAmount?: number | null;
+  netAmount?: number | null;
+  grossAmount?: number | null;
+  taxScheme?: "PL" | "OSS" | null;
+  vatRecordedAt?: string | null;
+}
+
 export interface OrderRecord {
   id: string;
   tokenHash: string;
@@ -135,6 +159,11 @@ export interface OrderRecord {
   performance?: Performance;
   /** Who placed the order: IP and device at checkout, and where they came from (admin panel only). */
   visitor?: import("@/lib/attribution").Visitor;
+  /**
+   * Country of the order and VAT recorded at payment (own columns of `orders`, written in
+   * separate updates; never saved with the order itself). Empty for orders before 0020.
+   */
+  market?: OrderMarket;
   /**
    * Song made before payment (the customer hears the first 30 s on the order page and in the
    * payment reminder): when it was started, or why not. The song itself is in lyricsResult and
