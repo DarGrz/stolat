@@ -339,7 +339,10 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     }
     await persist(order);
   }
-  const performance = order.performance;
+  // Every customer song is a man-and-woman duet in one fixed style (owner's choice, 2026-12-11): the
+  // mood and Christmas no longer change the music. Admin films and free songs keep their own choice.
+  const fixedDuet = !order.createdByAdmin && !order.performance && !order.freeSong;
+  const performance: OrderRecord["performance"] = fixedDuet ? { kind: "duet", lead: profile.vocal } : order.performance;
   const perspective = performance?.kind === "duet"
     ? fill(cfg.lyrics.duetPerspective, { perspective: profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "") })
     : profile.perspective;
@@ -441,7 +444,8 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   const voice = order.freeSong && !performance
     ? { kind: order.freeSong.voice === "duet" ? "duet" as const : "solo" as const, lead: order.freeSong.voice === "male" ? "male" as const : "female" as const }
     : performance;
-  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order), order.mood);
+  const music = buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music,
+    !fixedDuet && !order.freeSong && isChristmasSong(order), fixedDuet ? undefined : order.mood);
   const lyrics = order.lyricsResult;
   const request: MusicSubmitInput = {
     orderId: order.id,
