@@ -19,6 +19,8 @@ import { pendingCookieName } from "@/lib/checkout-confirmation";
 import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 import { ENSEMBLE_MOTIFS } from "@/types/order";
+import { isChristmasSong } from "@/lib/christmas-song";
+import { wizardArt } from "@/components/generator/wizard-art";
 
 // Returning from Stripe can confirm the payment and start production inside this request.
 export const maxDuration = 300;
@@ -43,17 +45,27 @@ const OWN_DEMO_FILMS: Record<string, string> = {
   mikolaj: "mikolaj", gorale: "gorale", orkiestra_gornicza: "gornicza", folk: "folk", akordeon: "akordeon", lata80: "lata80", trzej_krolowie: "krolowie",
 };
 
-function demoFilmFor(motif: string | undefined): string {
+/** The demo film of the order's choice; null when none fits (then the form's picture is shown, demoCardFor). */
+function demoFilmFor(motif: string | undefined, christmas: boolean): string | null {
   if (motif && OWN_DEMO_FILMS[motif]) return OWN_DEMO_FILMS[motif];
   if (motif && ["mezczyzna", "kobieta", "duet", "zespol"].includes(motif)) return "postacie";
   if (motif && (ENSEMBLE_MOTIFS as readonly string[]).includes(motif)) return "muzycy";
-  return "choinka";
+  // The Christmas tree film only for Christmas: the Święta tile (or a typed Wigilia…) or the tree gift.
+  return christmas || motif === "choinka" ? "choinka" : null;
 }
 
-function demoVideoFor(motif: string | undefined, mood: string | undefined): { src: string; poster: string } | null {
+/** Without a fitting demo film: the same picture the order form showed (tort, balony, imieniny…), still. */
+function demoCardFor(order: { occasionType: string; customOccasion?: string; motif?: { kind?: string } }): string {
+  const occasion = order.occasionType === "urodziny" ? "Urodziny" : order.occasionType === "imieniny" ? "Imieniny" : "Inna okazja";
+  return wizardArt({ step: 1, motifStep: 0, occasion, customOccasion: order.customOccasion ?? "", motif: order.motif?.kind ?? "", christmasPick: false, characters: false });
+}
+
+function demoVideoFor(motif: string | undefined, mood: string | undefined, christmas: boolean): { src: string; poster: string } | null {
   if (Date.now() < DEMO_VIDEO_FROM) return null;
+  const base = demoFilmFor(motif, christmas);
+  if (!base) return null;
   const classic = mood === "uroczysta" || mood === "wzruszajaca";
-  const film = `${demoFilmFor(motif)}${classic ? "-klasyczna" : ""}`;
+  const film = `${base}${classic ? "-klasyczna" : ""}`;
   return { src: `/video/demo-zamowienie-${film}.mp4`, poster: `/video/demo-zamowienie-${film}.jpg` };
 }
 
@@ -122,7 +134,8 @@ export default async function OrderStatusPage({
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
         canPublish: !order.photo && !order.concert,
-        demoVideo: demoVideoFor(order.motif?.kind, order.mood),
+        demoVideo: demoVideoFor(order.motif?.kind, order.mood, isChristmasSong(order)),
+        demoCard: demoCardFor(order),
         // "Karta ze zdjęcia": the customer's own card instead of the demo film (being made: shown when ready).
         photoCard: order.assets?.photoCard ? await signedStorageUrl(order.assets.photoCard, 60 * 60 * 24).catch(() => null) : null,
         photoCardPending: Boolean(order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped

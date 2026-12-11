@@ -63,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, demoCard, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -89,6 +89,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   fromReminder?: boolean;
   /** Our demo film behind the sample (from 7.12.2026); null: the gift picture. */
   demoVideo?: { src: string; poster: string } | null;
+  /** No fitting demo film: the order form's picture, shown still. */
+  demoCard?: string;
   /** "Karta ze zdjęcia": the customer's own card (with the recipient's face) instead of the demo film. */
   photoCard?: string | null;
   /** The photo card is still being drawn: the page refreshes when it is ready. */
@@ -257,7 +259,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
               </div>
             </div>
           )}
-          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={ownCard || cardPending ? undefined : demoVideo ?? undefined} card={photoCard ?? ownCard ?? undefined} cardLoading={cardPending && !photoCard && !ownCard} still={!photoCard && Boolean(ownCard)} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
+          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={ownCard || cardPending ? undefined : demoVideo ?? undefined} card={photoCard ?? ownCard ?? (demoVideo ? undefined : demoCard)} cardLoading={cardPending && !photoCard && !ownCard} still={!photoCard && Boolean(ownCard || (!demoVideo && demoCard))} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
           {photoCard ? (
             <p className="-mt-1 text-center text-[15px] leading-snug text-[#38282a]">
               <strong className="text-[#66102a]">To Twoja karta ze zdjęcia.</strong> W teledysku ożyje: uśmiechy, płomienie świeczek i balony w ruchu.
@@ -270,10 +272,10 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             </p>
           ) : ownCardPending ? (
             <p className="-mt-1 text-center text-sm text-[#6a5459]">Rysujemy Twoją kartę do teledysku – pojawi się tutaj za chwilę.</p>
-          ) : demoVideo && (
+          ) : (demoVideo || demoCard) && (
             <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
               <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
-              <span><strong>To film demo.</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
+              <span><strong>{demoVideo ? "To film demo." : "To podgląd."}</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
             </p>
           )}
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">
