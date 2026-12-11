@@ -16,6 +16,7 @@ const NO_TEXT = "Absolutely no text, no letters, no numbers, no writing, no logo
 /** Scenes like the form's pictures (scripts/wizard-art/make.ts), for a wide card. */
 const MOTIF_SCENES: Partial<Record<OrderMotif, string>> = {
   tort: "A festive table by a bright window: a tall elegant cream layered cake with fresh blush and burgundy roses and thin lit gold candles on a gold cake stand, a garland of burgundy, blush pink, cream and gold balloons behind it, warm fairy lights, a glass of champagne.",
+  roze: "A lavish bouquet of deep red roses wrapped in cream paper with a burgundy satin ribbon on a table by a bright window, golden light, warm fairy lights around.",
   balony: "A big lavish bunch of glossy balloons in burgundy, blush pink, cream and gold by a bright window, a few streamers and warm fairy lights, a small cream cake with lit gold candles on a table.",
   niespodzianka: "An elegant cream gift box with a wide burgundy satin ribbon on a table by a bright window, golden light and sparkles rising out of it, roses and warm fairy lights around.",
   choinka: "A cosy Christmas living room by a window with snow outside: a beautifully decorated Christmas tree with warm fairy lights and burgundy and gold baubles, many wrapped presents beneath it.",

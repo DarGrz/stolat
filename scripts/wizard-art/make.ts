@@ -31,6 +31,7 @@ const ART: Record<string, string> = {
   swieta: "A cosy Christmas living room: a decorated Christmas tree with warm lights and burgundy and gold baubles, wrapped presents under it, snow visible through the window.",
   mikolaj: "A red Santa Claus hat and a big sack of wrapped presents by a snowy window, a lantern and fir branches, warm winter evening light, falling snow outside.",
   tort: "A tall elegant celebration cake with cream frosting, fresh flowers and gold details on a cake stand, festive warm lights behind.",
+  roze: "A lavish bouquet of deep red roses wrapped in cream paper with a burgundy satin ribbon, on a table by a bright window, soft warm background.",
   balony: "A big bunch of glossy balloons in burgundy, blush pink, cream and gold floating against a soft warm background, a few streamers.",
   niespodzianka: "An open gift box with golden light and sparkles rising out of it, burgundy ribbon untied beside it, magical warm glow.",
   choinka: "Close-up of a beautifully decorated Christmas tree with warm fairy lights, burgundy and gold baubles and many wrapped presents beneath it.",

@@ -25,7 +25,7 @@ export type RecipientType = (typeof RECIPIENT_TYPES)[number];
 export const CHRISTMAS_MOTIFS = ["choinka", "mikolaj", "trzej_krolowie"] as const;
 export const ENSEMBLE_MOTIFS = ["orkiestra_deta", "orkiestra_gornicza", "gorale", "folk", "akordeon", "kot", "lata80", "lata60", "mikolaj", "trzej_krolowie"] as const;
 export type Ensemble = (typeof ENSEMBLE_MOTIFS)[number];
-export const ORDER_MOTIFS = ["tort", "balony", "niespodzianka", "choinka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
+export const ORDER_MOTIFS = ["tort", "balony", "roze", "niespodzianka", "choinka", "mezczyzna", "kobieta", "duet", "zespol", ...ENSEMBLE_MOTIFS, "wlasny"] as const;
 export type OrderMotif = (typeof ORDER_MOTIFS)[number];
 
 export interface CustomPrompts {

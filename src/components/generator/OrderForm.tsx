@@ -99,7 +99,8 @@ type MotifChoice = { value: OrderMotif; label: string; Icon: ComponentType<SVGPr
 /** What the card and film show; "Postacie" opens the next card with the characters. */
 const motifs: MotifChoice[] = [
   { value: "tort", label: "Tort", Icon: CakeIcon },
-  { value: "balony", label: "Balony", Icon: SparklesIcon },
+  // Red roses instead of balloons for customers (owner's choice, 2026-12-11); "balony" stays for old orders and the panel.
+  { value: "roze", label: "Czerwony bukiet róż", Icon: HeartIcon },
   { value: "niespodzianka", label: "Niespodzianka", Icon: GiftIcon, wide: true },
 ];
 /** December only, free: the tree with gifts and Santa Claus, right among the motifs. */

@@ -60,6 +60,7 @@ function demoFilmFor(motif: string | undefined, christmas: boolean, occasionType
   if (motif === "niespodzianka") return "niespodzianka";
   if (occasionType === "imieniny") return "imieniny";
   if (motif === "balony") return "balony";
+  if (motif === "roze") return "roze";
   if (occasionType === "urodziny" || motif === "tort") return "tort";
   return "choinka";
 }

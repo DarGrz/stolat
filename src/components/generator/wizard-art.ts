@@ -23,7 +23,7 @@ const OCCASION_ART: Record<string, string> = {
 
 const SINGERS = ["mezczyzna", "kobieta", "duet", "zespol"];
 /** Motifs with a picture of their own; other musicians share "muzycy". */
-const MOTIF_ART = new Set(["tort", "balony", "niespodzianka", "choinka", "mikolaj", "lata80", "lata60"]);
+const MOTIF_ART = new Set(["tort", "balony", "roze", "niespodzianka", "choinka", "mikolaj", "lata80", "lata60"]);
 
 function motifArt(motif: string): string | null {
   if (!motif) return null;

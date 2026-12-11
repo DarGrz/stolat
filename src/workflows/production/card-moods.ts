@@ -139,6 +139,7 @@ export interface PhotoCardPeople {
 
 const PHOTO_GIFTS: Partial<Record<OrderMotif, string>> = {
   balony: "a lavish bunch of shiny balloons",
+  roze: "a lavish bouquet of deep red roses",
   niespodzianka: "a beautifully wrapped gift box with a big satin ribbon",
   choinka: "a beautifully wrapped gift box with a big satin ribbon, by a decorated Christmas tree",
 };
