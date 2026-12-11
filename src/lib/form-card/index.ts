@@ -29,6 +29,12 @@ const OCCASION_SCENES: Record<string, string> = {
   inna: "An elegant cream gift box with a wide burgundy ribbon on a table by a bright window, roses, gold confetti and soft glowing bokeh.",
 };
 
+/**
+ * The film's scenes of an order with the default card: the card's colours and mood instead of the
+ * rustic family-album look (wooden tables, knitted blankets, terracotta), and never people.
+ */
+export const FORM_SCENE_LOOK = "Look of this picture, which overrides any colours or props named above: a simple, calm, natural photo with a light, airy feel, like the photos of a tasteful greeting card; soft natural window light with a gentle dreamy glow and a light airy haze, lifted soft highlights and a slightly soft-focus, wistful mood, as on the card; a creamy ivory and warm white palette with only small touches of blush pink, burgundy and soft gold. Restrained and uncluttered: one clear subject, at most a few props, plenty of calm empty space, no piles of flowers, no ribbons everywhere, no lavish table settings, no chandeliers, nothing ornate or luxurious. No people, faces, hands or silhouettes. No text, letters or numbers.";
+
 export interface FormCardScene {
   occasionType: "urodziny" | "imieniny" | "custom";
   customOccasion?: string;
@@ -46,8 +52,14 @@ function occasionScene(s: FormCardScene): string {
 }
 
 /** The picture behind the lettering, without people. */
+/** The chosen gift's scene; "tort" is everyone's default, so other occasions show their own picture. */
+function sceneFor(s: FormCardScene): string {
+  const motif = s.motif === "tort" && s.occasionType !== "urodziny" ? undefined : s.motif;
+  return (motif && MOTIF_SCENES[motif]) || occasionScene(s);
+}
+
 export function formCardBackgroundPrompt(s: FormCardScene): string {
-  const scene = (s.motif && MOTIF_SCENES[s.motif]) || occasionScene(s);
+  const scene = sceneFor(s);
   return `${scene} ${STYLE} Composition (wide 16:9): the main subject sits centred in the upper part of the frame, within the upper 55% of the height; the bottom 40% is a calm, softly out-of-focus creamy ivory tablecloth area with no objects. ${NO_TEXT} No people, no faces, no hands.`;
 }
 
@@ -63,7 +75,7 @@ export interface FormPhotoPeople {
 
 /** "Teledysk z Twoich zdjęć" in the default look: the recipient (and a companion) in the same scene. */
 export function formCardPhotoPrompt(s: FormCardScene, p: FormPhotoPeople): string {
-  const scene = (s.motif && MOTIF_SCENES[s.motif]) || occasionScene(s);
+  const scene = sceneFor(s);
   const noun = p.recipientGender === "female" ? "woman" : "man";
   const recipient = `The ${noun} being celebrated${p.age && p.age >= 18 ? `, about ${p.age}` : ""} is the person in the first reference photo: ${p.likeness}.`;
   const companion = p.companion === "self" ? `the person in the second reference photo (${p.likeness})`

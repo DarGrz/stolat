@@ -63,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -71,8 +71,6 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   expired: boolean;
   /** The film goes on our YouTube channel (the customer agreed): it can be shared with a link. */
   publicFilm: boolean;
-  /** The consent to publish can be given here (none for a film with photos, already given with the concert). */
-  canPublish: boolean;
   /** "dla Janusza" or "dla: Brajan". */
   forWhom: string;
   /** What was ordered, shown above the payment button. */
@@ -122,14 +120,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, seconds }), keepalive: true,
     }).catch(() => {});
   }, [token]);
-  // The consent to publish the film, asked only once the customer hears the clip.
-  const [publish, setPublish] = useState(publicFilm);
-  const togglePublish = (allow: boolean) => {
-    setPublish(allow);
-    void fetch(`/api/orders/${token}/preview-event`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "publish", allow }), keepalive: true,
-    }).then((r) => { if (r.status === 409) setPublish(!allow); }).catch(() => setPublish(!allow));
-  };
+  // The consent to publish the film is no longer asked here (2026-12-11): only the concert gives it.
+  const publish = publicFilm;
   const [version, setVersion] = useState<1 | 2>(previewAltUrl && (fromReminder || chosenVersion === 2) ? 2 : 1);
   /** Switched by the customer: the new version starts playing at once. */
   const [switched, setSwitched] = useState(false);
@@ -294,13 +286,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             </div>
             <span className="min-w-[4.75rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
           </div>
-          {(photoCard || ownCard) && (
-            <figure className="space-y-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL */}
-              <img src={photoCard || ownCard || ""} alt={`Karta ${forWhom}`} className="aspect-video w-full rounded-[18px] object-cover shadow-[0_10px_28px_#5a142640]" />
-              <figcaption className="text-center text-[15px] text-[#38282a]"><strong className="text-[#66102a]">{photoCard ? "Twoja karta ze zdjęcia jest gotowa!" : "Twoja karta do teledysku jest gotowa!"}</strong> W teledysku ożyje.</figcaption>
-            </figure>
-          )}
+          {/* The card is revealed together with the song (in the player), not before it. */}
           <p className="text-[15px] leading-snug text-[#38282a]">
             Za 1–2 minuty usłyszysz tutaj jej początek (strona odświeży się sama). Po odsłuchu odbierzesz całą piosenkę
             z teledyskiem, a pliki przyjdą e-mailem, zwykle w kilka minut.
@@ -320,13 +306,6 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       {/* The summary stands right above the button that places the order with an obligation to pay:
           above "Zapłać" in our form, or above the button to the payment site when there is no form. */}
       {showOffer && (paying || !stripeKey) && orderSummary}
-      {/* The consent to publish: right above the button, once the customer has heard the clip. */}
-      {showOffer && canPublish && previewUrl && (
-        <label className="flex items-start gap-2.5 rounded-xl border border-[#ead2c4] bg-[#fffaf5] px-3.5 py-3 text-sm leading-snug text-[#38282a]">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none accent-[#66102a]" checked={publish} onChange={(e) => togglePublish(e.target.checked)} />
-          <span><b className="text-[#66102a]">Chcę, żeby mój teledysk był dodatkowo udostępniony w mediach społecznościowych StoLatCi.pl (nieobowiązkowe)</b>: cały na YouTube i Facebooku, a jego fragmenty na YouTube, Instagramie, Facebooku i TikToku. W filmie mogą pojawić się imię, dedykacja i inne informacje wpisane w formularzu.</span>
-        </label>
-      )}
       {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
         <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} extraOption={payuOption} />

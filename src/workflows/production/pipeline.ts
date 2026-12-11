@@ -53,7 +53,7 @@ import {
 } from "@/workflows/production/profiles";
 import sharp from "sharp";
 import { PRICES, addCost } from "@/lib/costs";
-import { formCardBackgroundPrompt, formCardPhotoPrompt, type FormCardText } from "@/lib/form-card";
+import { FORM_SCENE_LOOK, formCardBackgroundPrompt, formCardPhotoPrompt, type FormCardText } from "@/lib/form-card";
 import { generateImageWithGemini } from "@/services/visuals/visual-service";
 import { commentOnYouTubeVideo, uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
@@ -893,9 +893,11 @@ async function workerFeatures(): Promise<{ storyScenes?: boolean; performerEntra
 async function produceStoryScene(order: OrderRecord, role: SceneRole, orientation: Orientation, cfg: AiConfig): Promise<Buffer> {
   const step = orientation === "vertical" ? "scene-9x16" : "scene";
   // People switched off for scenes: places and objects only, no performers either. A photo card's
-  // film too: an invented "recipient" in the scenes would not look like the real one.
-  if (!cfg.production.scenePeople || order.photo) {
-    const res = await generateSceneImage(cfg, buildScenePrompt(cfg, {
+  // film too: an invented "recipient" in the scenes would not look like the real one. The default
+  // card's film: no people either, in the card's colours.
+  const formLook = order.cardLook === "form";
+  if (!cfg.production.scenePeople || order.photo || formLook) {
+    const scene = buildScenePrompt(cfg, {
       role,
       seed: `${order.id}:${orientation}:${role}`,
       recipientType: resolveRecipientType(order.recipientType, order.recipientName),
@@ -905,7 +907,8 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
       orientation,
       lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,
       forceNoPeople: true,
-    }), orientation);
+    });
+    const res = await generateSceneImage(cfg, formLook ? `${scene} ${FORM_SCENE_LOOK}` : scene, orientation);
     logUsage(order, step, res.usage);
     return res.image;
   }

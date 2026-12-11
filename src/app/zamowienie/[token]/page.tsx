@@ -121,7 +121,6 @@ export default async function OrderStatusPage({
           && (Boolean(order.musicJob || order.songPreview?.startedAt) || placedWithin(order.createdAt, 10 * 60 * 1000)),
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
-        canPublish: !order.photo && !order.concert,
         demoVideo: demoVideoFor(order.motif?.kind, order.mood),
         // "Karta ze zdjęcia": the customer's own card instead of the demo film (being made: shown when ready).
         photoCard: order.assets?.photoCard ? await signedStorageUrl(order.assets.photoCard, 60 * 60 * 24).catch(() => null) : null,

@@ -455,3 +455,9 @@ html.slc-wizard-lock, html.slc-wizard-lock body { overflow: hidden; overscroll-b
 
 /* Consents in the wizard: small print, not body text. */
 .song-form.sheet-form .consent, .song-form.sheet-form .consent span { font-size: 12.5px; line-height: 1.4; }
+/* Summary: "Dodaj teledysk z Twoich zdjęć" (customers; the gift step is gone). */
+.wizard .photo-addon { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid #c9637f; background: linear-gradient(150deg,#fde3ec,#f7c6d6 55%,#efb0c4); color: var(--wine); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 2px 6px #6835141c; }
+.wizard .photo-addon > svg { flex: none; width: 28px; height: 28px; }
+.wizard .photo-addon b { display: block; font-size: 16px; }
+.wizard .photo-addon span small { display: block; margin-top: 2px; font-size: 13px; color: #6b2a3a; }
+.wizard .photo-addon:focus-visible { outline: 3px solid var(--gold); }

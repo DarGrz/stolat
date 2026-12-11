@@ -150,6 +150,12 @@ const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Styl kartki", "Motyw
 const SUMMARY = STEPS.length - 1;
 /** "Styl kartki" (step 4): only in the admin panel; customers get the default card and a mood picked from the occasion. */
 const STYLE_STEP = 4;
+/**
+ * "Prezent" (step 5): only in the admin panel. Customers go from the dedication to the summary (the
+ * card's picture comes from the occasion); "Teledysk z Twoich zdjęć" is a tile in the summary that
+ * opens the same photo card here.
+ */
+const MOTIF_STEP = 5;
 
 /**
  * "Teledysk z Twoich zdjęć" (photo card): the gift on the card comes with the occasion — a cake for
@@ -356,7 +362,14 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     if (editing) {
       setEditing(false);
       go(SUMMARY);
-    } else go(christmasPick && step === 3 ? SUMMARY : !admin && step + 1 === STYLE_STEP ? STYLE_STEP + 1 : step + 1);
+    } else go(christmasPick && step === 3 ? SUMMARY : !admin && step === 3 ? SUMMARY : step + 1);
+  };
+  /** Customers: "Teledysk z Twoich zdjęć" from the summary, back to it when done or skipped. */
+  const openPhoto = () => {
+    setEditing(true);
+    setDir("from-right");
+    setSubCard("photo");
+    go(MOTIF_STEP);
   };
   const edit = (to: number) => {
     setEditing(true);
@@ -447,17 +460,19 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
   // Customers never see "Styl kartki": the bar and "Krok x z y" count without it.
-  const shownSteps = admin ? STEPS : STEPS.filter((_, i) => i !== STYLE_STEP);
-  const shownStep = !admin && step > STYLE_STEP ? step - 1 : step;
-  const progress = <div className="wizard-progress" aria-label={`Krok ${shownStep + 1} z ${shownSteps.length}: ${STEPS[step]}`}>
+  const shownSteps = admin ? STEPS : STEPS.filter((_, i) => i !== STYLE_STEP && i !== MOTIF_STEP);
+  // The photo card (step 5) is opened from the summary: counted as the summary.
+  const shownStep = admin ? step : step >= STYLE_STEP ? shownSteps.length - 1 : step;
+  const progress = <div className="wizard-progress" aria-label={`Krok ${shownStep + 1} z ${shownSteps.length}: ${shownSteps[shownStep]}`}>
     {shownSteps.map((s, i) => <span key={s} className={i <= shownStep ? "done" : undefined} />)}
   </div>;
   const canGoBack = step > 0 || editing;
   function back() {
     // From the singers or musicians card, back to the gifts first.
-    if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
+    if (step === 5 && subCard && admin) { setDir("from-left"); setSubCard(""); return; }
     setEditing(false);
-    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : !admin && step - 1 === STYLE_STEP ? STYLE_STEP - 1 : step - 1);
+    if (!admin && step === MOTIF_STEP) { setSubCard(""); go(SUMMARY); return; }
+    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : !admin && step === SUMMARY ? 3 : step - 1);
   }
 
   const body = <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
@@ -603,7 +618,9 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
       {step === 5 && subCard === "photo" && <PhotoStep value={photo} onChange={(v) => { setPhoto(v); setError(""); }}
         name={shownName} genitive={known?.genitive ?? shownName} female={female}
-        onSkip={() => { setPhoto(NO_PHOTO); setDir("from-left"); setSubCard(""); }} />}
+        onSkip={() => { setPhoto(NO_PHOTO); setDir("from-left"); setSubCard(""); if (!admin) { setEditing(false); go(SUMMARY); } }}
+        skipLabel={admin ? undefined : "Wróć do podsumowania"} invented={admin}
+        sender={/^\p{L}{2,}$/u.test(sender.trim()) ? capitalizeName(sender.trim()) : undefined} />}
       {step === 5 && subCard === "photo" && error && <p role="alert">{error}</p>}
 
       {step === SUMMARY && <>
@@ -616,10 +633,16 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
           {admin && <Row label="Styl kartki" value={christmasPick ? "Świąteczna" : moodText} onEdit={() => edit(STYLE_STEP)} />}
-          <Row label="Prezent" value={withPhoto
+          {!admin && withPhoto && <Row label="Dodatek" value={<>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>} onEdit={openPhoto} />}
+          {admin && <Row label="Prezent" value={withPhoto
             ? <>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>
-            : isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
+            : isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />}
         </dl>
+        {!admin && photoOffered && !withPhoto && !christmasPick && <button type="button" className="photo-addon" onClick={openPhoto}>
+          <CameraIcon />
+          <span><b>Dodaj teledysk z Twoich zdjęć</b><small>Twarz {known?.genitive ?? shownName} na kartce i w teledysku · +{formatPricePln(PHOTO_EXTRA_GROSZE)}</small></span>
+          <small className="motif-extra">Nowość</small>
+        </button>}
         {admin && audioOnly ? <p className="order-note">Powstanie sama piosenka (tekst i muzyka w zapisanym stylu), bez kartki i teledysku. MP3 pobierzesz z listy poniżej, nic nie jest publikowane ani wysyłane.</p>
         : admin ? <><label>E-mail do wysyłki filmu
           <input type="email" maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)}
@@ -630,8 +653,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           : <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>}
         </> : <>
         <div className="order-product">
-          <p><b>Klip premium z dedykacją</b>: elegancki teledysk z piosenką, której tekst, muzykę i wokal tworzymy {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, plik wideo MP4 (Full HD) i MP3, na e-mail zwykle w kilka minut po płatności (najpóźniej 48 h).</p>
-          <p className="order-note">Najpierw posłuchasz początku swojej piosenki, a pod nim zobaczysz cenę i płatność (BLIK, szybki przelew, karta, Google Pay lub Apple Pay). Bez subskrypcji i ukrytych opłat.</p>
+          <p><b>Klip premium z dedykacją</b>: teledysk z piosenką {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, na e-mail kilka minut po płatności. Najpierw posłuchasz początku piosenki, potem zapłacisz BLIK-iem, przelewem, kartą, Google Pay lub Apple Pay. Bez subskrypcji.</p>
         </div>
         {withPhoto ? <p className="order-note">Teledysk ze zdjęciem otrzymasz tylko Ty – nie publikujemy go w mediach społecznościowych.</p> : <>
         {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" ? " unavailable" : ""}`}>
@@ -656,7 +678,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           <button type="button" className="keep" onClick={() => setEmailKept(email.trim())}>Nie, adres jest dobry</button>
         </div>}
         <label className="consent"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>Akceptuję <Link href="/regulamin" target="_blank">regulamin</Link> i <Link href="/polityka-prywatnosci" target="_blank">politykę prywatności</Link>. Proszę o realizację od razu po płatności i przyjmuję do wiadomości, że tracę wtedy prawo odstąpienia. *</span></label>
-        <label className="consent"><input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} /><span>Chcę dostawać e-mailem nowości i okazje StoLatCi.pl (nieobowiązkowe).</span></label>
+        <label className="consent"><input type="checkbox" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} /><span>Chcę dostawać mailem przypomnienie o zamówieniu oraz informacje o okazjach i nowościach (opcjonalnie).</span></label>
         </>}
         {!admin && cookiesUndecided && <label className="consent"><input type="checkbox" checked={adsConsent} onChange={(e) => setAdsConsent(e.target.checked)} /><span>Zgadzam się na cookies analityczne i marketingowe: Facebook i Google zmierzą, że reklama przyprowadziła mnie do StoLatCi.pl (<Link href="/polityka-prywatnosci#cookies" target="_blank">więcej</Link>). Nieobowiązkowe, pomaga nam mniej wydawać na reklamy.</span></label>}
         {error && <p role="alert">{error}</p>}
@@ -666,7 +688,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
   if (sheet) {
     // The picture: the gift motif once chosen, before that the occasion; the dedication laid over it.
-    const art = wizardArt({ step, motifStep: 5, occasion, customOccasion: customOccasion.trim(), motif, christmasPick, characters: subCard !== "" });
+    const art = wizardArt({ step, motifStep: 5, occasion, customOccasion: customOccasion.trim(), motif, christmasPick, characters: subCard === "characters" || subCard === "styles" });
     const forWhom = known ? `dla ${known.genitive}` : shownName ? `dla: ${shownName}` : recipientType ? `dla ${RECIPIENT_GENITIVE[recipientType]}` : "";
     const ageNumber = Number(age);
     const motifText = isCharacter(motif) ? ENSEMBLES[motif as Ensemble]?.label ?? characters.find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
@@ -674,7 +696,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     return <form ref={formRef} className="song-form wizard sheet-form" onSubmit={submit} data-step={step}>
       <div className="sw-top">
         <button type="button" className="sw-icon" onClick={back} disabled={!canGoBack} aria-label={editing ? "Wróć do podsumowania" : "Wstecz"}><ArrowLeftIcon /></button>
-        <div className="sw-stage">{progress}<p>Krok {shownStep + 1} z {shownSteps.length} · {STEPS[step]}</p></div>
+        <div className="sw-stage">{progress}<p>Krok {shownStep + 1} z {shownSteps.length} · {shownSteps[shownStep]}</p></div>
         <button type="button" className="sw-icon" onClick={onClose} aria-label="Zamknij kreator (wybory zostaną zapamiętane)"><XMarkIcon /></button>
       </div>
       <div className="sw-visual" data-mood={mood || undefined} aria-hidden="true">
