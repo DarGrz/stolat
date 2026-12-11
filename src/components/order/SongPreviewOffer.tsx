@@ -63,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -71,6 +71,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   expired: boolean;
   /** The film goes on our YouTube channel (the customer agreed): it can be shared with a link. */
   publicFilm: boolean;
+  /** The consent to publish can be given here (none for a film with photos, already given with the concert). */
+  canPublish: boolean;
   /** "dla Janusza" or "dla: Brajan". */
   forWhom: string;
   /** What was ordered, shown above the payment button. */
@@ -120,8 +122,14 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, seconds }), keepalive: true,
     }).catch(() => {});
   }, [token]);
-  // The consent to publish the film is no longer asked here (2026-12-11): only the concert gives it.
-  const publish = publicFilm;
+  // The consent to publish the film: one small checkbox, asked only once the customer hears the clip.
+  const [publish, setPublish] = useState(publicFilm);
+  const togglePublish = (allow: boolean) => {
+    setPublish(allow);
+    void fetch(`/api/orders/${token}/preview-event`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "publish", allow }), keepalive: true,
+    }).then((r) => { if (r.status === 409) setPublish(!allow); }).catch(() => setPublish(!allow));
+  };
   const [version, setVersion] = useState<1 | 2>(previewAltUrl && (fromReminder || chosenVersion === 2) ? 2 : 1);
   /** Switched by the customer: the new version starts playing at once. */
   const [switched, setSwitched] = useState(false);
@@ -158,7 +166,9 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       <span aria-hidden="true" className="text-lg text-[#66102a] transition-transform group-hover:translate-x-0.5">→</span>
     </a>
   ) : null;
-  const waiting = !expired && !previewUrl && preparing;
+  // The card is revealed together with the song: a ready song waits (still "recording") until its card is drawn.
+  const cardPending = Boolean(photoCardPending || ownCardPending);
+  const waiting = !expired && preparing && (!previewUrl || cardPending);
   const [now, setNow] = useState(startedAt);
 
   useEffect(() => {
@@ -170,8 +180,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // Every 3 s while recording (6 s after): the clip is ready or won't come, or the order was paid (e.g. back
   // from the payment page with the browser's back button): show the page again with it.
   useEffect(() => pollOrderStatus(token, (s) => {
-    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped)) || ((photoCardPending || ownCardPending) && s.photoCardReady)) router.refresh();
-  }, waiting || photoCardPending || ownCardPending ? 3000 : 6000), [token, router, waiting, photoCardPending, ownCardPending]);
+    if (s.paymentStatus !== "pending" || (waiting && (s.previewSkipped || (s.previewReady && (!cardPending || s.photoCardReady)))) || ((photoCardPending || ownCardPending) && s.photoCardReady)) router.refresh();
+  }, waiting || photoCardPending || ownCardPending ? 3000 : 6000), [token, router, waiting, cardPending, photoCardPending, ownCardPending]);
 
   // The customer hears their song first and sees the price under it. Without a clip (none is
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
@@ -227,7 +237,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
 
   return (
     <section id="odsluch" aria-labelledby="odsluch-title" className="scroll-mt-4 space-y-4 sm:rounded-2xl sm:border-2 sm:border-[#d6a35c] sm:bg-[#fffaf5] sm:p-6">
-      {previewUrl ? (
+      {previewUrl && !waiting ? (
         <>
           <div>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
@@ -306,6 +316,12 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       {/* The summary stands right above the button that places the order with an obligation to pay:
           above "Zapłać" in our form, or above the button to the payment site when there is no form. */}
       {showOffer && (paying || !stripeKey) && orderSummary}
+      {showOffer && canPublish && previewUrl && !waiting && (
+        <label className="flex items-start gap-2 text-[13px] leading-snug text-[#6a5459]">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none accent-[#66102a]" checked={publish} onChange={(e) => togglePublish(e.target.checked)} />
+          <span>Zaznacz, jeśli chcesz, żeby życzenia pojawiły się na naszym YouTube i Facebooku (fragmenty także na Instagramie i TikToku).</span>
+        </label>
+      )}
       {!showOffer ? null : stripeKey && paying && !payError ? (
         // The payment form right here: no jump to a payment site.
         <StripeEmbeddedPayment publishableKey={stripeKey} token={token} payLabel="Zapłać" onError={onPayError} extraOption={payuOption} />
