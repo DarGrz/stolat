@@ -116,6 +116,33 @@ export const MOOD_MUSIC: Record<string, string> = {
 };
 
 /**
+ * A moving customer song (mood "wzruszajaca"): a cinematic ballad sung by a woman, instead of the fixed
+ * duet (owner's choice, 2026-12-11). Each section gets its own vocal direction (balladSectionTags).
+ */
+export const MOVING_BALLAD = "Cinematic pop ballad, gentle acoustic guitar, emotional piano, lush strings, warm bass, subtle organic drums and soft choir; polished, warm, organic radio mix; 92 BPM, gentle verses opening into grand choruses and an emotional crescendo; warm intimate female lead with a wide climbing range, high notes, layered three-part harmonies and call-and-response backing vocals. Crystal clear native Polish pronunciation.";
+
+/** The vocal direction of each section of a moving ballad, in the order the sections come. */
+export function balladSectionTags(lyrics: string): string {
+  let chorus = 0;
+  let afterBridge = false;
+  const tagged = lyrics.replace(/^\[([^\]\n]+)\]/gm, (header, name: string) => {
+    const n = name.trim().toLowerCase();
+    if (n === "final chorus") return "[Final Chorus - Powerful Full Choir, Rich Harmonies]";
+    if (n === "chorus") {
+      chorus++;
+      if (afterBridge) return "[Chorus - Powerful Full Choir, Rich Harmonies]";
+      return chorus === 1 ? "[Chorus - Emotional Lead Vocal, Layered Backing Vocals]" : "[Chorus - Rich Three-Part Vocal Harmonies]";
+    }
+    if (n === "verse 1") return "[Verse 1 - Intimate Female Vocal]";
+    if (n.startsWith("verse")) return `[${name.trim()} - Soft Emotional Vocal]`;
+    if (n === "bridge") { afterBridge = true; return "[Bridge - Emotional Build-Up, Angelic Backing Vocals]"; }
+    if (n === "outro") return "[Outro - Soft Choir, Gentle Piano]";
+    return header;
+  });
+  return /^\[Outro/m.test(tagged) ? tagged : `${tagged.trimEnd()}\n\n[Outro - Soft Choir, Gentle Piano]`;
+}
+
+/**
  * A woman always sings low (owner's choice from samples, 2026-12-08): a deep contralto, added after the
  * configured female voice, with high voices excluded. Not for a character's own voice (e.g. Santa).
  */
