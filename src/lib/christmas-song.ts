@@ -1,17 +1,16 @@
-import { CHRISTMAS_MOTIFS, type OrderRecord } from "@/types/order";
+import type { OrderRecord } from "@/types/order";
 
-/** "Święta", "Boże Narodzenie", "Wigilia", "Gwiazdka" typed or picked as the occasion. */
-const CHRISTMAS_OCCASION = /święt|swiet|boże narodzenie|boze narodzenie|wigili|gwiazdk/i;
+/** "Święta", "Mikołajki", "Boże Narodzenie", "Wigilia", "Gwiazdka" typed or picked as the occasion. */
+const CHRISTMAS_OCCASION = /święt|swiet|mikołajk|mikolajk|boże narodzenie|boze narodzenie|wigili|gwiazdk/i;
 
 /**
- * A Christmas song (sleigh bells, choir, festive arrangement): the occasion is Christmas, or a
- * Christmas motif (tree, Santa, the Three Kings) was picked for any occasion but a birthday or
- * a name day, which keep their usual song.
+ * A Christmas song (sleigh bells, choir, festive arrangement) only when the occasion is Christmas
+ * (the "Święta" or "Mikołaj" tile, or typed). A Christmas tree, Santa or the Three Kings picked
+ * for another occasion only change the card: the song keeps that occasion's style.
  */
-export function isChristmasSong(order: Pick<OrderRecord, "occasionType" | "customOccasion" | "motif">): boolean {
-  if (order.occasionType === "urodziny" || order.occasionType === "imieniny") return false;
-  if (order.customOccasion && CHRISTMAS_OCCASION.test(order.customOccasion)) return true;
-  return (CHRISTMAS_MOTIFS as readonly string[]).includes(order.motif?.kind ?? "");
+export function isChristmasSong(order: Pick<OrderRecord, "occasionType" | "customOccasion"> & Partial<Pick<OrderRecord, "motif">>): boolean {
+  if (order.occasionType !== "custom") return false;
+  return !!order.customOccasion && CHRISTMAS_OCCASION.test(order.customOccasion);
 }
 
 /** The genre of a Christmas song (replaces the usual pop genre and groove). */
