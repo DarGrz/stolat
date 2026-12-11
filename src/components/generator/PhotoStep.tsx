@@ -131,25 +131,17 @@ function PhotoUpload({ pick, onPick, who, button }: { pick?: PhotoPick; onPick: 
  * the form. No price here (it shows in the summary); the customer adds the recipient's photo,
  * then chooses who is next to them.
  */
-export function PhotoStep({ value, onChange, name, genitive, female, onSkip, skipLabel = "Wróć do prezentów", sender, invented = false }: {
+export function PhotoStep({ value, onChange, name, genitive, female, onSkip }: {
   value: PhotoChoice; onChange: (v: PhotoChoice) => void;
   /** "Ania"; "Ani". */
   name: string; genitive: string; female: boolean;
   onSkip: () => void;
-  /** The link back ("Wróć do podsumowania" when opened from the summary). */
-  skipLabel?: string;
-  /** The sender's single first name ("Paweł"): their tile says it instead of "Ty". */
-  sender?: string;
-  /** An invented beautiful woman or handsome man next to them (admin panel only, from 2026-12-11). */
-  invented?: boolean;
 }) {
   const set = (patch: Partial<PhotoChoice>) => onChange({ ...value, ...patch });
   const companions: Array<{ value: PhotoCompanion; label: string; Icon: typeof UserIcon }> = [
-    { value: "self", label: `${sender || "Ty"} – dodaj swoje zdjęcie`, Icon: UserPlusIcon },
-    ...(invented ? [
-      { value: "woman" as const, label: "Piękna kobieta", Icon: HeartIcon },
-      { value: "man" as const, label: "Przystojny mężczyzna", Icon: UserIcon },
-    ] : []),
+    { value: "self", label: "Ty – dodaj swoje zdjęcie", Icon: UserPlusIcon },
+    { value: "woman", label: "Piękna kobieta", Icon: HeartIcon },
+    { value: "man", label: "Przystojny mężczyzna", Icon: UserIcon },
     { value: "none", label: `Nikt, tylko ${name}`, Icon: CameraIcon },
   ];
   const ready = photoComplete(value);
@@ -172,6 +164,6 @@ export function PhotoStep({ value, onChange, name, genitive, female, onSkip, ski
     {!value.recipient && <p className="photo-hint">Najlepiej zdjęcie, na którym dobrze widać twarz. Tylko osoby dorosłe.</p>}
     {value.recipient
       ? <button className="wine-button step-button" disabled={!ready}>Dalej</button>
-      : <button type="button" className="photo-skip" onClick={onSkip}>{skipLabel}</button>}
+      : <button type="button" className="photo-skip" onClick={onSkip}>Wróć do prezentów</button>}
   </fieldset>;
 }

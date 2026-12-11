@@ -49,9 +49,7 @@ import {
   SCENE_MAX_AGE,
   shortCardWish,
   selectPerformance,
-  movingBallad,
   CLASSIC_POP,
-  balladSectionTags,
   type CardDedication,
 } from "@/workflows/production/profiles";
 import sharp from "sharp";
@@ -342,17 +340,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     }
     await persist(order);
   }
-  // Customer songs by the chosen mood (owner's choice, 2026-12-11; admin films and free songs keep their own):
-  // - wesoła: the config's style (acoustic pop) sung solo by the opposite sex of the recipient (a man
-  //   for a woman, a woman for a man), Christmas doesn't change it;
-  // - wzruszająca: a cinematic ballad, sung by the one whose words they are (movingBallad);
-  // - zabawna, uroczysta: as before, the 80s/90s pop sung solo with the mood's tempo (CLASSIC_POP).
-  const customerSong = !order.createdByAdmin && !order.performance && !order.freeSong;
-  const ballad = customerSong && order.mood === "wzruszajaca";
-  const classic = customerSong && (order.mood === "zabawna" || order.mood === "uroczysta");
-  const upbeat = customerSong && !ballad && !classic;
-  const performance: OrderRecord["performance"] = ballad ? { kind: "solo", lead: profile.vocal }
-    : upbeat ? { kind: "solo", lead: profile.vocal } : order.performance;
+  const performance = order.performance;
   const perspective = performance?.kind === "duet"
     ? fill(cfg.lyrics.duetPerspective, { perspective: profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "") })
     : profile.perspective;
@@ -454,27 +442,17 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   const voice = order.freeSong && !performance
     ? { kind: order.freeSong.voice === "duet" ? "duet" as const : "solo" as const, lead: order.freeSong.voice === "male" ? "male" as const : "female" as const }
     : performance;
-  const g = order.occasionType === "custom" && !order.customOccasion;
-  const music = upbeat
-    ? {
-      // The owner's sample voice (2026-12-11), not the low contralto: a wide range up to top notes.
-      style: `${cfg.music.vocalsStart} ${g ? cfg.music.baseGeneral : cfg.music.base} ${cfg.music.groove} Warm expressive ${profile.vocal} lead vocal only, natural tone, wide range climbing into top notes, stacked harmonies on the hooks.`,
-      exclude: [profile.vocal === "male" ? cfg.music.excludeFemaleVocals : cfg.music.excludeMaleVocals, cfg.music.excludeIntro, cfg.music.excludeGenres, cfg.music.excludeQuality].join(", "),
-    }
-    : ballad
-    ? {
-      style: `${cfg.music.vocalsStart} ${movingBallad(profile.vocal)}`,
-      // The bridge builds up on purpose: only the intro exclusions, without "build-up".
-      exclude: [cfg.music.excludeIntro.split(/,\s*/).filter((x) => x !== "build-up").join(", "), cfg.music.excludeGenres, cfg.music.excludeQuality].join(", "),
-    }
-    : buildMusicStyle(classic ? { ...cfg, music: { ...cfg.music, ...CLASSIC_POP } } : cfg, profile, g, voice, order.customPrompts?.music,
-      !order.freeSong && isChristmasSong(order), order.mood);
+  // Customer songs: the music of 10.12 (config v12 = v15: warm 80s/90s Polish pop, 124 BPM, the mood's
+  // tempo), whatever config is active (owner's choice, 2026-12-11 evening); admin films keep the config's.
+  const customerSong = !order.createdByAdmin && !order.performance && !order.freeSong;
+  const musicCfg = customerSong ? { ...cfg, music: { ...cfg.music, ...CLASSIC_POP } } : cfg;
+  const music = buildMusicStyle(musicCfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music, !order.freeSong && isChristmasSong(order), order.mood);
   const lyrics = order.lyricsResult;
   const request: MusicSubmitInput = {
     orderId: order.id,
     title: lyrics.title,
     // A duet: who sings what, so the chorus (shown with moving lips) is sung by both.
-    lyrics: ballad ? balladSectionTags(lyrics.lyrics, profile.vocal) : voice?.kind === "duet" ? duetVocalTags(lyrics.lyrics, voice.lead) : lyrics.lyrics,
+    lyrics: voice?.kind === "duet" ? duetVocalTags(lyrics.lyrics, voice.lead) : lyrics.lyrics,
     musicPrompt: music.style,
     excludeStyles: music.exclude,
     model: cfg.models.music,
