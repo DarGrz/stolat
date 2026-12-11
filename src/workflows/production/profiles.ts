@@ -116,13 +116,16 @@ export const MOOD_MUSIC: Record<string, string> = {
 };
 
 /**
- * A moving customer song (mood "wzruszajaca"): a cinematic ballad sung by a woman, instead of the fixed
- * duet (owner's choice, 2026-12-11). Each section gets its own vocal direction (balladSectionTags).
+ * A moving customer song (mood "wzruszajaca"): a cinematic ballad instead of the fixed duet (owner's
+ * choice, 2026-12-11), sung by the one whose words they are (the profile's singer: a husband to his
+ * wife, a wife to her husband). Each section gets its own vocal direction (balladSectionTags).
  */
-export const MOVING_BALLAD = "Cinematic pop ballad, gentle acoustic guitar, emotional piano, lush strings, warm bass, subtle organic drums and soft choir; polished, warm, organic radio mix; 92 BPM, gentle verses opening into grand choruses and an emotional crescendo; warm intimate female lead with a wide climbing range, high notes, layered three-part harmonies and call-and-response backing vocals. Crystal clear native Polish pronunciation.";
+export function movingBallad(lead: "male" | "female"): string {
+  return `Cinematic pop ballad, gentle acoustic guitar, emotional piano, lush strings, warm bass, subtle organic drums and soft choir; polished, warm, organic radio mix; 92 BPM, gentle verses opening into grand choruses and an emotional crescendo; warm intimate ${lead} lead with a wide climbing range, high notes, layered three-part harmonies and call-and-response backing vocals. Crystal clear native Polish pronunciation.`;
+}
 
 /** The vocal direction of each section of a moving ballad, in the order the sections come. */
-export function balladSectionTags(lyrics: string): string {
+export function balladSectionTags(lyrics: string, lead: "male" | "female" = "female"): string {
   let chorus = 0;
   let afterBridge = false;
   const tagged = lyrics.replace(/^\[([^\]\n]+)\]/gm, (header, name: string) => {
@@ -133,7 +136,7 @@ export function balladSectionTags(lyrics: string): string {
       if (afterBridge) return "[Chorus - Powerful Full Choir, Rich Harmonies]";
       return chorus === 1 ? "[Chorus - Emotional Lead Vocal, Layered Backing Vocals]" : "[Chorus - Rich Three-Part Vocal Harmonies]";
     }
-    if (n === "verse 1") return "[Verse 1 - Intimate Female Vocal]";
+    if (n === "verse 1") return `[Verse 1 - Intimate ${lead === "male" ? "Male" : "Female"} Vocal]`;
     if (n.startsWith("verse")) return `[${name.trim()} - Soft Emotional Vocal]`;
     if (n === "bridge") { afterBridge = true; return "[Bridge - Emotional Build-Up, Angelic Backing Vocals]"; }
     if (n === "outro") return "[Outro - Soft Choir, Gentle Piano]";

@@ -49,7 +49,7 @@ import {
   SCENE_MAX_AGE,
   shortCardWish,
   selectPerformance,
-  MOVING_BALLAD,
+  movingBallad,
   balladSectionTags,
   type CardDedication,
 } from "@/workflows/production/profiles";
@@ -344,9 +344,9 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
   // Every customer song is a man-and-woman duet in one fixed style (owner's choice, 2026-12-11): the
   // mood and Christmas no longer change the music. Admin films and free songs keep their own choice.
   const fixedDuet = !order.createdByAdmin && !order.performance && !order.freeSong;
-  // A moving song is a cinematic ballad sung by a woman instead (MOVING_BALLAD).
+  // A moving song is a cinematic ballad instead, sung by the one whose words they are (movingBallad).
   const ballad = fixedDuet && order.mood === "wzruszajaca";
-  const performance: OrderRecord["performance"] = ballad ? { kind: "solo", lead: "female" }
+  const performance: OrderRecord["performance"] = ballad ? { kind: "solo", lead: profile.vocal }
     : fixedDuet ? { kind: "duet", lead: profile.vocal } : order.performance;
   const perspective = performance?.kind === "duet"
     ? fill(cfg.lyrics.duetPerspective, { perspective: profile.perspective.replace(/^Śpiewa (?:mężczyzna|kobieta)[^.]*\.\s*/, "") })
@@ -451,7 +451,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     : performance;
   const music = ballad
     ? {
-      style: `${cfg.music.vocalsStart} ${MOVING_BALLAD}`,
+      style: `${cfg.music.vocalsStart} ${movingBallad(profile.vocal)}`,
       // The bridge builds up on purpose: only the intro exclusions, without "build-up".
       exclude: [cfg.music.excludeIntro.split(/,\s*/).filter((x) => x !== "build-up").join(", "), cfg.music.excludeGenres, cfg.music.excludeQuality].join(", "),
     }
@@ -462,7 +462,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     orderId: order.id,
     title: lyrics.title,
     // A duet: who sings what, so the chorus (shown with moving lips) is sung by both.
-    lyrics: ballad ? balladSectionTags(lyrics.lyrics) : voice?.kind === "duet" ? duetVocalTags(lyrics.lyrics, voice.lead) : lyrics.lyrics,
+    lyrics: ballad ? balladSectionTags(lyrics.lyrics, profile.vocal) : voice?.kind === "duet" ? duetVocalTags(lyrics.lyrics, voice.lead) : lyrics.lyrics,
     musicPrompt: music.style,
     excludeStyles: music.exclude,
     model: cfg.models.music,

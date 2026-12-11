@@ -17,4 +17,8 @@ describe("balladSectionTags", () => {
       "[Outro - Soft Choir, Gentle Piano]",
     ]);
   });
+
+  it("names the man's voice when a man sings", () => {
+    expect(balladSectionTags("[Verse 1]\nb", "male")).toContain("[Verse 1 - Intimate Male Vocal]");
+  });
 });
