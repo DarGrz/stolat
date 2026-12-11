@@ -88,10 +88,10 @@ const recipients: Array<{ type: RecipientChoice; label: string; question: string
  * with the production generator on 2026-12-11.
  */
 const moods = [
-  { value: "wesola", label: "Wesoła", style: "Złota" },
-  { value: "zabawna", label: "Zabawna", style: "Kolorowa" },
-  { value: "wzruszajaca", label: "Wzruszająca", style: "Nastrojowa" },
-  { value: "uroczysta", label: "Uroczysta", style: "Elegancka" },
+  { value: "wesola", label: "Wesoła" },
+  { value: "zabawna", label: "Zabawna" },
+  { value: "wzruszajaca", label: "Wzruszająca" },
+  { value: "uroczysta", label: "Uroczysta" },
 ] as const;
 
 /** A tapped choice lights up for LIT_MS, then the card fades out (LEAVE_MS) and the next one slides in. */
@@ -439,7 +439,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
   const occasionText = occasion === "Inna okazja" ? customOccasion.trim() || "Inna okazja" : occasionName || "Bez okazji";
   const recipientText = recipients.find((r) => r.type === recipientType)?.label ?? "";
-  const moodText = moods.find((m) => m.value === mood)?.style ?? "Złota";
+  const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
   const progress = <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
@@ -523,8 +523,8 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           {moods.map((m) => <button type="button" key={m.value} aria-pressed={mood === m.value}
             onClick={() => pick(() => setMood(m.value))}>
             <span>
-              <Image src={`/images/kreator/styl-${m.value}.webp`} alt={`Kartka w stylu: ${m.style.toLowerCase()}`} width={640} height={360} sizes="(min-width: 700px) 240px, 45vw" />
-              {m.style}{admin && <small className="motif-extra">{m.label}</small>}
+              <Image src={`/images/kreator/styl-${m.value}.webp`} alt={`Kartka: ${m.label.toLowerCase()}`} width={640} height={360} sizes="(min-width: 700px) 240px, 45vw" />
+              {m.label}
             </span>
           </button>)}
         </div>
