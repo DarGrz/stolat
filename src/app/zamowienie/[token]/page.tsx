@@ -128,7 +128,8 @@ export default async function OrderStatusPage({
         photoCardPending: Boolean(order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped
           && placedWithin(order.createdAt, 15 * 60 * 1000)),
         // The customer's own card (no photo): shown still instead of the demo film once drawn.
-        ownCard: order.assets?.previewCard ? await signedStorageUrl(order.assets.previewCard, 60 * 60 * 24).catch(() => null) : null,
+        // Off (OWN_CARD_BEFORE_PAYMENT): orders whose card was already drawn show the demo clip too.
+        ownCard: OWN_CARD_BEFORE_PAYMENT && order.assets?.previewCard ? await signedStorageUrl(order.assets.previewCard, 60 * 60 * 24).catch(() => null) : null,
         ownCardPending: Boolean(OWN_CARD_BEFORE_PAYMENT && !order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped
           && placedWithin(order.createdAt, 15 * 60 * 1000)),
         perks: PERK_VARIANTS[perksVariantFor(order.id)].perks,
