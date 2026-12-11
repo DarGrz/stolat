@@ -42,7 +42,9 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
     hideTimer.current = setTimeout(() => setControls(false), 2500);
   }, []);
   useEffect(() => () => { if (hideTimer.current) clearTimeout(hideTimer.current); }, []);
-  const shown = controls || !playing;
+  /** A mouse over the player: the controls show while it is there and go when it leaves. */
+  const [hover, setHover] = useState(false);
+  const shown = controls || hover || !playing;
 
   /**
    * Full screen: the player fills the window (works everywhere, iPhone too) and asks the browser for
@@ -159,9 +161,11 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
 
   return (
     <div ref={box} aria-labelledby={labelledBy}
-      onMouseMove={playing ? wake : undefined} onKeyDown={playing ? wake : undefined}
-      // A tap on the picture while it plays: the controls come back (or go, when shown).
-      onClick={(e) => { if (playing && !(e.target as Element).closest("button, [role=presentation]")) { if (controls) setControls(false); else wake(); } }}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") { setHover(true); setControls(false); } }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHover(false); setControls(false); } }}
+      onKeyDown={playing ? wake : undefined}
+      // A tap on the picture while it plays (touch screens): the controls come back (or go, when shown).
+      onClick={(e) => { if (playing && !hover && !(e.target as Element).closest("button, [role=presentation]")) { if (controls) setControls(false); else wake(); } }}
       className={`${isFull ? "flex items-center justify-center bg-black" : `relative mx-auto ${wide ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} ${fakeFull ? "fixed inset-0 z-[1000]" : ""} ${playing && !shown ? "cursor-none" : ""}`}>
       <div className={isFull ? `relative ${wide ? "aspect-video" : "aspect-[4/3]"} max-h-full w-full max-w-[calc(100vh*16/9)] overflow-hidden` : "contents"}>
       {card ? (
