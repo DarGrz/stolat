@@ -10,3 +10,15 @@ describe("card before payment", () => {
     expect(wantsPreviewCard({ freeSong: {} as never })).toBe(false);
   });
 });
+
+import { senderGenitive } from "@/lib/names";
+describe("sender on the card", () => {
+  it("takes the genitive from the names table, also when typed already inflected", () => {
+    expect(senderGenitive("Jarek")).toBe("Jarka");
+    expect(senderGenitive("Jarka")).toBe("Jarka");
+    expect(senderGenitive("jarka ")).toBe("Jarka");
+    expect(senderGenitive("Ewelina")).toBe("Eweliny");
+    expect(senderGenitive("Kasia i Tomek")).toBeNull();
+    expect(senderGenitive("Xyzzy")).toBeNull();
+  });
+});

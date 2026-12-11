@@ -1,3 +1,4 @@
+import { senderGenitive } from "@/lib/names";
 import { CHRISTMAS_LYRICS, SANTA_LYRICS, isChristmasSong } from "@/lib/christmas-song";
 import { after } from "next/server";
 import { ENSEMBLES } from "@/lib/ensembles";
@@ -934,8 +935,14 @@ async function inflectCardLines(order: OrderRecord, cfg: AiConfig): Promise<bool
       sender: order.senderName?.trim() || undefined,
     });
     logUsage(order, "card-lines", usage);
-    // A name from the names table is printed in its known form, not the model's guess.
-    order.cardLines = order.nameForms ? { ...lines, recipient: `dla ${order.nameForms.genitive}` } : lines;
+    // A name from the names table is printed in its known form, not the model's guess (the
+    // sender typed "Jarka" meaning "od Jarka" is not "od Jarki").
+    const sender = senderGenitive(order.senderName);
+    order.cardLines = {
+      ...lines,
+      ...(order.nameForms ? { recipient: `dla ${order.nameForms.genitive}` } : {}),
+      ...(sender && lines.sender ? { sender: `od ${sender}` } : {}),
+    };
     return true;
   } catch (err) {
     console.error(`[pipeline] ${order.id} card lines inflection failed (models will inflect):`, err);

@@ -43,3 +43,15 @@ export function lookupName(input: string, gender: NameGender): PolishName | null
   if (hits.length) return [...hits].sort((a, b) => a.form - b.form)[0].name;
   return all.find((h) => h.form === 0)?.name ?? null;
 }
+
+/**
+ * "od kogo" for the sender typed as one first name: the name's genitive whether it was typed as
+ * itself ("Jarek") or already in the genitive ("Jarka" → Jarka, never "Jarki"). A name typed as
+ * itself wins. Null for anything else (several words, unknown names): the model inflects those.
+ */
+export function senderGenitive(input: string | undefined): string | null {
+  const typed = input?.trim();
+  if (!typed || /\s/.test(typed)) return null;
+  const all = INDEX.get(nameKey(typed)) ?? [];
+  return (all.find((h) => h.form === 0) ?? all.find((h) => h.form === 1))?.name.genitive ?? null;
+}
