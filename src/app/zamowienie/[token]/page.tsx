@@ -19,8 +19,8 @@ import { pendingCookieName } from "@/lib/checkout-confirmation";
 import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 import { ENSEMBLE_MOTIFS } from "@/types/order";
-import { isChristmasSong } from "@/lib/christmas-song";
 import { wizardArt } from "@/components/generator/wizard-art";
+import { isChristmasSong } from "@/lib/christmas-song";
 
 // Returning from Stripe can confirm the payment and start production inside this request.
 export const maxDuration = 300;
@@ -45,17 +45,23 @@ const OWN_DEMO_FILMS: Record<string, string> = {
   mikolaj: "mikolaj", gorale: "gorale", orkiestra_gornicza: "gornicza", folk: "folk", akordeon: "akordeon", lata80: "lata80", trzej_krolowie: "krolowie",
 };
 
-/** The demo film of the order's choice; null when none fits (then the form's picture is shown, demoCardFor). */
-function demoFilmFor(motif: string | undefined, christmas: boolean, occasionType?: string): string | null {
+/**
+ * The demo film of the order's choice. Christmas, Santa, the Three Kings, characters and musicians keep
+ * their films (as live on 2026-12-11); from that evening birthdays (cake, balloons, surprise), name days
+ * and apologies have their own films with scenes of moved people aged 40–60 looking at a phone.
+ * Anything else keeps the Christmas tree film, as before.
+ */
+function demoFilmFor(motif: string | undefined, christmas: boolean, occasionType: string, customOccasion?: string): string {
   if (motif && OWN_DEMO_FILMS[motif]) return OWN_DEMO_FILMS[motif];
   if (motif && ["mezczyzna", "kobieta", "duet", "zespol"].includes(motif)) return "postacie";
   if (motif && (ENSEMBLE_MOTIFS as readonly string[]).includes(motif)) return "muzycy";
-  // The Christmas tree film only for Christmas: the Święta tile (or a typed Wigilia…) or the tree gift.
   if (christmas || motif === "choinka") return "choinka";
-  // Birthdays: the cake card; name days: champagne and balloons (both with scenes without people, 2026-12-11).
+  if (/przeprosin/i.test(customOccasion ?? "")) return "przeprosiny";
+  if (motif === "niespodzianka") return "niespodzianka";
   if (occasionType === "imieniny") return "imieniny";
+  if (motif === "balony") return "balony";
   if (occasionType === "urodziny" || motif === "tort") return "tort";
-  return null;
+  return "choinka";
 }
 
 /** Without a fitting demo film (anniversaries, apologies, other occasions): the order form's picture, still. */
@@ -64,10 +70,9 @@ function demoCardFor(order: { occasionType: string; customOccasion?: string; mot
   return wizardArt({ step: 1, motifStep: 0, occasion, customOccasion: order.customOccasion ?? "", motif: order.motif?.kind ?? "", christmasPick: false, characters: false });
 }
 
-function demoVideoFor(motif: string | undefined, mood: string | undefined, christmas: boolean, occasionType?: string): { src: string; poster: string } | null {
+function demoVideoFor(motif: string | undefined, mood: string | undefined, christmas: boolean, occasionType: string, customOccasion?: string): { src: string; poster: string } | null {
   if (Date.now() < DEMO_VIDEO_FROM) return null;
-  const base = demoFilmFor(motif, christmas, occasionType);
-  if (!base) return null;
+  const base = demoFilmFor(motif, christmas, occasionType, customOccasion);
   const classic = mood === "uroczysta" || mood === "wzruszajaca";
   const film = `${base}${classic ? "-klasyczna" : ""}`;
   return { src: `/video/demo-zamowienie-${film}.mp4`, poster: `/video/demo-zamowienie-${film}.jpg` };
@@ -138,7 +143,7 @@ export default async function OrderStatusPage({
         startedAt: new Date(order.createdAt).getTime(),
         publicFilm: order.allowPublicDistribution,
         canPublish: !order.photo && !order.concert,
-        demoVideo: demoVideoFor(order.motif?.kind, order.mood, isChristmasSong(order), order.occasionType),
+        demoVideo: demoVideoFor(order.motif?.kind, order.mood, isChristmasSong(order), order.occasionType, order.customOccasion),
         demoCard: demoCardFor(order),
         // "Karta ze zdjęcia": the customer's own card instead of the demo film (being made: shown when ready).
         photoCard: order.assets?.photoCard ? await signedStorageUrl(order.assets.photoCard, 60 * 60 * 24).catch(() => null) : null,
