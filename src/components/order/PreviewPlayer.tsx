@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon } from "@heroicons/react/24/outline";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -31,6 +32,49 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
   const listen = useRef(onListen);
   useEffect(() => { listen.current = onListen; });
 
+  /** While it plays the controls fade out; a tap, a mouse move or the keyboard brings them back for a while. */
+  const box = useRef<HTMLDivElement>(null);
+  const [controls, setControls] = useState(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wake = useCallback(() => {
+    setControls(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setControls(false), 2500);
+  }, []);
+  useEffect(() => () => { if (hideTimer.current) clearTimeout(hideTimer.current); }, []);
+  const shown = controls || !playing;
+
+  /**
+   * Full screen: the player fills the window (works everywhere, iPhone too) and asks the browser for
+   * its own full screen on top where it allows it; leaving the browser's one leaves both.
+   */
+  const [fakeFull, setFakeFull] = useState(false);
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setFakeFull(false); };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  useEffect(() => {
+    if (!fakeFull) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFakeFull(false); };
+    document.addEventListener("keydown", onKey);
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); root.style.overflow = overflow; };
+  }, [fakeFull]);
+  const isFull = fakeFull;
+  const toggleFull = () => {
+    wake();
+    if (fakeFull) {
+      setFakeFull(false);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setFakeFull(true);
+    void box.current?.requestFullscreen?.().catch(() => {});
+  };
+
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
@@ -49,6 +93,7 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
     const onMeta = () => Number.isFinite(a.duration) && a.duration > 0 && setLength(a.duration);
     const onPlay = () => {
       setPlaying(true);
+      wake();
       setAfterSong(false);
       if (!played) { played = true; listen.current?.("play"); }
     };
@@ -92,6 +137,7 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
       return;
     }
     if (a.paused) {
+      wake();
       if (a.ended || (v && v.ended)) { a.currentTime = 0; if (v) v.currentTime = 0; }
       if (v) { v.currentTime = a.currentTime; void v.play().catch(() => {}); }
       void a.play();
@@ -112,7 +158,12 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
   const done = Math.min(100, (time / length) * 100);
 
   return (
-    <div className={`relative mx-auto ${wide ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} aria-labelledby={labelledBy}>
+    <div ref={box} aria-labelledby={labelledBy}
+      onMouseMove={playing ? wake : undefined} onKeyDown={playing ? wake : undefined}
+      // A tap on the picture while it plays: the controls come back (or go, when shown).
+      onClick={(e) => { if (playing && !(e.target as Element).closest("button, [role=presentation]")) { if (controls) setControls(false); else wake(); } }}
+      className={`${isFull ? "flex items-center justify-center bg-black" : `relative mx-auto ${wide ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} ${fakeFull ? "fixed inset-0 z-[1000]" : ""} ${playing && !shown ? "cursor-none" : ""}`}>
+      <div className={isFull ? `relative ${wide ? "aspect-video" : "aspect-[4/3]"} max-h-full w-full max-w-[calc(100vh*16/9)] overflow-hidden` : "contents"}>
       {card ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL
         <img src={card} alt={title} className={`absolute inset-0 h-full w-full object-cover ${still ? "" : `transition-transform duration-[30000ms] ease-linear ${playing ? "scale-110" : "scale-100"}`}`} />
@@ -122,15 +173,15 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
         <Image src="/images/gift-music.webp" alt="" fill sizes="(max-width: 600px) 100vw, 560px" className="object-cover" priority />
       )}
       {/* With the film the picture stays clear while it plays; only the controls get a shade. */}
-      <div className={`pointer-events-none absolute inset-0 transition-opacity ${wide ? "bg-gradient-to-b from-transparent via-transparent to-[#2a0712]/80" : "bg-gradient-to-b from-[#2a0712]/10 via-[#2a0712]/25 to-[#2a0712]/90"} ${wide && playing ? "opacity-60" : ""}`} />
+      <div className={`pointer-events-none absolute inset-0 transition-opacity ${wide ? "bg-gradient-to-b from-transparent via-transparent to-[#2a0712]/80" : "bg-gradient-to-b from-[#2a0712]/10 via-[#2a0712]/25 to-[#2a0712]/90"} ${wide && playing ? (shown ? "opacity-60" : "opacity-0") : ""}`} />
 
       <button type="button" onClick={toggle} aria-label={playing ? "Pauza" : "Odtwórz początek piosenki"}
-        className={`absolute left-1/2 top-[45%] grid sm:top-[40%] h-16 w-16 sm:h-20 sm:w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#fffaf3]/95 text-[#66102a] shadow-[0_8px_24px_#00000059] transition hover:scale-105 ${wide && playing ? "opacity-0 hover:opacity-100 focus:opacity-100" : ""}`}>
+        className={`absolute left-1/2 top-[45%] grid sm:top-[40%] h-16 w-16 sm:h-20 sm:w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#fffaf3]/95 text-[#66102a] shadow-[0_8px_24px_#00000059] transition hover:scale-105 ${playing && !shown ? "pointer-events-none opacity-0" : "opacity-100"}`}>
         {playing ? <PauseIcon className="h-8 w-8 sm:h-9 sm:w-9" /> : <PlayIcon className="ml-1 h-8 w-8 sm:h-9 sm:w-9" />}
         {!playing && time === 0 && <span className="absolute inset-0 animate-ping rounded-full bg-[#fffaf3]/40" aria-hidden="true" />}
       </button>
 
-      <div className="absolute inset-x-0 bottom-0 space-y-2 p-4 text-[#fffaf3] sm:space-y-3 sm:p-5">
+      <div className={`absolute inset-x-0 bottom-0 space-y-2 p-4 text-[#fffaf3] transition-opacity duration-300 sm:space-y-3 sm:p-5 ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}>
         {/* On a phone the card is low: the heading above already names the song. */}
         <div className={wide ? "hidden" : "hidden sm:block"}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#e8c98b]">Początek Twojej piosenki</p>
@@ -143,9 +194,17 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
             </div>
           </div>
         </div>
-        <div className="flex justify-between text-xs tabular-nums text-[#fffaf3]/80">
-          <span>{clock(time)}</span><span>{clock(length)}</span>
+        <div className="flex items-center justify-between gap-3 text-xs tabular-nums text-[#fffaf3]/80">
+          <span>{clock(time)}</span>
+          <span className="flex items-center gap-3">
+            {clock(length)}
+            <button type="button" onClick={toggleFull} aria-label={isFull ? "Zamknij pełny ekran" : "Pełny ekran"}
+              className="-m-2 grid place-items-center p-2 text-[#fffaf3] transition hover:scale-110">
+              {isFull ? <ArrowsPointingInIcon className="h-5 w-5" /> : <ArrowsPointingOutIcon className="h-5 w-5" />}
+            </button>
+          </span>
         </div>
+      </div>
       </div>
       <audio ref={audio} src={src} preload="metadata" />
     </div>

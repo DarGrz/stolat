@@ -653,7 +653,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           : <label className="consent"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /><span>Opublikuj teledysk na YouTube i Facebooku StoLatCi.pl</span></label>}
         </> : <>
         <div className="order-product">
-          <p><b>Klip premium z dedykacją</b>: teledysk z piosenką {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, na e-mail kilka minut po płatności. Najpierw posłuchasz początku piosenki, potem zapłacisz BLIK-iem, przelewem, kartą, Google Pay lub Apple Pay. Bez subskrypcji.</p>
+          <p><b>Klip premium z dedykacją</b>: teledysk z piosenką {known ? `dla ${known.genitive}` : `dla: ${shownName}`}, na e-mail kilka minut po płatności. Najpierw posłuchasz początku piosenki, potem zdecydujesz.</p>
         </div>
         {withPhoto ? <p className="order-note">Teledysk ze zdjęciem otrzymasz tylko Ty – nie publikujemy go w mediach społecznościowych.</p> : <>
         {concertMode !== "hidden" && <label className={`concert-option${concertMode === "paused" ? " unavailable" : ""}`}>
