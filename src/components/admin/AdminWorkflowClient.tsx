@@ -587,6 +587,11 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         Wznów
                       </button>
                     </div>
+                    {order.accessTokenEnc && (
+                      <a href={`/api/admin/orders/${encodeURIComponent(order.tokenHash)}/page-link`} target="_blank" rel="noreferrer" className="admin-accent mt-1.5 block underline">
+                        Strona zamówienia ↗
+                      </a>
+                    )}
                     {order.youtubeResult?.url && (
                       <a href={order.youtubeResult.url} target="_blank" rel="noreferrer" className="admin-accent mt-1.5 block underline">
                         YouTube ↗
