@@ -199,10 +199,13 @@ async function chainScenesAndMakeLoop(scenePaths, workDir) {
   const splitAt = (totalDur - cross).toFixed(3);
   const loopPath = path.join(workDir, "loop.mp4");
 
+  // The tail and the head come from two seeked inputs of the same file. One input split with
+  // trim made ffmpeg hold every raw frame up to the split for the crossfade: ~23 GB for the
+  // 137 s clip of a daily song, and the worker was killed. Same picture, about 1 GB.
   await execFileAsync("ffmpeg", [
-    "-y", "-v", "error", "-i", rawCombined,
+    "-y", "-v", "error", "-ss", splitAt, "-i", rawCombined, "-t", splitAt, "-i", rawCombined,
     "-filter_complex",
-    `[0:v]trim=start=${splitAt},setpts=PTS-STARTPTS[b];[0:v]trim=end=${splitAt},setpts=PTS-STARTPTS[a];[b][a]xfade=transition=fade:duration=${cross.toFixed(2)}:offset=0,format=yuv420p[v]`,
+    `[0:v]setpts=PTS-STARTPTS[b];[1:v]setpts=PTS-STARTPTS[a];[b][a]xfade=transition=fade:duration=${cross.toFixed(2)}:offset=0,format=yuv420p[v]`,
     "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart",
     loopPath,
   ]);
