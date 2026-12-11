@@ -7,6 +7,8 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { orderStore } from "@/lib/orders-store";
 import { offersSecondVersion } from "@/lib/song-versions";
+import { demoFilmFor, demoScenesB, DEMO_SCENES_SINCE, DEMO_SCENES_TESTED } from "@/lib/demo-film";
+import { isChristmasSong } from "@/lib/christmas-song";
 
 const LOCAL = new Set(["::1", "127.0.0.1", "::ffff:127.0.0.1"]);
 const since = process.argv[2] ?? new Date(Date.now() - 7 * 864e5).toISOString();
@@ -18,6 +20,8 @@ if (error) throw new Error(error.message);
 
 /** A/B "Wersja 2": orders with a second clip, offered it (B) or not (A). */
 const ab = { A: { orders: 0, payTap: 0, paid: 0 }, B: { orders: 0, payTap: 0, paid: 0, opened: 0, chose2: 0, paidWith2: 0 } };
+/** A/B of the demo film wish scenes: big wishes (A) or small everyday ones (B). */
+const scenes = { A: { orders: 0, played: 0, payTap: 0, paid: 0 }, B: { orders: 0, played: 0, payTap: 0, paid: 0 } };
 const n = { orders: 0, clip: 0, played: 0, heard15: 0, heardAll: 0, payTap: 0, paid: 0, paidWithClip: 0 };
 for (const r of data ?? []) {
   const o = await orderStore.findByIdAsync(r.id);
@@ -31,6 +35,10 @@ for (const r of data ?? []) {
   if ((p.heardSeconds ?? 0) >= 28) n.heardAll++;
   if (p.payClickedAt) n.payTap++;
   if (r.payment_status === "paid") { n.paid++; if (clip) n.paidWithClip++; }
+  if (o.createdAt >= DEMO_SCENES_SINCE && clip && DEMO_SCENES_TESTED.has(demoFilmFor(o.motif?.kind, isChristmasSong(o), o.occasionType, o.customOccasion))) {
+    const g = scenes[demoScenesB(o.id) ? "B" : "A"];
+    g.orders++; if (p.playedAt) g.played++; if (p.payClickedAt) g.payTap++; if (r.payment_status === "paid") g.paid++;
+  }
   if (o.assets?.audioPreviewAlt || (p.versions && r.payment_status === "paid")) {
     const paid = r.payment_status === "paid";
     if (offersSecondVersion(o.id)) {
@@ -55,3 +63,9 @@ console.log(`\nTest „Wersja 2” (zamówienia z drugą próbką):`);
 console.log(`A bez drugiej wersji            ${ab.A.orders} → kliknęli kup ${ab.A.payTap} (${pct(ab.A.payTap, ab.A.orders)}), opłacone ${ab.A.paid} (${pct(ab.A.paid, ab.A.orders)})`);
 console.log(`B z drugą wersją                ${ab.B.orders} → kliknęli kup ${ab.B.payTap} (${pct(ab.B.payTap, ab.B.orders)}), opłacone ${ab.B.paid} (${pct(ab.B.paid, ab.B.orders)})`);
 console.log(`  B: posłuchali wersji 2        ${ab.B.opened} (${pct(ab.B.opened, ab.B.orders)}), wybrali 2: ${ab.B.chose2}, z nich opłacone ${ab.B.paidWith2}`);
+
+console.log(`\nTest przebitek w filmach demo (od ${DEMO_SCENES_SINCE}, tort/róże/niespodzianka/imieniny/przeprosiny/balony):`);
+for (const [k, label] of [["A", "A duże życzenia     "], ["B", "B drobne życzenia   "]] as const) {
+  const g = scenes[k];
+  console.log(`${label}            ${g.orders} → play ${g.played}, kliknęli kup ${g.payTap} (${pct(g.payTap, g.orders)}), opłacone ${g.paid} (${pct(g.paid, g.orders)})`);
+}

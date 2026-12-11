@@ -163,7 +163,7 @@ export class SunoProvider implements MusicProviderAdapter {
       body: JSON.stringify({
         title: input.title,
         prompt: input.lyrics,
-        style: input.musicPrompt,
+        style: clipStyle(input.musicPrompt),
         excludeStyles: input.excludeStyles,
         customMode: true,
         instrumental: false,
@@ -251,6 +251,16 @@ export class SunoProvider implements MusicProviderAdapter {
 
 /** How long a music provider may take to accept an order (or answer a status check). */
 export const MUSIC_SUBMIT_TIMEOUT_MS = 30_000;
+
+/** Kie and sunoapi.org refuse a style over 1000 characters (V4_5), and the song then went to MusicAPI:
+ *  cut it at the last full phrase that fits. */
+export const MUSIC_STYLE_MAX = 1000;
+export function clipStyle(style: string, max = MUSIC_STYLE_MAX): string {
+  if (style.length <= max) return style;
+  const cut = style.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf(", "), cut.lastIndexOf("; "));
+  return (end > max * 0.6 ? cut.slice(0, end + 1) : cut).trim();
+}
 
 /** Kie's API, also served by sunoapi.org (the same backend and format, its own key and credits). */
 const KIE_HOSTS = { kie: "https://api.kie.ai", sunoapi: "https://api.sunoapi.org" } as const;
@@ -412,7 +422,7 @@ export class MusicApiProvider implements MusicProviderAdapter {
         mv: MUSICAPI_MODELS[input.model ?? ""] ?? "sonic-v4-5",
         title: input.title.slice(0, 80),
         prompt: input.lyrics,
-        tags: input.musicPrompt.slice(0, 1000),
+        tags: clipStyle(input.musicPrompt),
         negative_tags: clipList(input.excludeStyles, 200) || undefined,
         // Only over https (MusicAPI refuses others, e.g. localhost); polling finds the result anyway.
         webhook_url: APP_CONFIG.siteUrl.startsWith("https://") ? `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/api/webhooks/musicapi` : undefined,
