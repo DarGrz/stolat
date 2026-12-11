@@ -63,7 +63,7 @@ const PRICE_AFTER_MS = 180_000;
  * recorded, the payment button is there from the first second, and the first 30 s of the song
  * show up as soon as they are ready. The page refreshes itself until then, and once paid.
  */
-export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
+export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, previewUrl, previewAltUrl, chosenVersion, fromReminder, demoVideo, photoCard, photoCardPending, ownCard, ownCardPending, preparing, startedAt, payUrl, payuUrl, price, publicFilm, canPublish, expired, stripeKey, openPayment, methods }: {
   token: string;
   /** The perks this order sees (A/B test, lib/perks-test). */
   perks: Perk[];
@@ -93,6 +93,10 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   photoCard?: string | null;
   /** The photo card is still being drawn: the page refreshes when it is ready. */
   photoCardPending?: boolean;
+  /** The customer's own card (no photo), drawn before payment: shown still instead of the demo film. */
+  ownCard?: string | null;
+  /** That card is being drawn (the page refreshes when it is ready). */
+  ownCardPending?: boolean;
   /** The song is being made (or about to be). */
   preparing: boolean;
   /** When the order was placed (ms), for the progress bar. */
@@ -174,8 +178,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // Every 3 s while recording (6 s after): the clip is ready or won't come, or the order was paid (e.g. back
   // from the payment page with the browser's back button): show the page again with it.
   useEffect(() => pollOrderStatus(token, (s) => {
-    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped)) || (photoCardPending && s.photoCardReady)) router.refresh();
-  }, waiting || photoCardPending ? 3000 : 6000), [token, router, waiting, photoCardPending]);
+    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped)) || ((photoCardPending || ownCardPending) && s.photoCardReady)) router.refresh();
+  }, waiting || photoCardPending || ownCardPending ? 3000 : 6000), [token, router, waiting, photoCardPending, ownCardPending]);
 
   // The customer hears their song first and sees the price under it. Without a clip (none is
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
@@ -251,13 +255,19 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
               </div>
             </div>
           )}
-          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={demoVideo ?? undefined} card={photoCard ?? undefined} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
+          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={ownCard ? undefined : demoVideo ?? undefined} card={photoCard ?? ownCard ?? undefined} still={!photoCard && Boolean(ownCard)} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
           {photoCard ? (
             <p className="-mt-1 text-center text-[15px] leading-snug text-[#38282a]">
               <strong className="text-[#66102a]">To Twoja karta ze zdjęcia.</strong> W teledysku ożyje: uśmiechy, płomienie świeczek i balony w ruchu.
             </p>
           ) : photoCardPending ? (
             <p className="-mt-1 text-center text-sm text-[#6a5459]">Rysujemy kartę z Twoim zdjęciem – pojawi się tutaj za chwilę.</p>
+          ) : ownCard ? (
+            <p className="-mt-1 text-center text-[15px] leading-snug text-[#38282a]">
+              <strong className="text-[#66102a]">To Twoja karta do teledysku.</strong> W gotowym filmie ożyje razem z piosenką.
+            </p>
+          ) : ownCardPending ? (
+            <p className="-mt-1 text-center text-sm text-[#6a5459]">Rysujemy Twoją kartę do teledysku – pojawi się tutaj za chwilę.</p>
           ) : demoVideo && (
             <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
               <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
@@ -284,11 +294,11 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
             </div>
             <span className="min-w-[4.75rem] shrink-0 text-right text-sm font-bold tabular-nums text-[#66102a]" aria-hidden="true">{formatSongProgress(progress)}</span>
           </div>
-          {photoCard && (
+          {(photoCard || ownCard) && (
             <figure className="space-y-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL */}
-              <img src={photoCard} alt={`Karta ${forWhom}`} className="aspect-video w-full rounded-[18px] object-cover shadow-[0_10px_28px_#5a142640]" />
-              <figcaption className="text-center text-[15px] text-[#38282a]"><strong className="text-[#66102a]">Twoja karta ze zdjęcia jest gotowa!</strong> W teledysku ożyje.</figcaption>
+              <img src={photoCard || ownCard || ""} alt={`Karta ${forWhom}`} className="aspect-video w-full rounded-[18px] object-cover shadow-[0_10px_28px_#5a142640]" />
+              <figcaption className="text-center text-[15px] text-[#38282a]"><strong className="text-[#66102a]">{photoCard ? "Twoja karta ze zdjęcia jest gotowa!" : "Twoja karta do teledysku jest gotowa!"}</strong> W teledysku ożyje.</figcaption>
             </figure>
           )}
           <p className="text-[15px] leading-snug text-[#38282a]">

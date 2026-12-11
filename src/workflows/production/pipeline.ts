@@ -702,10 +702,12 @@ async function ensureHorizontalVisuals(order: OrderRecord, cfg: AiConfig) {
   const dir = `video/${order.id}`;
   let graphic: Buffer | undefined;
   if (!order.assets?.baseImage) {
-    // "Karta ze zdjęcia": the card the customer saw before paying (or a new one).
+    // The card the customer saw before paying ("Karta ze zdjęcia" or their own card), or a new one.
     const { image, withPerformers } = order.photo?.recipient
       ? { image: order.assets?.photoCard ? await downloadFromStorage(order.assets.photoCard) : await producePhotoCard(order, cfg), withPerformers: false }
-      : await produceGraphic(order, "horizontal", cfg);
+      : order.assets?.previewCard
+        ? { image: await downloadFromStorage(order.assets.previewCard), withPerformers: !order.assets.previewCardWithoutPerformers }
+        : await produceGraphic(order, "horizontal", cfg);
     graphic = image;
     const [baseImage, thumbnail] = await Promise.all([
       uploadToStorage(`${dir}/graphic.png`, image, "image/png"),
@@ -916,6 +918,12 @@ async function ensureStoryScenes(order: OrderRecord, orientation: Orientation, c
 /** Inflects the dedication once for both formats (best effort: without it the models inflect). */
 async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
   if (order.cardLines || order.freeSong || !getOpenAI()) return;
+  if (await inflectCardLines(order, cfg)) await orderStore.saveAsync(order);
+}
+
+/** Sets order.cardLines (not saved); false when the models will inflect instead. */
+async function inflectCardLines(order: OrderRecord, cfg: AiConfig): Promise<boolean> {
+  if (order.cardLines || order.freeSong || !getOpenAI()) return false;
   try {
     const { lines, usage } = await inflectCardLinesWithOpenAI(cfg, {
       recipient: order.recipientName.trim(),
@@ -928,10 +936,21 @@ async function ensureCardLines(order: OrderRecord, cfg: AiConfig) {
     logUsage(order, "card-lines", usage);
     // A name from the names table is printed in its known form, not the model's guess.
     order.cardLines = order.nameForms ? { ...lines, recipient: `dla ${order.nameForms.genitive}` } : lines;
-    await orderStore.saveAsync(order);
+    return true;
   } catch (err) {
     console.error(`[pipeline] ${order.id} card lines inflection failed (models will inflect):`, err);
+    return false;
   }
+}
+
+/**
+ * The customer's 16:9 card before payment (orders without a photo): the same card production
+ * makes, with the inflected dedication, shown on the order page; production reuses it. Works on
+ * the order it is given (card lines and costs) and never saves it.
+ */
+export async function producePreviewCard(order: OrderRecord, cfg: AiConfig): Promise<{ image: Buffer; withPerformers: boolean }> {
+  await inflectCardLines(order, cfg);
+  return produceGraphic(order, "horizontal", cfg);
 }
 
 /**

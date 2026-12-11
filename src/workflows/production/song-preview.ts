@@ -10,7 +10,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
 import { alternateTrack } from "@/lib/song-versions";
 import { addCost } from "@/lib/costs";
-import { lyricsAndMusic, musicReady, producePhotoCard, type Persist } from "./pipeline";
+import { lyricsAndMusic, musicReady, producePhotoCard, producePreviewCard, type Persist } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
 
@@ -133,15 +133,62 @@ async function advancePreview(order: OrderRecord): Promise<void> {
     uploadToStorage(`audio/${order.id}/source.mp3`, song, "audio/mpeg"),
     uploadToStorage(`audio/${order.id}/preview.mp3`, clip, "audio/mpeg"),
   ]);
-  order.assets = { ...order.assets, sourceAudio, audioPreview };
+  // The card is drawn beside the song and may have been saved meanwhile: keep it.
+  const fresh = await orderStore.findByIdAsync(order.id).catch(() => undefined);
+  const card = fresh?.assets
+    ? { photoCard: fresh.assets.photoCard, previewCard: fresh.assets.previewCard, previewCardWithoutPerformers: fresh.assets.previewCardWithoutPerformers }
+    : {};
+  order.assets = { ...order.assets, ...Object.fromEntries(Object.entries(card).filter(([, v]) => v !== undefined)), sourceAudio, audioPreview };
+  if (fresh?.cardLines && !order.cardLines) order.cardLines = fresh.cardLines;
+  if (fresh?.costs && (fresh.costs.items.length > (order.costs?.items.length ?? 0))) order.costs = fresh.costs;
   await carefulPersist(order);
   console.log(`[preview] ${order.id}: fragment gotowy`);
   await addAlternateClip(order);
 }
 
-/** Photo cards being drawn (about a minute each): one at a time per order, beside the songs. */
-const photoCardsInFlight = new Set<string>();
+/** Cards being drawn (about a minute each): one at a time per order, beside the songs. */
+const cardsInFlight = new Set<string>();
 const PHOTO_CARD_TRIES = 2;
+const CARD_TRIES = 2;
+
+/** An order without a photo whose own card should be drawn before payment. */
+export function wantsPreviewCard(order: Pick<OrderRecord, "photo" | "freeSong" | "assets" | "songPreview">): boolean {
+  return !order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < CARD_TRIES;
+}
+
+/**
+ * The customer's own card (with the name, occasion and dedication, the same card production
+ * makes), shown still on the order page instead of the demo film. Beside the song, never waits
+ * for it; after two failures the page keeps the demo film and production makes the card.
+ */
+function startPreviewCard(order: OrderRecord): void {
+  cardsInFlight.add(order.id);
+  void (async () => {
+    try {
+      const cfg = await aiConfigForOrder(order);
+      const work: OrderRecord = { ...order, costs: undefined, graphicRejections: undefined };
+      const { image, withPerformers } = await producePreviewCard(work, cfg);
+      const previewCard = await uploadToStorage(`video/${order.id}/preview-card.png`, image, "image/png");
+      const fresh = (await orderStore.findByIdAsync(order.id)) ?? order;
+      if (fresh.paymentStatus !== "pending") return;
+      fresh.assets = { ...fresh.assets, previewCard, previewCardWithoutPerformers: Boolean(order.performance) && !withPerformers };
+      if (work.cardLines && !fresh.cardLines) fresh.cardLines = work.cardLines;
+      for (const item of work.costs?.items ?? []) addCost(fresh, item);
+      await carefulPersist(fresh);
+      console.log(`[preview] ${order.id}: karta gotowa`);
+    } catch (e) {
+      if (e instanceof PaidMeanwhile) return;
+      console.error(`[preview] ${order.id}: karta:`, e instanceof Error ? e.message : e);
+      const fresh = await orderStore.findByIdAsync(order.id).catch(() => undefined);
+      if (fresh && fresh.paymentStatus === "pending") {
+        fresh.songPreview = { ...fresh.songPreview, cardAttempts: (fresh.songPreview?.cardAttempts ?? 0) + 1 };
+        await carefulPersist(fresh).catch(() => undefined);
+      }
+    } finally {
+      cardsInFlight.delete(order.id);
+    }
+  })();
+}
 
 /**
  * "Karta ze zdjęcia": the card with the recipient's face, made right away so the order page
@@ -149,7 +196,7 @@ const PHOTO_CARD_TRIES = 2;
  * for it; a failure leaves the page without it, and production makes the card after payment.
  */
 function startPhotoCard(order: OrderRecord): void {
-  photoCardsInFlight.add(order.id);
+  cardsInFlight.add(order.id);
   void (async () => {
     try {
       const cfg = await aiConfigForOrder(order);
@@ -172,7 +219,7 @@ function startPhotoCard(order: OrderRecord): void {
         await carefulPersist(fresh).catch(() => undefined);
       }
     } finally {
-      photoCardsInFlight.delete(order.id);
+      cardsInFlight.delete(order.id);
     }
   })();
 }
@@ -190,10 +237,9 @@ export async function runSongPreviews(now = Date.now()): Promise<void> {
     const orders = await orderStore.listAwaitingPaymentSinceAsync(new Date(now - WITHIN_MS).toISOString(), 60);
 
     for (const order of orders) {
-      if (order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < PHOTO_CARD_TRIES
-        && !photoCardsInFlight.has(order.id) && !order.songPreview?.skipped && !previewSkipReason(order, orders, now)) {
-        startPhotoCard(order);
-      }
+      if (cardsInFlight.has(order.id) || order.songPreview?.skipped || previewSkipReason(order, orders, now)) continue;
+      if (order.photo?.recipient && !order.assets?.photoCard && (order.photo.cardAttempts ?? 0) < PHOTO_CARD_TRIES) startPhotoCard(order);
+      else if (wantsPreviewCard(order)) startPreviewCard(order);
     }
     for (const order of orders) {
       const p = order.songPreview;

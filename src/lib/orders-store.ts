@@ -396,7 +396,7 @@ export const orderStore = {
     const expired: OrderRecord = {
       ...order,
       musicJob: undefined,
-      assets: order.assets ? { ...order.assets, audioPreview: undefined, audioPreviewAlt: undefined, photoCard: undefined } : undefined,
+      assets: order.assets ? { ...order.assets, audioPreview: undefined, audioPreviewAlt: undefined, photoCard: undefined, previewCard: undefined } : undefined,
       photo: order.photo ? { ...order.photo, recipient: undefined, self: undefined, deletedAt: new Date().toISOString() } : undefined,
       expiredAt: new Date().toISOString(),
       fulfillmentStatus: "cancelled",

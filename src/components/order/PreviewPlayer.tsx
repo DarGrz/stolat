@@ -15,8 +15,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 /** `onListen`: the first play ("play"), then how far it got ("heard", every 5 s and on pause or end). */
 /** `autoPlay`: start at once (the customer switched to another version of the song). */
 /** `card`: the customer's own card ("Karta ze zdjęcia", 16:9) instead of the demo film; it zooms in slowly while playing. */
-export function PreviewPlayer({ src, video: demo, card, title, labelledBy, onListen, autoPlay }: {
-  src: string; video?: { src: string; poster: string }; card?: string; title: string; labelledBy?: string; autoPlay?: boolean;
+export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy, onListen, autoPlay }: {
+  src: string; video?: { src: string; poster: string }; card?: string; /** The card stays still (no slow zoom). */ still?: boolean; title: string; labelledBy?: string; autoPlay?: boolean;
   onListen?: (event: "play" | "heard", seconds?: number) => void;
 }) {
   const video = card ? undefined : demo;
@@ -115,7 +115,7 @@ export function PreviewPlayer({ src, video: demo, card, title, labelledBy, onLis
     <div className={`relative mx-auto ${wide ? "aspect-video" : "aspect-[4/3]"} w-full max-w-[560px] overflow-hidden rounded-[22px] bg-[#4a0d1f] shadow-[0_14px_34px_#5a14264d]`} aria-labelledby={labelledBy}>
       {card ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL
-        <img src={card} alt={title} className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[30000ms] ease-linear ${playing ? "scale-110" : "scale-100"}`} />
+        <img src={card} alt={title} className={`absolute inset-0 h-full w-full object-cover ${still ? "" : `transition-transform duration-[30000ms] ease-linear ${playing ? "scale-110" : "scale-100"}`}`} />
       ) : video ? (
         <video ref={film} src={video.src} poster={video.poster} playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
       ) : (

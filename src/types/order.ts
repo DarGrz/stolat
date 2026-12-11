@@ -180,6 +180,8 @@ export interface OrderRecord {
     versions?: [number, number];
     /** First play of the second version, and the version the customer chose last (its track goes into the film). */
     altPlayedAt?: string; chosenVersion?: 1 | 2;
+    /** Failed tries of the card made before payment (assets.previewCard). */
+    cardAttempts?: number;
   };
   /**
    * The name from the names table at checkout: "dla kogo" for the card and the form the song
@@ -308,6 +310,13 @@ export interface OrderRecord {
     audioPreviewAlt?: string;
     /** "Karta ze zdjęcia": the 16:9 card with the recipient's face, made before payment (shown on the order page). */
     photoCard?: string;
+    /**
+     * The customer's own 16:9 card (no photo), made before payment and shown still on the order
+     * page instead of the demo film; production uses it as the film's card.
+     */
+    previewCard?: string;
+    /** That card failed text checks with the performers and was made without them. */
+    previewCardWithoutPerformers?: boolean;
     /** false when the graphic is text-free and the worker must draw the name (older orders). */
     textInGraphic?: boolean;
     /** The card failed text checks with performers and was made without them. */

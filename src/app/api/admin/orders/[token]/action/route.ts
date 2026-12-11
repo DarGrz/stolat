@@ -49,6 +49,8 @@ function resetFor(order: OrderRecord, stage: Stage): NonNullable<OrderRecord["pr
       return "paid";
     case "graphic":
       delete assets.baseImage;
+      delete assets.previewCard;
+      delete assets.previewCardWithoutPerformers;
       delete assets.card16x9;
       delete assets.textInGraphic;
       delete assets.withoutPerformers16x9;
