@@ -166,9 +166,9 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       <span aria-hidden="true" className="text-lg text-[#66102a] transition-transform group-hover:translate-x-0.5">→</span>
     </a>
   ) : null;
-  // The card is revealed together with the song: a ready song waits (still "recording") until its card is drawn.
+  // A song ready before its card: the player shows at once with a skeleton of the card, which drops in when drawn.
   const cardPending = Boolean(photoCardPending || ownCardPending);
-  const waiting = !expired && preparing && (!previewUrl || cardPending);
+  const waiting = !expired && !previewUrl && preparing;
   const [now, setNow] = useState(startedAt);
 
   useEffect(() => {
@@ -180,8 +180,8 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
   // Every 3 s while recording (6 s after): the clip is ready or won't come, or the order was paid (e.g. back
   // from the payment page with the browser's back button): show the page again with it.
   useEffect(() => pollOrderStatus(token, (s) => {
-    if (s.paymentStatus !== "pending" || (waiting && (s.previewSkipped || (s.previewReady && (!cardPending || s.photoCardReady)))) || ((photoCardPending || ownCardPending) && s.photoCardReady)) router.refresh();
-  }, waiting || photoCardPending || ownCardPending ? 3000 : 6000), [token, router, waiting, cardPending, photoCardPending, ownCardPending]);
+    if (s.paymentStatus !== "pending" || (waiting && (s.previewReady || s.previewSkipped)) || ((photoCardPending || ownCardPending) && s.photoCardReady)) router.refresh();
+  }, waiting || photoCardPending || ownCardPending ? 3000 : 6000), [token, router, waiting, photoCardPending, ownCardPending]);
 
   // The customer hears their song first and sees the price under it. Without a clip (none is
   // made, it failed, or it takes over 3 minutes) or with the reminder's payment link: at once.
@@ -237,7 +237,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
 
   return (
     <section id="odsluch" aria-labelledby="odsluch-title" className="scroll-mt-4 space-y-4 sm:rounded-2xl sm:border-2 sm:border-[#d6a35c] sm:bg-[#fffaf5] sm:p-6">
-      {previewUrl && !waiting ? (
+      {previewUrl ? (
         <>
           <div>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9a5922]">Twoja piosenka już powstała <MusicalNoteIcon className="h-4 w-4" aria-hidden="true" /></p>
@@ -257,7 +257,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
               </div>
             </div>
           )}
-          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={ownCard ? undefined : demoVideo ?? undefined} card={photoCard ?? ownCard ?? undefined} still={!photoCard && Boolean(ownCard)} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
+          <PreviewPlayer key={version} autoPlay={switched} src={version === 2 && previewAltUrl ? previewAltUrl : previewUrl} video={ownCard || cardPending ? undefined : demoVideo ?? undefined} card={photoCard ?? ownCard ?? undefined} cardLoading={cardPending && !photoCard && !ownCard} still={!photoCard && Boolean(ownCard)} title={`Piosenka ${forWhom}`} labelledBy="odsluch-title" onListen={listen} />
           {photoCard ? (
             <p className="-mt-1 text-center text-[15px] leading-snug text-[#38282a]">
               <strong className="text-[#66102a]">To Twoja karta ze zdjęcia.</strong> W teledysku ożyje: uśmiechy, płomienie świeczek i balony w ruchu.
@@ -316,7 +316,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
       {/* The summary stands right above the button that places the order with an obligation to pay:
           above "Zapłać" in our form, or above the button to the payment site when there is no form. */}
       {showOffer && (paying || !stripeKey) && orderSummary}
-      {showOffer && canPublish && previewUrl && !waiting && (
+      {showOffer && canPublish && previewUrl && (
         <label className="flex items-start gap-2 text-[13px] leading-snug text-[#6a5459]">
           <input type="checkbox" className="mt-0.5 h-4 w-4 flex-none accent-[#66102a]" checked={publish} onChange={(e) => togglePublish(e.target.checked)} />
           <span>Zaznacz, jeśli chcesz, żeby życzenia pojawiły się na naszym YouTube i Facebooku (fragmenty także na Instagramie i TikToku).</span>

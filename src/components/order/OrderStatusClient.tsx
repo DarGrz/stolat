@@ -9,7 +9,7 @@ const STAGES = [
   { key: "queued", label: "Zamówienie w kolejce do realizacji" },
   { key: "generating_lyrics", label: "Tworzenie spersonalizowanego tekstu piosenki" },
   { key: "generating_assets", label: "Nagrywanie muzyki i przygotowanie scen wideo" },
-  { key: "rendering", label: "Montaż teledysku Full HD i pliku MP3" },
+  { key: "rendering", label: "Profesjonalny montaż teledysku" },
   { key: "completed", label: "Gotowe do obejrzenia i pobrania" },
 ] as const;
 
@@ -72,6 +72,7 @@ export function pollOrderStatus(
 
 export function OrderStatusClient({ token, initialOrder, media }: OrderStatusClientProps) {
   const [order, setOrder] = useState(initialOrder);
+  const [filmPlaying, setFilmPlaying] = useState(false);
 
   // Keep payment / fulfillment status fresh while the order is in progress.
   const isFinal = ["completed", "failed", "cancelled", "partially_completed"].includes(
@@ -177,7 +178,24 @@ export function OrderStatusClient({ token, initialOrder, media }: OrderStatusCli
             </section>
           )}
 
-          {media.thumbnailUrl && (
+          {media.thumbnailUrl && !media.youtubeUrl && media.videoUrl ? (
+            // A private film (not on YouTube): it plays right here; the MP4 link below downloads it.
+            filmPlaying ? (
+              <video src={media.videoUrl} poster={media.thumbnailUrl} controls autoPlay playsInline
+                className="w-full aspect-video rounded-xl border border-[#e8d4c6] bg-black" aria-label={`Teledysk dla: ${order.recipientName}`} />
+            ) : (
+              <button type="button" onClick={() => setFilmPlaying(true)} aria-label="Odtwórz teledysk"
+                className="group relative block w-full overflow-hidden rounded-xl border border-[#e8d4c6]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL */}
+                <img src={media.thumbnailUrl} alt={`Teledysk dla: ${order.recipientName}`} className="w-full aspect-video object-cover" />
+                <span className="absolute inset-0 grid place-items-center bg-black/20 group-hover:bg-black/10 transition-colors">
+                  <span className="grid place-items-center h-16 w-16 rounded-full bg-[#74162d] text-white shadow-xl">
+                    <PlayIcon className="h-8 w-8 translate-x-0.5" />
+                  </span>
+                </span>
+              </button>
+            )
+          ) : media.thumbnailUrl && (
             <a
               href={media.youtubeUrl ?? media.videoUrl ?? "#"}
               target="_blank"

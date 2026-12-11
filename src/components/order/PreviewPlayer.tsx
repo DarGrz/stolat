@@ -16,12 +16,14 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 /** `onListen`: the first play ("play"), then how far it got ("heard", every 5 s and on pause or end). */
 /** `autoPlay`: start at once (the customer switched to another version of the song). */
 /** `card`: the customer's own card ("Karta ze zdjęcia", 16:9) instead of the demo film; it zooms in slowly while playing. */
-export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy, onListen, autoPlay }: {
-  src: string; video?: { src: string; poster: string }; card?: string; /** The card stays still (no slow zoom). */ still?: boolean; title: string; labelledBy?: string; autoPlay?: boolean;
+export function PreviewPlayer({ src, video: demo, card, cardLoading, still, title, labelledBy, onListen, autoPlay }: {
+  src: string; video?: { src: string; poster: string }; card?: string;
+  /** The card is still being drawn: a skeleton of it until it comes (the song can play meanwhile). */
+  cardLoading?: boolean; /** The card stays still (no slow zoom). */ still?: boolean; title: string; labelledBy?: string; autoPlay?: boolean;
   onListen?: (event: "play" | "heard", seconds?: number) => void;
 }) {
   const video = card ? undefined : demo;
-  const wide = Boolean(video || card);
+  const wide = Boolean(video || card || cardLoading);
   const audio = useRef<HTMLAudioElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   /** The song has ended and the film goes on with its ad part. */
@@ -171,6 +173,16 @@ export function PreviewPlayer({ src, video: demo, card, still, title, labelledBy
       {card ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed, private storage URL
         <img src={card} alt={title} className={`absolute inset-0 h-full w-full object-cover ${still ? "" : `transition-transform duration-[30000ms] ease-linear ${playing ? "scale-110" : "scale-100"}`}`} />
+      ) : cardLoading ? (
+        // The skeleton of the default card: the picture above, the creamy band with the lettering below.
+        <div className="absolute inset-0 bg-[#fbf6ef]" aria-label="Rysujemy Twoją kartę do teledysku">
+          <div className="absolute inset-x-0 top-0 h-[50%] animate-pulse bg-gradient-to-b from-[#ead9cc] to-[#f6ebe1]" />
+          <div className="absolute inset-x-0 top-[55%] flex flex-col items-center gap-2 px-[18%]">
+            <div className="h-[clamp(14px,6vw,30px)] w-full animate-pulse rounded-full bg-[#e3cfc4]" />
+            <div className="h-[clamp(6px,2vw,11px)] w-1/2 animate-pulse rounded-full bg-[#ead9cc]" />
+            <div className="h-[clamp(6px,2vw,11px)] w-1/3 animate-pulse rounded-full bg-[#ead9cc]" />
+          </div>
+        </div>
       ) : video ? (
         <video ref={film} src={video.src} poster={video.poster} playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" aria-hidden="true" />
       ) : (
