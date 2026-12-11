@@ -38,7 +38,7 @@ const occasions: OccasionChoice[] = [
 ];
 
 /**
- * December only, before the other occasions: a ready Christmas song, so the mood and gift steps
+ * December only, right after "Urodziny" and "Imieniny": a ready Christmas song, so the mood and gift steps
  * are skipped. "Mikołaj": Santa sings (the occasion is Mikołajki on 6 December, then Christmas);
  * "Święta": a Christmas tree. Santa's tile is first until Mikołajki, then Christmas is.
  */
@@ -51,8 +51,9 @@ const christmasOccasion: OccasionChoice = { label: "Święta", Icon: StarIcon };
 export function useOccasionChoices(): OccasionChoice[] {
   const [december] = useState(() => isChristmasSeason());
   const [santaFirst] = useState(() => Date.now() < SANTA_FIRST_UNTIL);
+  // Birthdays and name days always first, the Christmas tiles right after them.
   return december
-    ? [...(santaFirst ? [santaOccasion, christmasOccasion] : [christmasOccasion, santaOccasion]), ...occasions]
+    ? [...occasions.slice(0, 2), ...(santaFirst ? [santaOccasion, christmasOccasion] : [christmasOccasion, santaOccasion]), ...occasions.slice(2)]
     : occasions;
 }
 
