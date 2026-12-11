@@ -96,3 +96,9 @@ export const LEGAL_ENTITY = {
 } as const;
 
 export const LEGAL_ADDRESS = `${LEGAL_ENTITY.street}, ${LEGAL_ENTITY.postalCode} ${LEGAL_ENTITY.city}`;
+
+/**
+ * The customer's own card before payment (no photo). Off since 2026-12-11 evening: the order page shows
+ * the demo clip of the chosen mood, as before; production draws the card after payment.
+ */
+export const OWN_CARD_BEFORE_PAYMENT = false;

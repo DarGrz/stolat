@@ -10,7 +10,7 @@ import { ReviewRotator } from "@/components/order/ReviewRotator";
 import { PERK_VARIANTS, perksVariantFor } from "@/lib/perks-test";
 import { hashToken } from "@/lib/security/tokens";
 import { orderStore } from "@/lib/orders-store";
-import { formatPricePln, PHOTO_EXTRA_GROSZE, LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
+import { formatPricePln, PHOTO_EXTRA_GROSZE, LEGAL_ADDRESS, LEGAL_ENTITY, OWN_CARD_BEFORE_PAYMENT } from "@/lib/config";
 import { confirmCheckoutSession, confirmPayUPayment } from "@/lib/payments";
 import { signedStorageUrl } from "@/lib/storage";
 import { embeddedStripeKey, payuAlongside } from "@/lib/payment-session";
@@ -129,7 +129,7 @@ export default async function OrderStatusPage({
           && placedWithin(order.createdAt, 15 * 60 * 1000)),
         // The customer's own card (no photo): shown still instead of the demo film once drawn.
         ownCard: order.assets?.previewCard ? await signedStorageUrl(order.assets.previewCard, 60 * 60 * 24).catch(() => null) : null,
-        ownCardPending: Boolean(!order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped
+        ownCardPending: Boolean(OWN_CARD_BEFORE_PAYMENT && !order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < 2 && !order.songPreview?.skipped
           && placedWithin(order.createdAt, 15 * 60 * 1000)),
         perks: PERK_VARIANTS[perksVariantFor(order.id)].perks,
         expired: order.fulfillmentStatus === "cancelled" || !placedWithin(order.createdAt, 48 * 60 * 60 * 1000),

@@ -11,7 +11,6 @@ import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import { suggestEmail } from "@/lib/email/typos";
 import { formProgressId, reportFormStep } from "@/lib/form-progress-client";
-import { autoSongMood } from "@/lib/song-mood";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
@@ -85,9 +84,8 @@ const recipients: Array<{ type: RecipientChoice; label: string; question: string
 ];
 
 /**
- * "Wybierz styl kartki": each card style is a mood, and the mood also sets the song's music
- * (never said in the form). Thumbnails: public/images/kreator/styl-<mood>.webp, real cards made
- * with the production generator on 2026-12-11.
+ * "Jaka ma być piosenka?": the mood sets the card's style and the song's music (back on 2026-12-11,
+ * without thumbnails; public/images/kreator/styl-<mood>.webp stay unused).
  */
 const moods = [
   { value: "wesola", label: "Wesoła" },
@@ -146,9 +144,9 @@ const isCharacter = (motif: string) => isSinger(motif) || isMusician(motif);
 const subCardOf = (motif: string): SubCard => (SHOW_STYLES && isStyle(motif) ? "styles" : allCharacters.some((m) => m.value === motif) ? "characters" : "");
 type SubCard = "" | "characters" | "styles" | "photo";
 
-const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Styl kartki", "Motyw", "Podsumowanie"];
+const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
-/** "Styl kartki" (step 4): only in the admin panel; customers get the default card and a mood picked from the occasion. */
+/** "Charakter" (step 4): the mood, for everyone (it sets the card's style and the music). */
 const STYLE_STEP = 4;
 /**
  * "Prezent" (step 5): only in the admin panel. Customers go from the dedication to the summary (the
@@ -362,7 +360,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     if (editing) {
       setEditing(false);
       go(SUMMARY);
-    } else go(christmasPick && step === 3 ? SUMMARY : !admin && step === 3 ? SUMMARY : step + 1);
+    } else go(christmasPick && step === 3 ? SUMMARY : !admin && step === STYLE_STEP ? SUMMARY : step + 1);
   };
   /** Customers: "Teledysk z Twoich zdjęć" from the summary, back to it when done or skipped. */
   const openPhoto = () => {
@@ -409,7 +407,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
         age: age ? Number(age) : null,
         motif: motif || "tort",
-        mood: admin ? mood || "wesola" : christmasPick ? "wesola" : autoSongMood(custom), musicStyle: "biesiadna",
+        mood: mood || "wesola", musicStyle: "biesiadna",
       };
       const response = admin
         ? await fetch("/api/admin/orders", {
@@ -459,10 +457,10 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
-  // Customers never see "Styl kartki": the bar and "Krok x z y" count without it.
-  const shownSteps = admin ? STEPS : STEPS.filter((_, i) => i !== STYLE_STEP && i !== MOTIF_STEP);
+  // Customers never see "Motyw" (the photo card opens from the summary): the bar and "Krok x z y" count without it.
+  const shownSteps = admin ? STEPS : STEPS.filter((_, i) => i !== MOTIF_STEP);
   // The photo card (step 5) is opened from the summary: counted as the summary.
-  const shownStep = admin ? step : step >= STYLE_STEP ? shownSteps.length - 1 : step;
+  const shownStep = admin ? step : step >= MOTIF_STEP ? shownSteps.length - 1 : step;
   const progress = <div className="wizard-progress" aria-label={`Krok ${shownStep + 1} z ${shownSteps.length}: ${shownSteps[shownStep]}`}>
     {shownSteps.map((s, i) => <span key={s} className={i <= shownStep ? "done" : undefined} />)}
   </div>;
@@ -472,7 +470,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     if (step === 5 && subCard && admin) { setDir("from-left"); setSubCard(""); return; }
     setEditing(false);
     if (!admin && step === MOTIF_STEP) { setSubCard(""); go(SUMMARY); return; }
-    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : !admin && step === SUMMARY ? 3 : step - 1);
+    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : !admin && step === SUMMARY ? STYLE_STEP : step - 1);
   }
 
   const body = <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
@@ -540,14 +538,11 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       </>}
 
       {step === 4 && <fieldset>
-        <legend>Wybierz styl kartki</legend>
-        <div className="occasions card-styles">
+        <legend>Jaka ma być piosenka?</legend>
+        <div className="occasions">
           {moods.map((m) => <button type="button" key={m.value} aria-pressed={mood === m.value}
             onClick={() => pick(() => setMood(m.value))}>
-            <span>
-              <Image src={`/images/kreator/styl-${m.value}.webp`} alt={`Kartka: ${m.label.toLowerCase()}`} width={640} height={360} sizes="(min-width: 700px) 240px, 45vw" />
-              {m.label}
-            </span>
+            <span>{m.label}</span>
           </button>)}
         </div>
         {mood && <NextButton />}
@@ -632,7 +627,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           {age && <Row label="Wiek" value={age} onEdit={() => edit(2)} />}
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
-          {admin && <Row label="Styl kartki" value={christmasPick ? "Świąteczna" : moodText} onEdit={() => edit(STYLE_STEP)} />}
+          <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(STYLE_STEP)} />
           {!admin && withPhoto && <Row label="Dodatek" value={<>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>} onEdit={openPhoto} />}
           {admin && <Row label="Prezent" value={withPhoto
             ? <>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>
@@ -692,7 +687,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     const forWhom = known ? `dla ${known.genitive}` : shownName ? `dla: ${shownName}` : recipientType ? `dla ${RECIPIENT_GENITIVE[recipientType]}` : "";
     const ageNumber = Number(age);
     const motifText = isCharacter(motif) ? ENSEMBLES[motif as Ensemble]?.label ?? characters.find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
-    const chips = [admin && step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
+    const chips = [step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
     return <form ref={formRef} className="song-form wizard sheet-form" onSubmit={submit} data-step={step}>
       <div className="sw-top">
         <button type="button" className="sw-icon" onClick={back} disabled={!canGoBack} aria-label={editing ? "Wróć do podsumowania" : "Wstecz"}><ArrowLeftIcon /></button>

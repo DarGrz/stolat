@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { wantsPreviewCard } from "@/workflows/production/song-preview";
+import { OWN_CARD_BEFORE_PAYMENT } from "@/lib/config";
 
 describe("card before payment", () => {
-  it("is drawn for an order without a photo, once, and never for a free song", () => {
-    expect(wantsPreviewCard({})).toBe(true);
+  it("is off (the order page shows the demo clip), and never for a photo, a drawn card or a free song", () => {
+    expect(wantsPreviewCard({})).toBe(OWN_CARD_BEFORE_PAYMENT);
     expect(wantsPreviewCard({ assets: { previewCard: "video/x/preview-card.png" } })).toBe(false);
     expect(wantsPreviewCard({ songPreview: { cardAttempts: 2 } })).toBe(false);
     expect(wantsPreviewCard({ photo: { companion: "none" } as never })).toBe(false);

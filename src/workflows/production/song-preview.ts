@@ -10,6 +10,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { OrderRecord } from "@/types/order";
 import { alternateTrack } from "@/lib/song-versions";
 import { addCost } from "@/lib/costs";
+import { OWN_CARD_BEFORE_PAYMENT } from "@/lib/config";
 import { lyricsAndMusic, musicReady, producePhotoCard, producePreviewCard, type Persist } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
@@ -153,7 +154,7 @@ const CARD_TRIES = 2;
 
 /** An order without a photo whose own card should be drawn before payment. */
 export function wantsPreviewCard(order: Pick<OrderRecord, "photo" | "freeSong" | "assets" | "songPreview">): boolean {
-  return !order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < CARD_TRIES;
+  return OWN_CARD_BEFORE_PAYMENT && !order.photo && !order.freeSong && !order.assets?.previewCard && (order.songPreview?.cardAttempts ?? 0) < CARD_TRIES;
 }
 
 /**

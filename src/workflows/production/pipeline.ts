@@ -50,6 +50,7 @@ import {
   shortCardWish,
   selectPerformance,
   movingBallad,
+  CLASSIC_POP,
   balladSectionTags,
   type CardDedication,
 } from "@/workflows/production/profiles";
@@ -341,11 +342,14 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
     }
     await persist(order);
   }
-  // Every customer song is a man-and-woman duet in one fixed style (owner's choice, 2026-12-11): the
-  // mood and Christmas no longer change the music. Admin films and free songs keep their own choice.
-  const fixedDuet = !order.createdByAdmin && !order.performance && !order.freeSong;
-  // A moving song is a cinematic ballad instead, sung by the one whose words they are (movingBallad).
-  const ballad = fixedDuet && order.mood === "wzruszajaca";
+  // Customer songs by the chosen mood (owner's choice, 2026-12-11; admin films and free songs keep their own):
+  // - wesoła: a man-and-woman duet in the config's style (acoustic pop), Christmas doesn't change it;
+  // - wzruszająca: a cinematic ballad, sung by the one whose words they are (movingBallad);
+  // - zabawna, uroczysta: as before, the 80s/90s pop sung solo with the mood's tempo (CLASSIC_POP).
+  const customerSong = !order.createdByAdmin && !order.performance && !order.freeSong;
+  const ballad = customerSong && order.mood === "wzruszajaca";
+  const classic = customerSong && (order.mood === "zabawna" || order.mood === "uroczysta");
+  const fixedDuet = customerSong && !ballad && !classic;
   const performance: OrderRecord["performance"] = ballad ? { kind: "solo", lead: profile.vocal }
     : fixedDuet ? { kind: "duet", lead: profile.vocal } : order.performance;
   const perspective = performance?.kind === "duet"
@@ -455,7 +459,7 @@ export async function lyricsAndMusic(order: OrderRecord, cfg: AiConfig, persist:
       // The bridge builds up on purpose: only the intro exclusions, without "build-up".
       exclude: [cfg.music.excludeIntro.split(/,\s*/).filter((x) => x !== "build-up").join(", "), cfg.music.excludeGenres, cfg.music.excludeQuality].join(", "),
     }
-    : buildMusicStyle(cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music,
+    : buildMusicStyle(classic ? { ...cfg, music: { ...cfg.music, ...CLASSIC_POP } } : cfg, profile, order.occasionType === "custom" && !order.customOccasion, voice, order.customPrompts?.music,
       !fixedDuet && !order.freeSong && isChristmasSong(order), fixedDuet ? undefined : order.mood);
   const lyrics = order.lyricsResult;
   const request: MusicSubmitInput = {

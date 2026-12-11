@@ -124,6 +124,16 @@ export function movingBallad(lead: "male" | "female"): string {
   return `Cinematic pop ballad, gentle acoustic guitar, emotional piano, lush strings, warm bass, subtle organic drums and soft choir; polished, warm, organic radio mix; 92 BPM, gentle verses opening into grand choruses and an emotional crescendo; warm intimate ${lead} lead with a wide climbing range, high notes, layered three-part harmonies and call-and-response backing vocals. Crystal clear native Polish pronunciation.`;
 }
 
+/**
+ * The earlier sound (AI config v12–v15, from 2026-12-09) kept for "zabawna" and "uroczysta" customer songs:
+ * 80s/90s Polish pop, sung solo; the mood adds its tempo (MOOD_MUSIC).
+ */
+export const CLASSIC_POP = {
+  base: "Heartwarming melodic Polish pop, nostalgic 80s and 90s European pop influences, modern high-end studio production, uplifting emotional atmosphere, major key, exceptionally catchy and memorable chorus, natural emotional expression, crystal clear native Polish pronunciation, acoustic rhythm guitar, melodic electric guitar, soft piano, warm bass guitar, live acoustic drums, subtle orchestral strings, delicate backing harmonies, rich organic instrumentation, sentimental yet joyful, family-friendly, heartfelt birthday celebration, radio-friendly arrangement, strong melodic hooks, balanced dynamics, emotional and uplifting finale, polished professional sound.",
+  baseGeneral: "Heartwarming melodic Polish pop, nostalgic 80s and 90s European pop influences, modern high-end studio production, uplifting emotional atmosphere, major key, exceptionally catchy and memorable chorus, natural emotional expression, crystal clear native Polish pronunciation, acoustic rhythm guitar, melodic electric guitar, soft piano, warm bass guitar, live acoustic drums, subtle orchestral strings, delicate backing harmonies, rich organic instrumentation, sentimental yet joyful, family-friendly, heartfelt celebration, radio-friendly arrangement, strong melodic hooks, balanced dynamics, emotional and uplifting finale, polished professional sound.",
+  groove: "Steady 124 BPM groove, live drums and warm bass.",
+};
+
 /** The vocal direction of each section of a moving ballad, in the order the sections come. */
 export function balladSectionTags(lyrics: string, lead: "male" | "female" = "female"): string {
   let chorus = 0;
