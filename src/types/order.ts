@@ -205,6 +205,11 @@ export interface OrderRecord {
   createdByAdmin?: boolean;
   /** Paid "Koncert Życzeń" extra: the film goes into the live stream's queue. */
   concert?: boolean;
+  /**
+   * "form": the default card that looks like the order form's preview (src/lib/form-card): a light
+   * photo with our own lettering. Every customer order from 2026-12-11; panel films keep the mood styles.
+   */
+  cardLook?: "form";
   /** Paid "Karta ze zdjęcia" extra (lib/photo-card): the recipient's face on the card; never published. */
   photo?: OrderPhoto;
   /** Admin films: animated "Subskrybuj" button in the 16:9 film (and no Facebook posting). */

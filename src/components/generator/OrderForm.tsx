@@ -11,6 +11,7 @@ import { CONSENT_CHANGED_EVENT, readConsent, saveConsent } from "@/lib/consent";
 import { ENSEMBLES } from "@/lib/ensembles";
 import { suggestEmail } from "@/lib/email/typos";
 import { formProgressId, reportFormStep } from "@/lib/form-progress-client";
+import { autoSongMood } from "@/lib/song-mood";
 import type { ComponentType, SVGProps } from "react";
 import { ChristmasTreeIcon } from "@/components/icons/ChristmasTreeIcon";
 import { SantaHatIcon } from "@/components/icons/SantaHatIcon";
@@ -146,6 +147,8 @@ type SubCard = "" | "characters" | "styles" | "photo";
 
 const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Styl kartki", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
+/** "Styl kartki" (step 4): only in the admin panel; customers get the default card and a mood picked from the occasion. */
+const STYLE_STEP = 4;
 
 /**
  * "Teledysk z Twoich zdjęć" (photo card): the gift on the card comes with the occasion — a cake for
@@ -352,7 +355,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     if (editing) {
       setEditing(false);
       go(SUMMARY);
-    } else go(christmasPick && step === 3 ? SUMMARY : step + 1);
+    } else go(christmasPick && step === 3 ? SUMMARY : !admin && step + 1 === STYLE_STEP ? STYLE_STEP + 1 : step + 1);
   };
   const edit = (to: number) => {
     setEditing(true);
@@ -392,7 +395,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
         recipientName: shownName, hobbies: notes.trim() || undefined, senderName: sender.trim() || undefined,
         age: age ? Number(age) : null,
         motif: motif || "tort",
-        mood: mood || "wesola", musicStyle: "biesiadna",
+        mood: admin ? mood || "wesola" : christmasPick ? "wesola" : autoSongMood(custom), musicStyle: "biesiadna",
       };
       const response = admin
         ? await fetch("/api/admin/orders", {
@@ -442,15 +445,18 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
-  const progress = <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
-    {STEPS.map((s, i) => <span key={s} className={i <= step ? "done" : undefined} />)}
+  // Customers never see "Styl kartki": the bar and "Krok x z y" count without it.
+  const shownSteps = admin ? STEPS : STEPS.filter((_, i) => i !== STYLE_STEP);
+  const shownStep = !admin && step > STYLE_STEP ? step - 1 : step;
+  const progress = <div className="wizard-progress" aria-label={`Krok ${shownStep + 1} z ${shownSteps.length}: ${STEPS[step]}`}>
+    {shownSteps.map((s, i) => <span key={s} className={i <= shownStep ? "done" : undefined} />)}
   </div>;
   const canGoBack = step > 0 || editing;
   function back() {
     // From the singers or musicians card, back to the gifts first.
     if (step === 5 && subCard) { setDir("from-left"); setSubCard(""); return; }
     setEditing(false);
-    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : step - 1);
+    go(editing ? SUMMARY : christmasPick && step === SUMMARY ? 3 : !admin && step - 1 === STYLE_STEP ? STYLE_STEP - 1 : step - 1);
   }
 
   const body = <div key={`${step}${subCard && step === 5 ? `-${subCard}` : ""}`} className={`wizard-step ${dir}${picking ? " picking" : ""}${leaving ? " leaving" : ""}`}>
@@ -608,7 +614,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           {age && <Row label="Wiek" value={age} onEdit={() => edit(2)} />}
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
-          <Row label="Styl kartki" value={christmasPick ? "Świąteczna" : moodText} onEdit={() => edit(4)} />
+          {admin && <Row label="Styl kartki" value={christmasPick ? "Świąteczna" : moodText} onEdit={() => edit(STYLE_STEP)} />}
           <Row label="Prezent" value={withPhoto
             ? <>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>
             : isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />
@@ -663,11 +669,11 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
     const forWhom = known ? `dla ${known.genitive}` : shownName ? `dla: ${shownName}` : recipientType ? `dla ${RECIPIENT_GENITIVE[recipientType]}` : "";
     const ageNumber = Number(age);
     const motifText = isCharacter(motif) ? ENSEMBLES[motif as Ensemble]?.label ?? characters.find((m) => m.value === motif)?.label : shownMotifs.find((m) => m.value === motif)?.label;
-    const chips = [step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
+    const chips = [admin && step > 4 && mood ? moodText : "", step > 5 || (step === SUMMARY && motif) ? motifText : ""].filter(Boolean);
     return <form ref={formRef} className="song-form wizard sheet-form" onSubmit={submit} data-step={step}>
       <div className="sw-top">
         <button type="button" className="sw-icon" onClick={back} disabled={!canGoBack} aria-label={editing ? "Wróć do podsumowania" : "Wstecz"}><ArrowLeftIcon /></button>
-        <div className="sw-stage">{progress}<p>Krok {step + 1} z {STEPS.length} · {STEPS[step]}</p></div>
+        <div className="sw-stage">{progress}<p>Krok {shownStep + 1} z {shownSteps.length} · {STEPS[step]}</p></div>
         <button type="button" className="sw-icon" onClick={onClose} aria-label="Zamknij kreator (wybory zostaną zapamiętane)"><XMarkIcon /></button>
       </div>
       <div className="sw-visual" data-mood={mood || undefined} aria-hidden="true">

@@ -29,7 +29,7 @@ function gemini(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
-async function generateImageWithGemini(cfg: AiConfig, prompt: string, aspectRatio: "16:9" | "9:16"): Promise<Buffer> {
+export async function generateImageWithGemini(cfg: AiConfig, prompt: string, aspectRatio: "16:9" | "9:16"): Promise<Buffer> {
   const res = await gemini().models.generateContent({
     model: cfg.models.geminiImage,
     contents: prompt,

@@ -12,7 +12,7 @@ import { promisify } from "util";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
-import { photoCardPeople, playfulCardPrompt, playfulPerson, tenderCardPrompt, tenderPhotoCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
+import { LIKENESS, photoCardPeople, playfulCardPrompt, playfulPerson, tenderCardPrompt, tenderPhotoCardPrompt, usesPlayfulCard, usesTenderCard } from "@/workflows/production/card-moods";
 import { decryptSecret } from "@/lib/security/crypto";
 import { downloadFromStorage, signedStorageUrl, uploadToStorage } from "@/lib/storage";
 import { generateSongLyrics } from "@/services/lyrics/lyrics-service";
@@ -47,11 +47,14 @@ import {
   RECIPIENT_PROFILES,
   resolveRecipientType,
   SCENE_MAX_AGE,
+  shortCardWish,
   selectPerformance,
   type CardDedication,
 } from "@/workflows/production/profiles";
 import sharp from "sharp";
 import { PRICES, addCost } from "@/lib/costs";
+import { formCardBackgroundPrompt, formCardPhotoPrompt, type FormCardText } from "@/lib/form-card";
+import { generateImageWithGemini } from "@/services/visuals/visual-service";
 import { commentOnYouTubeVideo, uploadYouTubeVideo } from "@/services/youtube/youtube-service";
 import { sendSongReadyEmail } from "@/services/email/email-service";
 import { publishFacebookOrder } from "@/workflows/production/facebook";
@@ -522,6 +525,61 @@ function cardDedication(order: OrderRecord): CardDedication {
   };
 }
 
+/** The lettering of the default card: the inflected lines, or plain ones when inflection failed. */
+async function formCardText(order: OrderRecord, cfg: AiConfig): Promise<FormCardText> {
+  await inflectCardLines(order, cfg);
+  const d = cardDedication(order);
+  const lines = order.cardLines;
+  const plainOccasion = order.occasionType === "urodziny" ? "z okazji urodzin" : order.occasionType === "imieniny" ? "z okazji imienin" : undefined;
+  return {
+    recipient: lines?.recipient ?? `dla ${order.nameForms?.genitive ?? d.recipient}`,
+    occasion: lines ? lines.occasion : plainOccasion,
+    sender: lines ? lines.sender : d.sender ? `od ${d.sender}` : undefined,
+    wish: shortCardWish(cfg, d.occasion),
+  };
+}
+
+const FORM_CARD_TRIES = 2;
+
+/** The default card ("Jak w podglądzie", order.cardLook "form"): a light photo with our own lettering. */
+async function produceFormCard(order: OrderRecord, cfg: AiConfig): Promise<Buffer> {
+  const text = await formCardText(order, cfg);
+  const prompt = formCardBackgroundPrompt({ occasionType: order.occasionType, customOccasion: order.customOccasion, motif: order.motif?.kind });
+  let picture: Buffer | undefined;
+  let last: unknown;
+  for (let i = 0; i < FORM_CARD_TRIES && !picture; i++) {
+    try {
+      picture = await generateImageWithGemini(cfg, prompt, "16:9");
+      logUsage(order, "graphic", { provider: "gemini", model: cfg.models.geminiImage, inputTokens: 0, outputTokens: 0, usd: PRICES.geminiImageFlat() });
+    } catch (e) {
+      last = e;
+    }
+  }
+  if (!picture) throw last instanceof Error ? last : new Error("Nie udało się narysować tła kartki.");
+  const { renderFormCard } = await import("@/lib/form-card/render");
+  return renderFormCard(picture, text);
+}
+
+/** "Teledysk z Twoich zdjęć" in the default look: the people from the photos in the scene, our lettering below. */
+async function produceFormPhotoCard(order: OrderRecord, cfg: AiConfig, references: Buffer[]): Promise<Buffer> {
+  const photo = order.photo!;
+  const text = await formCardText(order, cfg);
+  const prompt = formCardPhotoPrompt(
+    { occasionType: order.occasionType, customOccasion: order.customOccasion, motif: order.motif?.kind },
+    {
+      recipientGender: RECIPIENT_PROFILES[resolveRecipientType(order.recipientType, order.recipientName)].recipientGender,
+      age: order.age,
+      companion: photo.companion === "self" && !photo.self ? "none" : photo.companion,
+      romantic: romanticOrder(order),
+      likeness: LIKENESS,
+    },
+  );
+  const res = await editImageWithOpenAI(cfg, prompt, references, "horizontal");
+  logUsage(order, "photo-card", res.usage);
+  const { renderFormCard } = await import("@/lib/form-card/render");
+  return renderFormCard(await ensureRatio(res.image, 16 / 9), text);
+}
+
 const PHOTO_CARD_ATTEMPTS = 3;
 
 /** A couple's occasion, or the song is for a partner: the companion on a photo card is the partner. */
@@ -542,6 +600,7 @@ export async function producePhotoCard(order: OrderRecord, baseCfg: AiConfig, or
   const toPng = (b: Buffer) => sharp(b).png().toBuffer();
   const references = await Promise.all([photo.recipient, ...(photo.companion === "self" && photo.self ? [photo.self] : [])]
     .map(async (path) => toPng(await downloadFromStorage(path))));
+  if (order.cardLook === "form" && orientation === "horizontal") return produceFormPhotoCard(order, cfg, references);
   const dedication = cardDedication(order);
   // A moving song: a calm evening at home with gold lettering, no party hat and no balloons.
   const tender = order.mood === "wzruszajaca";
@@ -582,6 +641,10 @@ async function produceGraphic(
   orientation: Orientation,
   baseCfg: AiConfig,
 ): Promise<{ image: Buffer; withPerformers: boolean }> {
+  // The default card of a customer's order: the form's look, our own lettering (no text checks).
+  if (order.cardLook === "form" && orientation === "horizontal" && !order.performance && !order.freeSong) {
+    return { image: await produceFormCard(order, baseCfg), withPerformers: false };
+  }
   const cfg = cardStyleFor(baseCfg, order.mood);
   const dedication = cardDedication(order);
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";

@@ -125,6 +125,8 @@ export async function POST(request: Request) {
       nip: input.nip || undefined,
       amountGrosze: orderPriceGrosze(input.motif, input.concert && publish, Boolean(photo)),
       concert: (input.concert && publish) || undefined,
+      // The card looks like the form's preview (a light photo with our lettering).
+      cardLook: "form",
       photo,
       currency: APP_CONFIG.currency,
       paymentStatus: "pending",

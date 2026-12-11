@@ -143,7 +143,7 @@ const PHOTO_GIFTS: Partial<Record<OrderMotif, string>> = {
   choinka: "a beautifully wrapped gift box with a big satin ribbon, by a decorated Christmas tree",
 };
 
-const LIKENESS = "keep the face exactly recognisable (face shape, eyes and eye colour, nose, mouth, hairstyle and hair colour, facial hair, skin tone, apparent age); do not beautify, slim or change the features";
+export const LIKENESS = "keep the face exactly recognisable (face shape, eyes and eye colour, nose, mouth, hairstyle and hair colour, facial hair, skin tone, apparent age); do not beautify, slim or change the features";
 
 /** The people line of a photo card (first reference photo: the recipient; second: the customer). */
 export function photoCardPeople(p: PhotoCardPeople): string {
