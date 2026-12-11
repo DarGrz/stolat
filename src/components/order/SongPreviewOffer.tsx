@@ -275,7 +275,7 @@ export function SongPreviewOffer({ token, perks: perkList, forWhom, summary, pre
           ) : (demoVideo || demoCard) && (
             <p className="-mt-1 flex items-start gap-2 rounded-xl border border-[#ead2c4] bg-[#fbeee9] px-3.5 py-2.5 text-sm leading-snug text-[#66102a]">
               <InformationCircleIcon className="mt-px h-5 w-5 flex-none" aria-hidden="true" />
-              <span><strong>{demoVideo ? "To film demo." : "To podgląd."}</strong> Gotowy teledysk powstaje indywidualnie, więc może różnić się od tej wersji.</span>
+              <span><strong>{demoVideo ? "To film demo." : "To podgląd."}</strong> W pełnej wersji teledysku grafiki będą całkowicie dopasowane do Twojego zamówienia i tekstu piosenki.</span>
             </p>
           )}
           <p className="text-center text-lg leading-snug text-[#38282a] sm:text-xl">

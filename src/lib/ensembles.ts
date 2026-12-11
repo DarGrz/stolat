@@ -109,10 +109,12 @@ export const ENSEMBLES: Record<Ensemble, EnsembleSpec> = {
     era: true,
     // The eras are always sung by a man (owner's decision, 2026-12-08).
     lead: "male",
-    performers: "A cheerful 1960s beat band of four young musicians on a small stage, every one of them playing an instrument: two guitarists with vintage electric guitars and a small tube amplifier, a bass guitarist and a drummer at a classic drum kit with a bass drum.",
-    attire: "They wear 1960s fashion: matching slim dark suits with narrow ties and white shirts, mop-top haircuts and Chelsea boots, with warm vintage stage lights behind them.",
+    // Polish big-beat, not a British band: matching suits and mop-tops read as a real band and the video
+    // model refuses them (2026-12-11).
+    performers: "A cheerful Polish 1960s big-beat band (bigbit) of four musicians in their twenties on a small Polish dance-hall stage, every one of them playing an instrument: two guitarists with vintage Eastern European electric guitars and a small tube amplifier, a bass guitarist and a drummer at a classic drum kit with a bass drum. Original, clearly different faces, not resembling any real band.",
+    attire: "They look like a Polish big-beat band from 1960s Polish dance halls and student clubs, not British or American: each dressed differently, a light-grey jacket, a dark-green cardigan, a checked jacket and a white shirt with a thin knitted tie, short side-parted or combed-back hair, one with wavy hair, no fringes over the eyebrows, no matching suits. Behind them a 1960s Polish dance hall with a curtain, paper lanterns and warm vintage stage lights.",
     music: "1960s rock, classic beat, vintage tube amp guitar, warm spring reverb, jangly rhythm guitar, energetic male vocals, backing vocal harmonies, punchy analog drums, warm retro mono mix.",
-    check: "a 1960s beat band in slim suits, the musicians playing electric guitars, a bass or drums, with no singer holding a microphone.",
+    check: "a 1960s big-beat band in jackets, cardigans or shirts, the musicians playing electric guitars, a bass or drums, with no singer holding a microphone.",
     fallback: "The main motif is a 1960s beat still life: a vintage electric guitar leaning on a small tube amplifier, a classic drum kit and a vinyl single under warm vintage stage lights, the clear centre of attention, with no people.",
   },
   mikolaj: {

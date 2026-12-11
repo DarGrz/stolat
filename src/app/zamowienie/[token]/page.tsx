@@ -42,7 +42,7 @@ const DEMO_VIDEO_FROM = Date.parse("2026-12-07T00:00:00+01:00");
 
 /** Musicians with a demo film of their own (public/video/demo-zamowienie-<file>.mp4). */
 const OWN_DEMO_FILMS: Record<string, string> = {
-  mikolaj: "mikolaj", gorale: "gorale", orkiestra_gornicza: "gornicza", folk: "folk", akordeon: "akordeon", lata80: "lata80", trzej_krolowie: "krolowie",
+  mikolaj: "mikolaj", gorale: "gorale", orkiestra_gornicza: "gornicza", folk: "folk", akordeon: "akordeon", lata80: "lata80", lata60: "lata60", trzej_krolowie: "krolowie",
 };
 
 /**
