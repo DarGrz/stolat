@@ -82,11 +82,16 @@ const recipients: Array<{ type: RecipientChoice; label: string; question: string
   { type: "inna", label: "Inna bliska osoba", question: "Jak ma na imię ta osoba?", wide: true },
 ];
 
+/**
+ * "Wybierz styl kartki": each card style is a mood, and the mood also sets the song's music
+ * (never said in the form). Thumbnails: public/images/kreator/styl-<mood>.webp, real cards made
+ * with the production generator on 2026-12-11.
+ */
 const moods = [
-  { value: "wesola", label: "Wesoła" },
-  { value: "zabawna", label: "Zabawna" },
-  { value: "wzruszajaca", label: "Wzruszająca" },
-  { value: "uroczysta", label: "Uroczysta" },
+  { value: "wesola", label: "Wesoła", style: "Złota" },
+  { value: "zabawna", label: "Zabawna", style: "Kolorowa" },
+  { value: "wzruszajaca", label: "Wzruszająca", style: "Nastrojowa" },
+  { value: "uroczysta", label: "Uroczysta", style: "Elegancka" },
 ] as const;
 
 /** A tapped choice lights up for LIT_MS, then the card fades out (LEAVE_MS) and the next one slides in. */
@@ -139,7 +144,7 @@ const isCharacter = (motif: string) => isSinger(motif) || isMusician(motif);
 const subCardOf = (motif: string): SubCard => (SHOW_STYLES && isStyle(motif) ? "styles" : allCharacters.some((m) => m.value === motif) ? "characters" : "");
 type SubCard = "" | "characters" | "styles" | "photo";
 
-const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Charakter", "Motyw", "Podsumowanie"];
+const STEPS = ["Okazja", "Dla kogo", "Imię", "Dedykacja", "Styl kartki", "Motyw", "Podsumowanie"];
 const SUMMARY = STEPS.length - 1;
 
 /**
@@ -220,6 +225,16 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
   const [concert, setConcert] = useState(false);
   const [photo, setPhoto] = useState<PhotoChoice>(NO_PHOTO);
   const [concertMode, setConcertMode] = useState<"open" | "paused" | "hidden">("hidden");
+  /** Gift tiles the panel can switch on ("Postacie", "Niespodzianka"); hidden until it says so. The admin always sees them. */
+  const [giftOptions, setGiftOptions] = useState({ characters: admin, surprise: admin });
+  useEffect(() => {
+    if (admin) return;
+    let live = true;
+    fetch("/api/form/options", { cache: "no-store" }).then((r) => r.json())
+      .then((d: { characters?: boolean; surprise?: boolean }) => { if (live) setGiftOptions({ characters: d.characters === true, surprise: d.surprise === true }); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [admin]);
   const atSummary = step === SUMMARY;
   useEffect(() => {
     if (admin) return;
@@ -424,7 +439,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
   const occasionText = occasion === "Inna okazja" ? customOccasion.trim() || "Inna okazja" : occasionName || "Bez okazji";
   const recipientText = recipients.find((r) => r.type === recipientType)?.label ?? "";
-  const moodText = moods.find((m) => m.value === mood)?.label ?? "Wesoła";
+  const moodText = moods.find((m) => m.value === mood)?.style ?? "Złota";
   const ageLabel = occasion === "Urodziny" ? "Ile lat kończy? (opcjonalnie)" : "Wiek (opcjonalnie)";
 
   const progress = <div className="wizard-progress" aria-label={`Krok ${step + 1} z ${STEPS.length}: ${STEPS[step]}`}>
@@ -503,11 +518,14 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
       </>}
 
       {step === 4 && <fieldset>
-        <legend>Jaka ma być piosenka?</legend>
-        <div className="occasions">
+        <legend>Wybierz styl kartki</legend>
+        <div className="occasions card-styles">
           {moods.map((m) => <button type="button" key={m.value} aria-pressed={mood === m.value}
             onClick={() => pick(() => setMood(m.value))}>
-            <span>{m.label}</span>
+            <span>
+              <Image src={`/images/kreator/styl-${m.value}.webp`} alt={`Kartka w stylu: ${m.style.toLowerCase()}`} width={640} height={360} sizes="(min-width: 700px) 240px, 45vw" />
+              {m.style}{admin && <small className="motif-extra">{m.label}</small>}
+            </span>
           </button>)}
         </div>
         {mood && <NextButton />}
@@ -526,19 +544,19 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
               }}>
               <span><CameraIcon />Teledysk z Twoich zdjęć<small className="motif-extra">Nowość</small></span>
             </button>}
-            <button type="button" aria-pressed={motif === value && !withPhoto} className={wide ? "wide" : undefined}
+            {(value !== "niespodzianka" || giftOptions.surprise) && <button type="button" aria-pressed={motif === value && !withPhoto} className={wide ? "wide" : undefined}
               onClick={() => pick(() => chooseMotif(value))}>
               <span><Icon />{label}{!admin && isChristmasMotif(value) && <small className="motif-extra">Oferta świąteczna</small>}</span>
-            </button>
+            </button>}
           </Fragment>)}
-          <button type="button" aria-pressed={(!withPhoto && subCardOf(motif) === "characters") || openingCharacters} className="wide"
+          {giftOptions.characters && <button type="button" aria-pressed={(!withPhoto && subCardOf(motif) === "characters") || openingCharacters} className="wide"
             onClick={() => {
               if (picking) return;
               setOpeningCharacters(true);
               pickThen(() => { setOpeningCharacters(false); setDir("from-right"); setSubCard("characters"); });
             }}>
             <span><UserGroupIcon />Postacie</span>
-          </button>
+          </button>}
           {SHOW_STYLES && <button type="button" aria-pressed={subCardOf(motif) === "styles" || openingStyles} className="wide"
             onClick={() => {
               if (picking) return;
@@ -590,7 +608,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
           {age && <Row label="Wiek" value={age} onEdit={() => edit(2)} />}
           <Row label="Od kogo" value={sender.trim() || "—"} onEdit={() => edit(3)} />
           {notes.trim() && <Row label={female ? "O niej" : "O nim"} value={notes.trim()} onEdit={() => edit(3)} />}
-          <Row label="Charakter" value={christmasPick ? `Świąteczna, ${moodText.toLowerCase()}` : moodText} onEdit={() => edit(4)} />
+          <Row label="Styl kartki" value={christmasPick ? "Świąteczna" : moodText} onEdit={() => edit(4)} />
           <Row label="Prezent" value={withPhoto
             ? <>Teledysk z Twoich zdjęć · <b>+{formatPricePln(PHOTO_EXTRA_GROSZE)}</b><small>{photo.companion === "self" ? "na karcie: " + shownName + " i Ty" : photo.companion === "woman" ? "obok: piękna kobieta" : photo.companion === "man" ? "obok: przystojny mężczyzna" : `na karcie: ${shownName}`}</small></>
             : isStyle(motif) ? `Styl: ${ENSEMBLES[motif as Ensemble].label}` : isCharacter(motif) ? `Postać: ${[...characters, santa].find((m) => m.value === motif)?.label}` : shownMotifs.find((m) => m.value === motif)?.label ?? "Tort"} onEdit={() => edit(5)} />

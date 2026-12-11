@@ -10,6 +10,8 @@ import { AdminWorkflowClient } from "@/components/admin/AdminWorkflowClient";
 import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 import { AdminCreateOrderForm } from "@/components/admin/AdminCreateOrderForm";
 import { AdminBalances } from "@/components/admin/AdminBalances";
+import { FormOptionsSwitch } from "@/components/admin/FormOptionsSwitch";
+import { getFormOptions } from "@/lib/form-options";
 import { facebookPublicationsForOrders, markStaleFacebookPublications } from "@/workflows/production/facebook";
 import { facebookConfig } from "@/services/facebook/facebook-service";
 import { instagramConfig, instagramEnabled, visibleSocialPublications } from "@/services/facebook/instagram-service";
@@ -182,6 +184,8 @@ export default async function AdminDashboardPage() {
             <p className="admin-muted text-sm">Brak danych — źródła zapisują się od tej wersji, przy nowych zamówieniach.</p>
           )}
         </section>
+
+        <FormOptionsSwitch options={await getFormOptions()} />
 
         <section className="admin-card rounded-2xl p-4 sm:p-6">
           <h2 className="text-xl font-bold mb-1">Nowy film bez płatności</h2>
