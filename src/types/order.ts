@@ -40,6 +40,8 @@ export interface Performance {
   lead: "male" | "female";
   /** Musicians chosen under "Muzycy": their own look and arrangement, no lip-sync. */
   ensemble?: Ensemble;
+  /** Set while producing (never stored): what the singers hold and the setting, by occasion (occasion-props.ts). */
+  props?: { female: string; male: string; scenery: string };
 }
 
 export type MusicStyle =

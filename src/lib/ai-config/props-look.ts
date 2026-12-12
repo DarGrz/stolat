@@ -1,0 +1,13 @@
+/**
+ * The texts of `propsLook` (AI config from version 17): singers hold props by occasion instead of
+ * instruments. Kept here so a new config version can be made from the active one plus these.
+ */
+export const PROPS_LOOK = {
+  duet: "Exactly two adults, one strikingly handsome man and one strikingly beautiful woman, standing close together and smiling warmly at the viewer: the woman holds {{female}}, the man holds {{male}}, at chest height. No musical instruments, no microphones, no other people.",
+  solo: "One adult {{singer}} alone, smiling warmly at the viewer, holding {{prop}} at chest height. No musical instruments, no microphones, no other people.",
+  attire: "They are strikingly attractive, well-groomed adults in elegant formal attire, with no microphones and no instruments. They look straight into the lens with a warm, charming smile, lips closed, as if greeting the person watching. Natural, flattering faces, never a caricature or distorted face.",
+  anatomy: "Every person is anatomically correct: exactly two arms and two hands with five fingers each. No microphones and no instruments; what they hold (flowers, a glass or a gift) is drawn whole and correctly shaped, held naturally with relaxed fingers, one item per person; the other hand rests or gestures naturally. No extra or detached hands or arms. Never cut a body off in mid-air: each body continues down to the bottom edge of the frame or disappears naturally behind a solid object in front of it, with no scenery or water visible below a floating torso.",
+  scenery: "Setting behind the people: {{scenery}}, softly blurred.",
+  animationAttire: "Performers are strikingly attractive adults, tastefully styled in elegant formal attire. Nobody sings or speaks: lips stay closed in a warm smile and never mouth words. They have no instruments: each keeps holding exactly the same item as on the card (flowers, a glass or a gift), unchanged in shape and number, hands natural with five fingers. Preserve their identity and number throughout. They look straight into the camera most of the time, as if smiling at the person watching.",
+  scenePerformers: "The same people as in the reference image, with the same faces, hair and clothes, in an elegant, warm setting with soft bokeh lights behind, smiling warmly and holding the same items as in the reference (flowers, a glass or a gift), with no instruments and no microphones (Nobody sings or speaks: lips stay closed in a warm smile and never mouth words.), seen from the waist up, facing the viewer and looking straight into the camera as if smiling at them: {{performers}} {{anatomy}} Do not copy the dedication badge or any lettering from the reference.",
+};

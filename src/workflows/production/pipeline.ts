@@ -9,6 +9,7 @@ import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
+import { occasionProps } from "@/lib/occasion-props";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
@@ -503,7 +504,12 @@ function performanceFor(order: OrderRecord, orientation: Orientation): OrderReco
   // A photo card shows the recipient (and their companion), never singers or musicians.
   if (order.photo) return undefined;
   const dropped = orientation === "vertical" ? order.assets?.withoutPerformers9x16 : order.assets?.withoutPerformers16x9;
-  return dropped ? undefined : order.performance;
+  return dropped ? undefined : withOccasionProps(order);
+}
+
+/** The order's performers with what they hold and the setting for its occasion (used only by a config with propsLook). */
+export function withOccasionProps(order: OrderRecord): OrderRecord["performance"] {
+  return order.performance && { ...order.performance, props: occasionProps(order) };
 }
 
 /** Solemn and moving songs get the classic greeting-card look; the others the YouTube-thumbnail look (funny and moving songs' plain cards have their own short prompts: card-moods.ts). */
@@ -655,7 +661,7 @@ async function produceGraphic(
   const step = orientation === "vertical" ? "graphic-9x16" : "graphic";
   const customScene = order.customPrompts?.graphic
     ?? (order.freeSong ? `A scene that illustrates this song: ${JSON.stringify(order.freeSong.theme)}, in the mood of its music: ${JSON.stringify(order.customPrompts?.music ?? "")}.` : motifScene(order));
-  const lineups = order.performance ? [order.performance, undefined] : [undefined];
+  const lineups = order.performance ? [withOccasionProps(order), undefined] : [undefined];
   // A funny song: the short party prompt (with a laughing adult when the scene allows one).
   const playful = usesPlayfulCard(order);
   const person = playfulPerson(order);
@@ -928,7 +934,7 @@ async function produceStoryScene(order: OrderRecord, role: SceneRole, orientatio
     recipientType: resolveRecipientType(order.recipientType, order.recipientName),
     occasion: order.occasionType === "custom" ? order.customOccasion : occasionLabel(order),
     hobbies: order.hobbies,
-    performance: withPerformers ? order.performance : undefined,
+    performance: withPerformers ? withOccasionProps(order) : undefined,
     customScene: order.customPrompts?.graphic,
     orientation,
     lyricImage: role.startsWith("lyric-") ? order.lyricImages?.[Number(role.slice(6))] : undefined,

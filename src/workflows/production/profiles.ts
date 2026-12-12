@@ -224,8 +224,31 @@ export function selectPerformance(_seed: string, lead: Performance["lead"]): Per
   return { kind: "solo", lead };
 }
 
+/**
+ * Singers (solo, duet) holding props by occasion instead of instruments: only with a config that
+ * has `propsLook` and an order whose props were set while producing (withOccasionProps). A band,
+ * an orchestra and characters keep their instruments.
+ */
+export function propsLookFor(cfg: AiConfig, performance: Performance | undefined) {
+  return cfg.propsLook && performance?.props && !performance.ensemble && performance.kind !== "orchestra"
+    ? { look: cfg.propsLook, props: performance.props }
+    : undefined;
+}
+
+/** The people's anatomy line: with props, about holding the props instead of playing. */
+export function anatomyFor(cfg: AiConfig, performance: Performance | undefined): string {
+  return propsLookFor(cfg, performance)?.look.anatomy ?? cfg.card.anatomy;
+}
+
 export function performerDescription(cfg: AiConfig, performance: Performance): string {
   const p = cfg.card.performers;
+  const withProps = propsLookFor(cfg, performance);
+  if (withProps) {
+    const { look, props } = withProps;
+    return performance.kind === "duet"
+      ? fill(look.duet, { female: props.female, male: props.male })
+      : fill(look.solo, { singer: performance.lead === "male" ? p.singerMale : p.singerFemale, prop: performance.lead === "male" ? props.male : props.female });
+  }
   if (performance.kind === "duet") return p.duet;
   const singer = performance.lead === "male" ? p.singerMale : p.singerFemale;
   const ensemble = ensembleSpec(performance);
@@ -336,18 +359,23 @@ export function performerVariety(cfg: AiConfig, performance: Performance, seed: 
   return [...looks, expression].filter(Boolean).map((l) => (/[.!]$/.test(l) ? l : `${l}.`)).join(" ");
 }
 
+function propsSetting(cfg: AiConfig, performance: Performance | undefined): string | undefined {
+  const withProps = propsLookFor(cfg, performance);
+  return withProps ? fill(withProps.look.scenery, { scenery: withProps.props.scenery }) : undefined;
+}
+
 function horizontalPerformerLayout(cfg: AiConfig, performance: Performance, orderSeed: string, age?: number | null): string {
   const h = cfg.card.horizontal;
   const ensemble = ensembleSpec(performance);
   const who = ensemble ? "" : performance.kind === "duet" ? h.duet : performance.kind === "orchestra" ? h.orchestra : h.solo;
   return [
     fill(h.intro, { performers: performerDescription(cfg, performance) }),
-    ensemble?.attire ?? h.attire,
+    ensemble?.attire ?? propsLookFor(cfg, performance)?.look.attire ?? h.attire,
     performerVariety(cfg, performance, orderSeed, age),
     ensemble ? ENSEMBLE_LAYOUT : h.layout,
     who,
     h.decor,
-    cfg.card.anatomy,
+    anatomyFor(cfg, performance),
     h.readability,
   ].filter(Boolean).join(" ");
 }
@@ -382,7 +410,7 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
     params.customScene ? fill(c.customScene, { scene: JSON.stringify(params.customScene) }) : "",
     params.performance && vertical
       // The layout that works best for Reels/Shorts: performers on top, the dedication badge in front of them.
-      ? `${fill(params.performance.ensemble ? ENSEMBLE_VERTICAL : c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: c.anatomy })} ${performerVariety(cfg, params.performance, orderSeed, params.age)}`.trim()
+      ? `${fill(params.performance.ensemble ? ENSEMBLE_VERTICAL : c.verticalPerformers, { performers: performerDescription(cfg, params.performance), anatomy: anatomyFor(cfg, params.performance) })} ${performerVariety(cfg, params.performance, orderSeed, params.age)}`.trim()
       : params.performance
       ? horizontalPerformerLayout(cfg, params.performance, orderSeed, params.age)
       : params.customScene
@@ -390,7 +418,11 @@ export function buildGraphicPrompt(cfg: AiConfig, params: {
         : c.noPeople,
     // A song cover takes its scene from the song: the card's drawn backdrop, gift-and-champagne
     // arrangement and flower finish would bring the greeting card back.
-    ...(cover ? [] : [pick(c.backgrounds, seed, "background"), pick(c.compositions, seed, "layout"), pick(c.finishes, seed, "finish")]),
+    // With props by occasion, the occasion's setting replaces the drawn backdrop.
+    ...(cover ? [] : [
+      propsSetting(cfg, params.performance) ?? pick(c.backgrounds, seed, "background"),
+      pick(c.compositions, seed, "layout"), pick(c.finishes, seed, "finish"),
+    ]),
     cover ? COVER_DECOR : c.presents,
     // Case-insensitive: the occasion is passed in lowercase since the card lines change.
     cover ? "" : dedication.occasion?.toLocaleLowerCase("pl") === "urodziny" ? c.birthdayCake : c.otherOccasion,
@@ -427,7 +459,7 @@ export function buildAnimationPrompt(
     cfg.card.captionArea,
     p.begin,
     performerDescription(cfg, performance),
-    ensembleSpec(performance)?.attire ?? p.attire,
+    ensembleSpec(performance)?.attire ?? propsLookFor(cfg, performance)?.look.animationAttire ?? p.attire,
     performance.ensemble ? ENSEMBLE_MOVE : p.move,
     p.preserve,
     p.objects,
@@ -480,7 +512,7 @@ export function buildScenePrompt(cfg: AiConfig, params: {
   switch (role) {
     case "performers":
       subject = params.performance
-        ? fill(sc.performersWith, { performers: performerDescription(cfg, params.performance), anatomy: cfg.card.anatomy })
+        ? fill(propsLookFor(cfg, params.performance)?.look.scenePerformers ?? sc.performersWith, { performers: performerDescription(cfg, params.performance), anatomy: anatomyFor(cfg, params.performance) })
         : fill(sc.performersWithout, { noPeople: sc.fallbackNoPeople });
       break;
     case "occasion":

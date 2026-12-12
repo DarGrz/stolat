@@ -99,6 +99,11 @@ export const aiConfigSchema = z.object({
     looksMale: z.array(text).default([]),
     looksFemale: z.array(text).default([]),
   }),
+  // Added after version 16: singers (solo, duet) hold props by occasion instead of instruments,
+  // with the occasion's setting (occasion-props.ts). Absent in older versions: instruments as before.
+  propsLook: z.object({
+    duet: text, solo: text, attire: text, anatomy: text, scenery: text, animationAttire: text, scenePerformers: text,
+  }).optional(),
   // Added after version 11: the classic card look for solemn and moving songs (see card-classic.ts).
   cardClassic: z.object({
     openingOccasion: text, openingGeneral: text, style: text, palette: text, verticalPerformers: text,
@@ -176,6 +181,10 @@ export const TEMPLATE_PLACEHOLDERS: Record<string, string[]> = {
   "scenes.lyricSubject": ["image", "noPeople"],
   "scenes.ageHint": ["age"],
   "checks.card.performers": ["performers"],
+  "propsLook.duet": ["female", "male"],
+  "propsLook.solo": ["singer", "prop"],
+  "propsLook.scenery": ["scenery"],
+  "propsLook.scenePerformers": ["performers", "anatomy"],
 };
 
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
