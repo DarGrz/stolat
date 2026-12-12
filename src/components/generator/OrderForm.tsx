@@ -20,6 +20,11 @@ import { NO_PHOTO, PhotoStep, photoComplete, photoPayload, type PhotoChoice } fr
 import { PHOTO_EXTRA_GROSZE } from "@/lib/config";
 
 /** Fired by the wizard host when an occasion tile outside the form opens it (detail: the label). */
+/** Focus the field when it appears, but only with a mouse: on a phone the keyboard would cover half the step. */
+function focusWithMouse(el: HTMLInputElement | null) {
+  if (el && window.matchMedia("(pointer: fine)").matches) el.focus({ preventScroll: true });
+}
+
 export const WIZARD_OCCASION_EVENT = "slc:wizard-occasion";
 
 function onConsentChange(onChange: () => void) {
@@ -477,7 +482,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
       {step === 2 && <>
         <label>{recipients.find((r) => r.type === recipientType)?.question ?? "Jak ma na imię?"}
-          <input autoFocus required minLength={2} maxLength={60} value={name} onChange={(e) => setName(capitalizeName(e.target.value))}
+          <input ref={focusWithMouse} required minLength={2} maxLength={60} value={name} onChange={(e) => setName(capitalizeName(e.target.value))}
             autoCapitalize="words" placeholder={recipientType === "inna" ? "Np. Kasia lub Krzysiek" : female ? "Np. Kasia" : "Np. Krzysiek"}
             aria-describedby="name-hint" />
           <small id="name-hint" className="font-normal">To imię pojawi się w piosence i teledysku.</small>
@@ -493,7 +498,7 @@ export function OrderForm({ admin = false, layout = "inline", initialOccasion, o
 
       {step === 3 && <>
         <label>Od kogo? (opcjonalnie)
-          <input autoFocus maxLength={80} value={sender} onChange={(e) => setSender(capitalizeFirst(e.target.value))}
+          <input ref={focusWithMouse} maxLength={80} value={sender} onChange={(e) => setSender(capitalizeFirst(e.target.value))}
             placeholder="Np. Od Pawła lub Od całej rodziny" aria-describedby="sender-hint" />
           <small id="sender-hint" className="font-normal">Ten podpis pojawi się na kartce i w teledysku.</small>
         </label>

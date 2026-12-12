@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { APP_CONFIG } from "@/lib/config";
@@ -14,6 +14,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-sans",
   display: "swap",
 });
+
+/** The phone browser bar in the colour of the header (cream). */
+export const viewport: Viewport = { themeColor: "#fcf6f0" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.siteUrl),

@@ -13,6 +13,11 @@
 .gift-site svg { width: 1.45em; height: 1.45em; flex: none; }
 .gift-site :focus-visible { outline: 3px solid #aa631b; outline-offset: 3px; }
 .gift-site button, .song-form summary { cursor: pointer; }
+/* "Przejdź do treści": hidden until reached with Tab. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 16px; border-radius: 10px; background: var(--wine); color: #fff; font-weight: 700; }
+.skip-link:focus-visible { top: 12px; }
+/* No lone last word in headings. */
+.gift-site :is(h1, h2, h3), .gift-site .hero-sub { text-wrap: balance; }
 .gift-header { background: #fcf6f0; box-shadow: 0 2px 12px #752b1712; position: relative; z-index: 3; }
 .gift-header .gift-wrap, .gift-header nav, .gift-brand, .wine-button { display: flex; align-items: center; }
 .gift-header .gift-wrap { justify-content: space-between; min-height: 66px; }
@@ -114,7 +119,7 @@
 .wizard-summary button { font-size: 12px; font-weight: 700; color: var(--wine); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
 .wizard-back { justify-self: center; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: #8a7378; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
 .wizard-back svg { width: 15px; height: 15px; }
-.sections section { margin-block: clamp(25px, 2.8vw, 44px); }
+.sections section { margin-block: 48px; }
 .lined { display: flex; justify-content: center; align-items: center; gap: .55em; text-align: center; font-size: clamp(26px,3vw,44px); }
 .lined::before, .lined::after { content: ""; height: 1px; width: min(8vw,110px); background: linear-gradient(90deg,transparent,var(--gold)); }
 .lined::after { rotate: 180deg; }
@@ -144,7 +149,7 @@
 .review-row figcaption img { border-radius: 50%; }
 .review-row figcaption small, .gift-brand small { display: block; }
 .gift-brand small { display: none; }
-.review-arrow, .review-dots { display: none; }
+.review-dots { display: none; }
 .gift-banner { position: relative; isolation: isolate; overflow: hidden; border-radius: 36px 36px 0 0; display: flex; align-items: center; justify-content: center; gap: 3%; padding: 24px 20%; min-height: 11vw; color: #fff7ec; background: linear-gradient(145deg,#4b0d1e,#8c293e,#470c20); }
 .gift-banner::before,.gift-banner::after { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 21%; background: url("/images/silk-heart.webp") center / cover; mask-image: linear-gradient(90deg,#000 70%,transparent); }
 .gift-banner::after { inset: 0 0 0 auto; background-image: url("/images/headphones-wine.webp"); mask-image: linear-gradient(270deg,#000 70%,transparent); }
@@ -216,29 +221,35 @@
   .song-form { max-width: 620px; margin: auto; gap: 10px; }
   .song-form h2 { font-size: clamp(21px,4.6vw,30px); }
   .song-form .wine-button { border-radius: 99px; }
-  .gift-steps { gap: .5em; padding: 0; }
-  .gift-steps li { flex-direction: column; text-align: center; gap: 7px; padding: 0; }
-  .gift-steps li:not(:last-child)::after { right: -.65em; top: 15px; }
-  .medallion { width: clamp(44px,10vw,76px); }
-  .medallion b, .subline, .audiences p { display: none; }
-  .lined { font-size: clamp(20px,4.3vw,32px); margin-bottom: .55em; gap: .4em; }
+  /* Steps in one column: the medallion on the left, the text beside it, a thin gold line down to the next. */
+  .gift-steps { grid-template-columns: 1fr; gap: 22px; padding: 0 2%; max-width: 560px; margin-inline: auto; }
+  .gift-steps li { flex-direction: row; align-items: center; text-align: left; gap: 16px; padding: 0; }
+  .gift-steps li:not(:last-child)::after { content: ""; right: auto; left: 28px; top: calc(50% + 32px); height: calc(50% - 10px); width: 1px; background: linear-gradient(var(--gold), transparent); }
+  .medallion { width: 56px; }
+  .medallion b { font-size: 11px; }
+  .subline, .audiences p { display: none; }
+  .lined { font-size: clamp(20px,4.3vw,32px); margin-bottom: 20px; gap: .4em; }
   .lined::before, .lined::after { width: 8vw; }
   .gift-steps h3, .audiences h3 { font: 700 clamp(12px,2.4vw,16px)/1.2 var(--font-sans),sans-serif; color: #302225; }
-  .gift-steps p { font-size: clamp(11px,2.1vw,15px); }
-  .audiences { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .gift-steps h3 { font-size: 16px; }
+  .gift-steps p { font-size: 14px; margin-top: 3px; }
+  .audiences { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
   .audiences img { aspect-ratio: 4.1; }
   .audiences article { border-radius: 10px; }
   .audiences article > div { padding: 6px; }
   .audiences h3 { justify-content: center; }
-  .review-row { display: flex; align-items: center; gap: 3%; padding: 0; }
-  .review-row figure { display: none; flex: 1; padding: 8px 12px; }
-  .review-row figure[data-active=true] { display: block; }
+  /* Reviews: a full-width card at a time, swiped sideways (finger or mouse), snapping to each card. */
+  .review-row { display: flex; gap: 0; padding: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; user-select: none; }
+  .review-row::-webkit-scrollbar { display: none; }
+  .review-row[data-dragging=true] { scroll-snap-type: none; cursor: grabbing; }
+  .review-row figure { flex: 0 0 100%; scroll-snap-align: center; padding: 12px 18px; }
   .review-row figcaption small { display: none; }
-  .review-row figcaption img { width: 27px; height: 27px; }
-  .review-arrow { display: grid; place-items: center; width: 34px; height: 40px; border-radius: 50%; background: #fffbf6; color: var(--wine); box-shadow: 0 3px 7px #56251a22; }
-  .review-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
-  .review-dots i { width: 6px; height: 6px; border-radius: 50%; background: #dfcfc6; }
-  .review-dots i[data-active=true] { background: var(--wine); }
+  .review-row figcaption img { width: 32px; height: 32px; pointer-events: none; }
+  /* Dots are buttons too (a tap instead of a swipe), with a 24 px hit area around the 7 px dot. */
+  .review-dots { display: flex; justify-content: center; gap: 2px; margin-top: 6px; }
+  .review-dots button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; border: 0; touch-action: manipulation; }
+  .review-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #dfcfc6; }
+  .review-dots button[aria-current=true]::before { background: var(--wine); }
   .gift-banner { margin: 0 4%; padding: 12px 4%; display: block; background: #f8e8d9; color: var(--wine); border-radius: 16px; }
   .gift-banner h2 { max-width: 54%; font-size: clamp(21px,4vw,30px); }
   .gift-banner::before,.gift-banner p { display: none; }
@@ -302,6 +313,13 @@
 .payment-methods ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .payment-methods li { padding: 7px 14px; border: 1px solid #e8d4c6; border-radius: 999px; background: #fffaf5; color: #66102a; font-size: 14px; font-weight: 700; }
 .payment-methods p { margin: 10px 0 0; color: #6a5459; font-size: 13px; }
+@media (max-width: 800px) {
+  .payment-strip { width: min(78vw, 420px); margin-top: 32px; }
+  .payment-methods { margin-top: 32px; }
+  .payment-methods ul { gap: 5px; }
+  .payment-methods li { padding: 4px 9px; font-size: 11.5px; }
+  .payment-methods p { margin-top: 7px; font-size: 11.5px; }
+}
 .wizard .motifs .wide { grid-column: 1 / -1; }
 .wizard .motifs .wide span { min-height: 84px; font-size: 17px; font-weight: 700; background: linear-gradient(160deg,#fff4df,#f6dcb4); border-color: #d9b277; }
 .wizard .motifs .wide svg { width: 1.9em; height: 1.9em; }
@@ -434,7 +452,8 @@ html.slc-wizard-lock, html.slc-wizard-lock body { overflow: hidden; overscroll-b
 .photo-faces { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #2a0712; }
 .photo-faces img { display: block; width: 100%; height: auto; }
 .photo-faces button { position: absolute; border: 3px solid #fffaf3; border-radius: 12px; background: #fffaf31a; box-shadow: 0 0 0 2px #66102a, 0 4px 12px #0006; cursor: pointer; transition: background .15s, transform .15s; }
-.photo-faces button:hover, .photo-faces button:focus-visible { background: #fffaf34d; transform: scale(1.06); outline: none; }
+.photo-faces button:hover, .photo-faces button:focus-visible { background: #fffaf34d; transform: scale(1.06); }
+.photo-faces button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .photo-faces button:disabled { border-style: dashed; opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
 .photo-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid #d4a65a; background: #fffaf1; }
 .photo-chosen > span:not(.photo-thumb) { flex: 1; display: grid; gap: 2px; color: var(--wine); }

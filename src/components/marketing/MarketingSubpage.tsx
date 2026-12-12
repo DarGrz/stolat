@@ -18,7 +18,7 @@ export function MarketingSubpage({ title, lead, children, showCta = true }: Mark
   return (
     <div className="gift-site subpage">
       <SiteHeader />
-      <main>
+      <main id="tresc">
         <section className="subpage-hero">
           <div className="gift-wrap">
             <p className="eyebrow">StoLatCi.pl · Piosenki na prezent</p>

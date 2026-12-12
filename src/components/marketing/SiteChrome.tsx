@@ -10,13 +10,13 @@ import { LEGAL_ADDRESS, LEGAL_ENTITY } from "@/lib/config";
 export function SiteHeader({ home = false }: { home?: boolean }) {
   const [menu, setMenu] = useState(false);
   const base = home ? "" : "/";
-  return <header className="gift-header"><div className="gift-wrap">
-    <Link className="gift-brand" href="/" aria-label="Strona główna StoLatCi.pl"><GiftIcon /><span>StoLatCi.pl<small>Piosenki na prezent</small></span></Link>
+  return <><a className="skip-link" href="#tresc">Przejdź do treści</a><header className="gift-header"><div className="gift-wrap">
+    <Link className="gift-brand" href="/" aria-label="Strona główna StoLatCi.pl"><GiftIcon /><span><span translate="no">StoLatCi.pl</span><small>Piosenki na prezent</small></span></Link>
     <button className="menu-toggle" onClick={() => setMenu(!menu)} aria-label={menu ? "Zamknij menu" : "Otwórz menu"} aria-controls="gift-nav" aria-expanded={menu}>{menu ? <XMarkIcon /> : <Bars3Icon />}</button>
     <nav id="gift-nav" aria-label="Menu główne" data-open={menu} onClick={() => setMenu(false)}>
       <a href={`${base}#jak`}>Jak to działa?</a><a href={`${base}#dla-kogo`}>Okazje</a><a href={`${base}#opinie`}>Opinie</a><Link href="/faq">FAQ</Link><a className="wine-button" href={`${base}#zamow`}><MusicalNoteIcon /> Stwórz piosenkę</a>
     </nav>
-  </div></header>;
+  </div></header></>;
 }
 
 /** `payments`: the payment methods strip (PaymentStrip, a server component passed in by the page). */

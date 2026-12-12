@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Dancing_Script } from "next/font/google";
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, FilmIcon, GiftIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowRightIcon, FilmIcon, GiftIcon, HeartIcon, MicrophoneIcon, MusicalNoteIcon, PencilSquareIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
 import { OrderStarter, OrderWizard } from "@/components/generator/OrderWizard";
 import { REVIEWS } from "@/lib/reviews";
@@ -36,11 +36,81 @@ function OrderLink() {
   return <a className="wine-button" href="#zamow"><MusicalNoteIcon /> Stwórz piosenkę <ArrowRightIcon /></a>;
 }
 
-export function LandingPage({ payments }: { payments?: React.ReactNode }) {
+/**
+ * Reviews on phones: one card at a time, swiped with a finger (or dragged with a mouse) or picked
+ * with the dots, going on by itself every 5 s until the visitor touches it (then it stays put);
+ * paused under the mouse or keyboard focus. On wide screens all three stand side by side.
+ */
+function useReviewSlider() {
+  const rowRef = useRef<HTMLDivElement>(null);
   const [review, setReview] = useState(0);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const at = () => Math.round(row.scrollLeft / Math.max(1, row.clientWidth));
+    const go = (i: number) => row.scrollTo({ left: i * row.clientWidth, behavior: "smooth" });
+    let stopped = false;
+    let hovered = false;
+    let drag: { x: number; left: number; id: number } | null = null;
+    const onScroll = () => setReview(at());
+    const down = (e: PointerEvent) => {
+      stopped = true;
+      if (e.pointerType !== "mouse" || row.scrollWidth <= row.clientWidth + 2) return;
+      drag = { x: e.clientX, left: row.scrollLeft, id: e.pointerId };
+      row.setPointerCapture(e.pointerId);
+      row.dataset.dragging = "true";
+    };
+    const move = (e: PointerEvent) => { if (drag) row.scrollLeft = drag.left - (e.clientX - drag.x); };
+    const up = () => {
+      if (!drag) return;
+      const moved = row.scrollLeft - drag.left;
+      const from = Math.round(drag.left / row.clientWidth);
+      drag = null;
+      delete row.dataset.dragging;
+      // A short pull is enough to go to the next card.
+      go(Math.abs(moved) > 40 ? Math.min(row.children.length - 1, Math.max(0, from + Math.sign(moved))) : from);
+    };
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setInterval(() => {
+      if (reduced || stopped || hovered || drag || document.hidden || row.matches(":focus-within") || row.scrollWidth <= row.clientWidth + 2) return;
+      go((at() + 1) % row.children.length);
+    }, 5000);
+    const enter = () => { hovered = true; };
+    const leave = () => { hovered = false; };
+    const stop = () => { stopped = true; };
+    const dots = row.parentElement?.querySelector(".review-dots");
+    row.addEventListener("scroll", onScroll, { passive: true });
+    row.addEventListener("mouseenter", enter);
+    row.addEventListener("mouseleave", leave);
+    dots?.addEventListener("click", stop);
+    row.addEventListener("pointerdown", down);
+    row.addEventListener("pointermove", move);
+    row.addEventListener("pointerup", up);
+    row.addEventListener("pointercancel", up);
+    return () => {
+      window.clearInterval(timer);
+      row.removeEventListener("scroll", onScroll);
+      row.removeEventListener("mouseenter", enter);
+      row.removeEventListener("mouseleave", leave);
+      dots?.removeEventListener("click", stop);
+      row.removeEventListener("pointerdown", down);
+      row.removeEventListener("pointermove", move);
+      row.removeEventListener("pointerup", up);
+      row.removeEventListener("pointercancel", up);
+    };
+  }, []);
+  const show = (i: number) => {
+    const row = rowRef.current;
+    if (row) row.scrollTo({ left: i * row.clientWidth, behavior: "smooth" });
+  };
+  return { rowRef, review, show };
+}
+
+export function LandingPage({ payments }: { payments?: React.ReactNode }) {
+  const { rowRef, review, show } = useReviewSlider();
   return <div className={`gift-site ${script.variable}`}>
     <SiteHeader home />
-    <main>
+    <main id="tresc">
       <section className="gift-hero"><div className="gift-wrap hero-pitch">
           <div className="hero-art" aria-hidden="true" />
           {/* Phones, Christmas: a woman listening with headphones in a snowy Christmas scene. */}
@@ -78,13 +148,12 @@ export function LandingPage({ payments }: { payments?: React.ReactNode }) {
           </article>)}</div>
         </section>
         <section id="opinie"><h2 className="lined">Co mówią nasi klienci?</h2><p className="subline">Setki wzruszonych osób, tysiące wyjątkowych historii.</p>
-          <div className="review-row"><button className="review-arrow" aria-label="Poprzednia opinia" onClick={() => setReview((review + reviews.length - 1) % reviews.length)}><ChevronLeftIcon /></button>
+          <div className="review-row" ref={rowRef}>
             {reviews.map(({name, photo, caption, quote}, i) => <figure key={name} data-active={review === i}>
               <span className="stars" aria-label="5 na 5 gwiazdek">★★★★★</span><blockquote>„{quote}”</blockquote>
               <figcaption><Image src={`/images/${photo}.webp`} alt="" width={40} height={40} /><span><b>{name}</b><small>{caption}</small></span></figcaption>
             </figure>)}
-            <button className="review-arrow" aria-label="Następna opinia" onClick={() => setReview((review + 1) % reviews.length)}><ChevronRightIcon /></button>
-          </div><div className="review-dots" aria-hidden="true">{reviews.map((r,i) => <i key={r.name} data-active={review === i} />)}</div>
+          </div><div className="review-dots">{reviews.map((r,i) => <button key={r.name} type="button" aria-label={`Opinia ${i + 1} z ${reviews.length}`} aria-current={review === i} onClick={() => show(i)} />)}</div>
         </section>
       </div>
       <section className="gift-banner"><div><h2>Stwórz prezent,<br />który zostaje w sercu na lata</h2><p>Podaruj nie samą piosenkę, ale elegancki klip z dedykacją, do którego bliska osoba będzie wracać.</p></div><OrderLink /></section>
