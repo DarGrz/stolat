@@ -10,6 +10,7 @@ import os from "os";
 import path from "path";
 import { promisify } from "util";
 import { occasionProps } from "@/lib/occasion-props";
+import { evenOutLoop } from "@/workflows/production/loop-clip";
 import { duetVocalTags, lipSyncPrompt, planLipSync, LIP_CLIP_SECONDS, type LipOverlay } from "@/workflows/production/lip-sync";
 import { orderStore } from "@/lib/orders-store";
 import { APP_CONFIG } from "@/lib/config";
@@ -719,17 +720,30 @@ const CARD_ANIMATION_ATTEMPTS = 3;
 async function animateCardChecked(order: OrderRecord, cfg: AiConfig, graphic: Buffer, orientation: Orientation, seconds: number, step: string) {
   let clip: Awaited<ReturnType<typeof animateGraphic>> | undefined;
   for (let attempt = 1; attempt <= CARD_ANIMATION_ATTEMPTS; attempt++) {
-    clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, orientation, cfg), seconds);
+    // The card is also the last frame: the film loops the clip without a jump.
+    clip = await animateGraphic(cfg, graphic, animationPromptFor(order, seconds, orientation, cfg), seconds, { loop: true });
     addCost(order, { step, provider: "gemini", model: clip.model, seconds: clip.seconds, usd: clip.usd });
     if (!localRenderer) return clip;
     const frames = await clipFrames(clip.video, [1, seconds / 2, -1]);
     const check = await verifyLetteringKept(cfg, graphic, frames);
     logUsage(order, `${step}-check`, check.usage);
-    if (check.ok) return clip;
+    if (check.ok) return { ...clip, video: await evenOut(order, clip.video) };
     console.warn(`[pipeline] ${order.id} ${orientation}: the animation changed the card (${attempt}/${CARD_ANIMATION_ATTEMPTS}): ${check.read.replace(/\s+/g, " ").slice(0, 200)}`);
   }
   console.warn(`[pipeline] ${order.id} ${orientation}: every animation changed the card — using the last one.`);
-  return clip!;
+  return { ...clip!, video: await evenOut(order, clip!.video) };
+}
+
+/** The looped clip's slow start and end sped up (loop-clip.ts); any FFmpeg trouble keeps the clip as it is. */
+async function evenOut(order: OrderRecord, video: Buffer): Promise<Buffer> {
+  try {
+    const { video: out, plan } = await evenOutLoop(video);
+    if (plan) console.log(`[pipeline] ${order.id} loop: head ${plan.head}s ×2, tail ${plan.tail}s ×3, middle ×${plan.middleSpeed.toFixed(2)}`);
+    return out;
+  } catch (err) {
+    console.warn(`[pipeline] ${order.id} loop even-out skipped:`, err instanceof Error ? err.message : err);
+    return video;
+  }
 }
 
 /** A photo card moves gently: the faces from the customer's photos must stay exactly the same. */

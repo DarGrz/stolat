@@ -188,11 +188,16 @@ export async function verifyLetteringKept(cfg: AiConfig, original: Buffer, frame
 }
 
 /** Animates the graphic into an ~8 s clip (MP4 bytes; any audio track is dropped at render). */
+/** With the card as the last frame too: the clip comes back to where it began (the film loops it). */
+const LOOP_PROMPT = "The first image is the first frame and the second image is the last frame: they are the same card, so the video starts and ends on exactly this frame, returning smoothly to the starting pose at the end, for a seamless loop. A single continuous shot, no cuts.";
+
 export async function animateGraphic(
   cfg: AiConfig,
   image: Buffer,
   prompt: string,
-  seconds = 8
+  seconds = 8,
+  /** `loop`: the image is also the last frame (first and last frame interpolation, 3–10 s). */
+  opts: { loop?: boolean } = {},
 ): Promise<{ video: Buffer; jobId: string; model: string; seconds: number; usd: number }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Brak klucza GEMINI_API_KEY.");
@@ -200,21 +205,28 @@ export async function animateGraphic(
   // image-to-video is Gemini Omni Flash.
   const model = cfg.models.video;
   const omni = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
-  const interaction = await omni.interactions.create({
+  const frame = { type: "image" as const, data: image.toString("base64"), mime_type: "image/png" as const };
+  const loop = opts.loop && seconds >= 3 && seconds <= 10;
+  const create = (withLoop: boolean) => omni.interactions.create({
     model,
-    input: [
-      { type: "text", text: prompt },
-      { type: "image", data: image.toString("base64"), mime_type: "image/png" },
-    ],
+    input: withLoop
+      ? [frame, frame, { type: "text", text: `${prompt} ${LOOP_PROMPT}` }]
+      : [{ type: "text", text: prompt }, frame],
     // Without a task the model picks one itself and may take the card as a mere reference,
-    // redrawing the lettering and the characters; image_to_video keeps it as the first frame.
+    // redrawing the lettering and the characters; image_to_video keeps it as the first frame
+    // (and, with two images, the second as the last: tried on 2026-12-12).
     generation_config: { video_config: { task: "image_to_video" } },
-  });
-  const data = interaction.output_video?.data;
+    ...(withLoop ? { response_format: { type: "video", duration: `${seconds}s` } } : {}),
+  } as Parameters<typeof omni.interactions.create>[0]);
+  // A refused loop request falls back to the plain first-frame animation.
+  const interaction = loop
+    ? await create(true).catch((err) => { console.warn("[visuals] loop animation refused, plain one instead:", err instanceof Error ? err.message : err); return create(false); })
+    : await create(false);
+  const data = (interaction as { output_video?: { data?: string } }).output_video?.data;
   if (!data) throw new Error("Model wideo nie zwrócił klipu.");
   return {
     video: Buffer.from(data, "base64"),
-    jobId: interaction.id ?? "",
+    jobId: (interaction as { id?: string }).id ?? "",
     model,
     seconds,
     usd: seconds * PRICES.videoPerSecond(),
