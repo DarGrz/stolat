@@ -5,6 +5,7 @@
  * Everything here is best effort: it runs after the order or the payment is already saved,
  * in its own update of the market columns only, and never throws into checkout or payment.
  */
+import { orderStore } from "@/lib/orders-store";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import Stripe from "stripe";
 import { payuConfig, retrievePayUOrder, retrievePayUTransactions, type PayUOrder } from "@/services/payments/payu";
@@ -99,6 +100,8 @@ export async function recordPaymentMarket(order: OrderRecord, ref?: PaymentRef):
       log(`dane płatności ${order.id}`, err);
       return null;
     });
+    // The payer's address, apart from the market columns (its own column; never stops the rest).
+    if (evidence?.payerEmail) await orderStore.setPayerEmailAsync(order.id, evidence.payerEmail).catch(() => undefined);
     const resolved = resolveCustomerCountry({
       ip: row.ip_country, billing: evidence?.billingCountry, card: evidence?.cardCountry, payment: evidence?.paymentCountry,
     });

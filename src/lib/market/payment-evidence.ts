@@ -16,13 +16,15 @@ export interface PaymentEvidence {
   billingCountry?: string | null;
   /** Bank account or wallet country, only where the method tells it for sure (BLIK, Przelewy24: PL). */
   paymentCountry?: string | null;
+  /** The payer's e-mail from the payment (card, Google/Apple Pay), to spot a mistyped order e-mail. */
+  payerEmail?: string | null;
 }
 
 /** Methods that only work with a Polish bank account. */
 const POLISH_ONLY = new Set(["blik", "p24"]);
 
 /** Evidence from a Stripe charge (and the Checkout session's customer address, if known). */
-export function stripeEvidence(charge: Pick<Stripe.Charge, "payment_method_details" | "billing_details"> | null | undefined, sessionCountry?: string | null): PaymentEvidence {
+export function stripeEvidence(charge: Pick<Stripe.Charge, "payment_method_details" | "billing_details"> | null | undefined, sessionCountry?: string | null, sessionEmail?: string | null): PaymentEvidence {
   const details = charge?.payment_method_details;
   const type = details?.type;
   const wallet = details?.card?.wallet?.type;
@@ -32,6 +34,7 @@ export function stripeEvidence(charge: Pick<Stripe.Charge, "payment_method_detai
     cardCountry: normalizeCountry(details?.card?.country),
     billingCountry: normalizeCountry(charge?.billing_details?.address?.country) ?? normalizeCountry(sessionCountry),
     paymentCountry: type && POLISH_ONLY.has(type) ? "PL" : null,
+    payerEmail: charge?.billing_details?.email?.trim() || sessionEmail?.trim() || undefined,
   };
 }
 
@@ -55,5 +58,5 @@ export async function fetchStripeEvidence(stripe: Stripe, sessionId: string): Pr
   const intent = session.payment_intent;
   const charge = intent && typeof intent === "object" && intent.latest_charge && typeof intent.latest_charge === "object"
     ? intent.latest_charge : null;
-  return stripeEvidence(charge, session.customer_details?.address?.country);
+  return stripeEvidence(charge, session.customer_details?.address?.country, session.customer_details?.email);
 }

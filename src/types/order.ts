@@ -142,6 +142,14 @@ export interface OrderRecord {
   musicStyle: MusicStyle;
   mood: SongMood;
   email: string;
+  /** The form's address when it was corrected later (email is then the corrected one). */
+  emailOriginal?: string;
+  /** Every change of the address after the order: by the customer (order page) or an admin. */
+  emailChanges?: Array<{ at: string; from: string; to: string; by: "klient" | string }>;
+  /** The payer's e-mail from the payment (card, Google/Apple Pay; not BLIK), when Stripe knows it. */
+  payerEmail?: string;
+  /** Our e-mail to this address bounced (mail provider's webhook). */
+  emailBounce?: { at: string; reason?: string };
   wantsInvoice: boolean;
   invoiceType?: "b2c" | "b2b";
   companyName?: string;

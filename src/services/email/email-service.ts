@@ -470,7 +470,7 @@ export async function sendAdminPurchaseEmail(params: {
 }
 
 /** Short internal note for the shop owner (ADMIN_EMAILS), e.g. the OSS threshold alert. */
-export async function sendAdminNoticeEmail(params: { subject: string; lines: string[]; link?: string }): Promise<EmailSendResult> {
+export async function sendAdminNoticeEmail(params: { subject: string; lines: string[]; link?: string; linkLabel?: string }): Promise<EmailSendResult> {
   const transporter = getTransporter();
   const to = adminRecipients();
   if (!transporter || to.length === 0) {
@@ -485,7 +485,7 @@ export async function sendAdminNoticeEmail(params: { subject: string; lines: str
       subject: params.subject,
       text: `${params.lines.join("\n")}${link ? `\n\n${link}` : ""}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#38282a">${params.lines
-        .map((line) => `<p>${escapeHtml(line)}</p>`).join("")}${link ? `<p><a href="${escapeHtml(link)}" style="color:#66102a;font-weight:bold">Otwórz panel</a></p>` : ""}</div>`,
+        .map((line) => `<p>${escapeHtml(line)}</p>`).join("")}${link ? `<p><a href="${escapeHtml(link)}" style="color:#66102a;font-weight:bold">${escapeHtml(params.linkLabel ?? "Otwórz panel")}</a></p>` : ""}</div>`,
     });
     return { sent: true, provider: "smtp", messageId: info.messageId };
   } catch (err) {

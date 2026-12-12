@@ -10,6 +10,9 @@ import { hideYouTubeVideo } from "@/services/youtube/youtube-service";
 import { unpublishOrder } from "@/workflows/production/unpublish";
 import { RECIPIENT_PROFILES } from "@/workflows/production/profiles";
 import type { OrderRecord } from "@/types/order";
+import { changeOrderEmail, checkNewEmail } from "@/lib/order-email";
+import { after } from "next/server";
+import { recordAdminEvent, requestInfo } from "@/lib/admin/audit";
 
 export const runtime = "nodejs";
 
@@ -90,11 +93,47 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
   if (!order) {
     return NextResponse.json({ error: "Nie znaleziono zamówienia." }, { status: 404 });
   }
+  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string; linked?: boolean; data?: unknown; email?: unknown };
+
+  // The admin log: which action on which order (the e-mail change with both addresses).
+  const auditEvent = {
+    kind: "change" as const,
+    action: `zamówienie: ${body.action ?? "?"}${body.stage ? ` (${body.stage})` : ""}${body.kind ? ` (${body.kind})` : ""}`,
+    adminEmail: adminUser.email ?? null,
+    target: order.tokenHash,
+    details: body.action === "change_email" ? { from: order.email, to: typeof body.email === "string" ? body.email.trim().slice(0, 160) : null } : body.action === "send_to_payer" ? { to: order.payerEmail ?? null } : null,
+    ...requestInfo(req.headers),
+  };
+  after(() => recordAdminEvent(auditEvent));
+
+  // A wrong address: change it (paid or not); a delivered song goes again to the new one. Logged in the admin log.
+  if (body.action === "change_email") {
+    const check = await checkNewEmail(body.email);
+    if (!check.ok) return NextResponse.json({ error: check.error, suggestion: check.suggestion }, { status: 400 });
+    try {
+      const result = await changeOrderEmail(order, check.email, adminUser.email ?? "admin");
+      return NextResponse.json({ ok: true, order: result.order, resent: result.resent, resendError: result.resendError });
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Nie udało się zmienić adresu." }, { status: 500 });
+    }
+  }
+
   if (order.paymentStatus !== "paid") {
     return NextResponse.json({ error: "Zamówienie nie jest opłacone." }, { status: 409 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; stage?: string; kind?: string; linked?: boolean; data?: unknown };
+  // The song also to the payer's address from the payment (once; the order keeps its own address).
+  if (body.action === "send_to_payer") {
+    if (!order.payerEmail) return NextResponse.json({ error: "Brak adresu płacącego." }, { status: 409 });
+    if (!order.emailSentAt) return NextResponse.json({ error: "Piosenka nie jest jeszcze gotowa: wyślemy ją po ukończeniu." }, { status: 409 });
+    try {
+      const { sendReadyEmailForOrder } = await import("@/workflows/production/pipeline");
+      await sendReadyEmailForOrder(order, order.payerEmail);
+      return NextResponse.json({ ok: true, order });
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Wysyłka nie powiodła się." }, { status: 500 });
+    }
+  }
   const inProgress = ["lyrics_generating", "audio_generating", "video_rendering", "youtube_uploading", "email_sending"];
   const busy = inProgress.includes(order.productionState ?? "") && Date.now() - new Date(order.updatedAt).getTime() < 5 * 60 * 1000;
   if (body.action === "redo") {

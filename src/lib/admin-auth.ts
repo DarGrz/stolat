@@ -1,4 +1,8 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { after } from "next/server";
+import { classifyAdminRequest, notifyUrgent, recordAdminEvent, requestInfo } from "@/lib/admin/audit";
+import { ADMIN_METHOD_HEADER, ADMIN_PATH_HEADER } from "@/lib/admin/request-headers";
+import { ADMIN_SESSION_MAX_HOURS, readAdminClaims, revokedSessions, sessionTooOld } from "@/lib/admin/sessions";
 import { createClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
 
@@ -6,7 +10,9 @@ export const ADMIN_COOKIE_NAME = "slc_admin_token";
 /** Supabase refresh token: renews the hour-long admin session (sent only to the refresh route). */
 export const ADMIN_REFRESH_COOKIE_NAME = "slc_admin_refresh";
 export const ADMIN_REFRESH_PATH = "/api/admin/refresh";
-const REFRESH_MAX_AGE = 30 * 24 * 60 * 60;
+/** The refresh cookie lives as long as a session may: 12 h from the login (it was 30 days). */
+const REFRESH_MAX_AGE = ADMIN_SESSION_MAX_HOURS * 60 * 60;
+
 
 type CookieTarget = { cookies: { set: (name: string, value: string, options: Record<string, unknown>) => unknown } };
 
@@ -60,5 +66,26 @@ export async function getAuthenticatedAdminUser(): Promise<User | null> {
     return null;
   }
 
+  // At most 12 h from the password login, and not a session ended with "To nie ja".
+  const claims = readAdminClaims(token);
+  if (sessionTooOld(claims)) return null;
+  if (claims.sessionId && (await revokedSessions()).has(claims.sessionId)) return null;
+
+  await logAdminRequest(data.user.email ?? null);
   return data.user;
+}
+
+/** Each admin request is logged once: changes and downloads (classifyAdminRequest), after the response. */
+const logged = new WeakSet<object>();
+async function logAdminRequest(email: string | null) {
+  const h = await headers();
+  if (logged.has(h)) return;
+  logged.add(h);
+  const kind = classifyAdminRequest(h.get(ADMIN_METHOD_HEADER) ?? "GET", h.get(ADMIN_PATH_HEADER) ?? "");
+  if (!kind) return;
+  const event = { kind: kind.kind, action: kind.action, target: kind.target, adminEmail: email, ...requestInfo(h) };
+  after(async () => {
+    await recordAdminEvent(event);
+    if (kind.urgent) await notifyUrgent(event);
+  });
 }

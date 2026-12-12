@@ -87,8 +87,76 @@ function CountryInfo({ order }: { order: OrderRecord }) {
   );
 }
 
+/**
+ * The customer's address with "zmień": a wrong address is changed (a delivered song goes again),
+ * the form's address and the payer's (from the payment) when they differ, a bounce warning.
+ */
+function EmailInfo({ order, onChanged }: { order: OrderRecord; onChanged: (o: OrderRecord) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(order.email);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const payerDiffers = order.payerEmail && order.payerEmail.trim().toLowerCase() !== order.email.trim().toLowerCase();
+
+  async function call(payload: Record<string, unknown>, okNote: (d: { resent?: boolean; resendError?: string }) => string) {
+    setBusy(true); setNote("");
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.tokenHash)}/action`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      if (redirectIfSessionExpired(res)) return;
+      const data = (await res.json().catch(() => ({}))) as { error?: string; order?: OrderRecord; resent?: boolean; resendError?: string; suggestion?: string };
+      if (!res.ok) { setNote(`Błąd: ${data.error ?? "nie udało się"}`); return; }
+      if (data.order) onChanged(data.order);
+      setEditing(false);
+      setNote(okNote(data));
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Błąd sieci");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-0.5">
+      {!editing ? (
+        <div className="wrap-anywhere">
+          {order.email}{" "}
+          <button type="button" className="admin-muted underline" onClick={() => { setEditing(true); setValue(order.email); setNote(""); }}>zmień</button>
+        </div>
+      ) : (
+        <form className="flex flex-wrap items-center gap-1" onSubmit={(e) => {
+          e.preventDefault();
+          if (!window.confirm(`Zmienić adres z ${order.email} na ${value.trim()}?${order.emailSentAt ? " Piosenka zostanie od razu wysłana na nowy adres." : ""}`)) return;
+          void call({ action: "change_email", email: value }, (d) => d.resent ? "Zmieniono i wysłano ponownie." : d.resendError ? `Zmieniono, ale wysyłka nie wyszła: ${d.resendError}` : "Zmieniono (piosenka przyjdzie na nowy adres).");
+        }}>
+          <input type="email" value={value} onChange={(e) => setValue(e.target.value)} className="min-w-0 flex-1 rounded border border-[var(--line)] px-1.5 py-0.5" />
+          <button type="submit" disabled={busy} className="admin-primary px-2 py-0.5">{busy ? "…" : "Zapisz"}</button>
+          <button type="button" className="admin-muted underline" onClick={() => setEditing(false)}>anuluj</button>
+        </form>
+      )}
+      {order.emailOriginal && <div className="admin-muted">z formularza: {order.emailOriginal} · zmiany: {(order.emailChanges ?? []).map((c) => c.by === "klient" ? "klient" : c.by).join(", ")}</div>}
+      {order.emailBounce && <div className="font-semibold text-red-700">E-mail nie dotarł ({new Date(order.emailBounce.at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}{order.emailBounce.reason ? `: ${order.emailBounce.reason}` : ""}). Klient widzi prośbę o poprawę na stronie zamówienia.</div>}
+      {payerDiffers && (
+        <div className="font-semibold text-amber-900">
+          Płacący podał inny adres: {order.payerEmail}{" "}
+          {order.emailSentAt && (
+            <button type="button" disabled={busy} className="underline" onClick={() => {
+              if (window.confirm(`Wysłać piosenkę także na ${order.payerEmail}?`)) void call({ action: "send_to_payer" }, () => `Wysłano też na ${order.payerEmail}.`);
+            }}>wyślij też tam</button>
+          )}{" "}
+          <button type="button" disabled={busy} className="underline" onClick={() => {
+            if (window.confirm(`Ustawić ${order.payerEmail} jako adres zamówienia?${order.emailSentAt ? " Piosenka zostanie od razu wysłana na ten adres." : ""}`)) void call({ action: "change_email", email: order.payerEmail }, (d) => d.resent ? "Ustawiono i wysłano." : "Ustawiono.");
+          }}>ustaw jako adres</button>
+        </div>
+      )}
+      {note && <div className="font-semibold">{note}</div>}
+    </div>
+  );
+}
+
 /** E-mail, IP, device and source of the buyer, and how many other orders share the e-mail or IP. */
-function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[] }) {
+function BuyerInfo({ order, orders, onChanged }: { order: OrderRecord; orders: OrderRecord[]; onChanged: (o: OrderRecord) => void }) {
   if (order.createdByAdmin) return null;
   const v = order.visitor;
   const email = order.email?.trim().toLowerCase();
@@ -96,7 +164,7 @@ function BuyerInfo({ order, orders }: { order: OrderRecord; orders: OrderRecord[
   const sameIp = v?.ip ? orders.filter((o) => o.id !== order.id && o.visitor?.ip === v.ip).length : 0;
   return (
     <div className="mt-1.5 space-y-0.5 text-xs font-normal">
-      <div className="wrap-anywhere">{order.email}</div>
+      <EmailInfo order={order} onChanged={onChanged} />
       <div className="admin-muted">
         {new Date(order.createdAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
         {v?.ip ? ` · IP ${v.ip}` : ""}
@@ -501,7 +569,7 @@ export function AdminWorkflowClient({ initialOrders, facebookPublications }: { i
                         {order.lyricsResult.title}
                       </div>
                     )}
-                    <div className={more}><BuyerInfo order={order} orders={orders} /></div>
+                    <div className={more}><BuyerInfo order={order} orders={orders} onChanged={(o) => setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)))} /></div>
                   </td>
                   <td className="md:py-3 md:pr-4 md:align-top">{order.occasionType}</td>
                   <td className="md:py-3 md:pr-4 md:align-top">

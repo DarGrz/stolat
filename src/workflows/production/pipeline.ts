@@ -1676,15 +1676,18 @@ async function recoverRawToken(order: OrderRecord): Promise<string | null> {
 }
 
 /** Sends the "your song is ready" e-mail over SMTP; throws when it was not sent. */
-export async function sendReadyEmailForOrder(order: OrderRecord): Promise<void> {
+/** `to`: another address once (e.g. the payer's), without changing the order's own. */
+export async function sendReadyEmailForOrder(order: OrderRecord, to?: string): Promise<void> {
   const token = await recoverRawToken(order);
   if (!token) throw new Error("Brak tokenu zamówienia — nie można zbudować linku w e-mailu.");
   const orderUrl = `${APP_CONFIG.siteUrl.replace(/\/$/, "")}/zamowienie/${token}`;
   const thumb = order.assets?.card16x9
     ? await downloadFromStorage(order.assets.card16x9).catch(() => undefined)
     : undefined;
+  // The address read fresh: the customer or an admin may have corrected it while the film was made.
+  const fresh = await orderStore.findByIdAsync(order.id).catch(() => null);
   const sent = await sendSongReadyEmail({
-    to: order.email,
+    to: to || fresh?.email || order.email,
     recipientName: order.recipientName,
     songTitle: order.lyricsResult?.title || `Sto lat, ${order.recipientName}!`,
     orderUrl,

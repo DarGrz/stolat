@@ -17,6 +17,7 @@ import { embeddedStripeKey, payuAlongside } from "@/lib/payment-session";
 import { paymentMethodsLabel } from "@/lib/payment-methods";
 import { pendingCookieName } from "@/lib/checkout-confirmation";
 import { SongPreviewOffer } from "@/components/order/SongPreviewOffer";
+import { OrderEmailBox } from "@/components/order/OrderEmailBox";
 import type { OrderMedia } from "@/components/order/OrderStatusClient";
 import { demoFilmFor, demoScenesB, DEMO_SCENES_TESTED } from "@/lib/demo-film";
 import { wizardArt } from "@/components/generator/wizard-art";
@@ -240,6 +241,10 @@ export default async function OrderStatusPage({
               )}
               {/* Unpaid: just the song and the way to get it; the status and the stages come after payment. */}
               {!pendingPreview && <OrderStatusClient token={token} initialOrder={safeOrder} media={media} />}
+              {/* The address the film goes to, with "Zły adres? Popraw" (and a warning after a bounce). */}
+              {order && !order.createdByAdmin && !order.freeSong && order.fulfillmentStatus !== "cancelled" && (
+                <OrderEmailBox token={token} email={order.email} delivered={order.paymentStatus === "paid" && Boolean(order.emailSentAt)} bounced={Boolean(order.emailBounce)} />
+              )}
             </div>
           )}
         </div>

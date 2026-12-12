@@ -6,6 +6,7 @@ import {
   setAdminSessionCookies,
 } from "@/lib/admin-auth";
 import { getClientIp, rateLimit } from "@/lib/security/rate-limit";
+import { readAdminClaims, revokedSessions, sessionTooOld } from "@/lib/admin/sessions";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,10 @@ export async function POST(req: NextRequest) {
   if (!supabase) return NextResponse.json({ error: "Brak konfiguracji Supabase." }, { status: 500 });
 
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-  if (error || !data.session || !isAllowedAdminEmail(data.user?.email)) {
+  // Not past 12 h from the password login, and not a session ended with "To nie ja".
+  const claims = data.session ? readAdminClaims(data.session.access_token) : null;
+  const ended = !claims || sessionTooOld(claims) || (claims.sessionId !== null && (await revokedSessions()).has(claims.sessionId));
+  if (error || !data.session || !isAllowedAdminEmail(data.user?.email) || ended) {
     const res = NextResponse.json({ error: "Sesja wygasła. Zaloguj się ponownie." }, { status: 401 });
     setAdminSessionCookies(res, null);
     return res;

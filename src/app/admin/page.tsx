@@ -101,6 +101,9 @@ export default async function AdminDashboardPage() {
             <Link href="/admin/rynki" className="admin-primary px-4 py-2 text-sm">
               Rynki i VAT
             </Link>
+            <Link href="/admin/dziennik" className="admin-primary px-4 py-2 text-sm">
+              Dziennik
+            </Link>
             <Link href="/admin/koncert" className="admin-primary px-4 py-2 text-sm">
               Koncert
             </Link>

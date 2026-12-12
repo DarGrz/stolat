@@ -60,6 +60,12 @@ type MarketColumns = {
   gross_amount?: number | null;
   tax_scheme?: OrderMarket["taxScheme"];
   vat_recorded_at?: string | null;
+  // E-mail after the order (migration 0021): never in the upsert below, so a production save cannot undo it.
+  email_corrected?: string | null;
+  email_changes?: OrderRecord["emailChanges"] | null;
+  payer_email?: string | null;
+  email_bounced_at?: string | null;
+  email_bounce_reason?: string | null;
 };
 
 /** The order's market from its row; undefined for old rows and databases without 0020. */
@@ -151,7 +157,12 @@ function mapRowToOrder(row: DbOrderRow, prod?: DbProductionRow | null): OrderRec
     hobbies: row.hobbies ?? undefined,
     musicStyle: row.music_style,
     mood: row.mood,
-    email: row.email,
+    // A corrected address (order page or panel) wins over the one from the form.
+    email: row.email_corrected || row.email,
+    emailOriginal: row.email_corrected && row.email_corrected !== row.email ? row.email : undefined,
+    emailChanges: row.email_changes ?? undefined,
+    payerEmail: row.payer_email ?? undefined,
+    emailBounce: row.email_bounced_at ? { at: row.email_bounced_at, reason: row.email_bounce_reason ?? undefined } : undefined,
     wantsInvoice: false,
     amountGrosze: row.amount_grosze,
     currency: row.currency,
@@ -421,6 +432,59 @@ export const orderStore = {
       .eq("id", order.id).eq("payment_status", "pending");
     if (error) throw new Error(`Nie udało się wygasić zamówienia: ${error.message}`);
     return true;
+  },
+
+  /**
+   * A new e-mail for the order (customer on the order page or admin): written to its own columns
+   * (email_corrected and email, migration 0021), which the production's saves never touch, with
+   * the change in email_changes; a past bounce is cleared. Returns the order with the new address.
+   */
+  async changeEmailAsync(order: OrderRecord, to: string, by: string): Promise<OrderRecord> {
+    const at = new Date().toISOString();
+    const supabase = getSupabaseAdmin();
+    let changes = order.emailChanges ?? [];
+    if (supabase) {
+      const { data } = await supabase.from("orders").select("email_changes").eq("id", order.id).maybeSingle();
+      if (Array.isArray(data?.email_changes)) changes = data.email_changes as NonNullable<OrderRecord["emailChanges"]>;
+    }
+    changes = [...changes, { at, from: order.email, to, by }].slice(-20);
+    const updated: OrderRecord = { ...order, email: to, emailOriginal: order.emailOriginal ?? order.email, emailChanges: changes, emailBounce: undefined, updatedAt: at };
+    if (supabase) {
+      const { error } = await supabase.from("orders").update({
+        email: to, email_corrected: to, email_changes: changes, email_bounced_at: null, email_bounce_reason: null, updated_at: at,
+      }).eq("id", order.id);
+      if (error) throw new Error(/column/i.test(error.message) ? "Brak kolumn e-maila (uruchom migrację 0021_admin_audit.sql)." : `Nie udało się zmienić adresu: ${error.message}`);
+    }
+    ordersMap.set(order.tokenHash, updated);
+    return updated;
+  },
+
+  /** The payer's e-mail from the payment (Stripe), written once, apart from the order's own address. */
+  async setPayerEmailAsync(orderId: string, email: string): Promise<void> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return;
+    const { error } = await supabase.from("orders").update({ payer_email: email.slice(0, 200) }).eq("id", orderId).is("payer_email", null);
+    if (error && !/column/i.test(error.message)) console.error("[orderStore] payer e-mail", error.message);
+  },
+
+  /** Our e-mail to this address bounced: marks its recent orders (last 30 days). Returns them. */
+  async markEmailBouncedAsync(email: string, reason: string): Promise<Array<{ id: string; token_hash: string; recipient_name: string; payment_status: string }>> {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) return [];
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const address = email.trim().toLowerCase();
+    // Matched here, case-insensitively, not in a database filter.
+    const { data: recent, error: readError } = await supabase.from("orders")
+      .select("id, email, email_corrected").gte("created_at", since).limit(5000);
+    if (readError) { console.error("[orderStore] bounce", readError.message); return []; }
+    const ids = (recent ?? []).filter((r) => [r.email, r.email_corrected].some((e) => typeof e === "string" && e.trim().toLowerCase() === address)).map((r) => r.id as string);
+    if (!ids.length) return [];
+    const { data, error } = await supabase.from("orders")
+      .update({ email_bounced_at: new Date().toISOString(), email_bounce_reason: reason.slice(0, 300) })
+      .in("id", ids)
+      .select("id, token_hash, recipient_name, payment_status");
+    if (error) { console.error("[orderStore] bounce", error.message); return []; }
+    return (data ?? []) as Array<{ id: string; token_hash: string; recipient_name: string; payment_status: string }>;
   },
 
   findByTokenHash(tokenHash: string): OrderRecord | null {
